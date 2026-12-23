@@ -153,8 +153,8 @@ module.exports = (Room, D) => {
   // ---------- питомцы остаются с хозяином и растут ----------
   const plv = m => Math.min(10, 1 + Math.floor(Math.sqrt((m.px || 0) / 18))), GIFTS = [['seeds', 2], ['berry', 3], ['apple', 2], ['wood', 3], ['stone', 3], ['wool', 1], ['coal', 2], ['copper', 1], ['iron', 1], ['honey', 1], ['gold', 1], ['diamond', 1]];
   R.tPets = function (p) { return [...this.mobs.values()].filter(m => m.owner === p.id && m.kind < 24 && !isVeh(m.kind)); };
-  R.tKeep = function (p) { if (!p.petOk) return; const l = this.tPets(p).slice(0, 4).map(m => [m.kind, m.v & 15, m.name, Math.round(m.px || 0)]), s = JSON.stringify(l); if (s !== p.petS) { p.petS = s; p.prof.pets = l; markProf(); } };
-  R.tBring = function (p) { if (p.petOk || !this.players.has(p.ws)) return; p.petOk = 1; for (const [k, v, n, px] of (Array.isArray(p.prof.pets) ? p.prof.pets : [])) { if (!(k >= 0 && k < 24) || isVeh(k)) continue; const m = this.spawnMob(k, p.x + Math.random() * 2 - 1, p.z + Math.random() * 2 - 1); if (!m) continue; m.v = v; m.name = n; m.px = px; m.owner = p.id; m.lvl = plv(m); m.y = p.y; } };
+  R.tKeep = function (p) { if (!p.petOk) return; const l = this.tPets(p).slice(0, 8).map(m => [m.kind, m.v & 15, m.name, Math.round(m.px || 0), m.hp0 ? Math.max(.2, Math.round(m.hp / m.hp0 * 10) / 10) : 1]), s = JSON.stringify(l); if (s !== p.petS) { p.petS = s; p.prof.pets = l; markProf(); } };
+  R.tBring = function (p) { if (p.petOk || !this.players.has(p.ws)) return; p.petOk = 1; for (const [k, v, n, px, hk] of (Array.isArray(p.prof.pets) ? p.prof.pets : [])) { if (!(k >= 0 && k < 24) || isVeh(k)) continue; const m = this.spawnMob(k, p.x + Math.random() * 2 - 1, p.z + Math.random() * 2 - 1); if (!m) continue; m.v = v; m.name = n; m.px = px; m.owner = p.id; m.lvl = plv(m); m.hpK = hk > 0 && hk <= 1 ? hk : 1; m.y = p.y; } };
   R.tGrow = function (m, n, p) { const was = m.lvl || plv(m); m.px = Math.min(2000, (m.px || 0) + n); m.lvl = plv(m); if (m.lvl > was) { this.broadcast({ t: 'x', k: 'pup', id: m.id, l: m.lvl }); this.toast(p, `${m.name} подрастает: уровень ${m.lvl}!`); this.addXp(p, 10); } };
 
   // ---------- шутки ----------

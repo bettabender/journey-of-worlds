@@ -287,7 +287,7 @@ module.exports = (Room, D) => {
       }
     }
     if (td > 1.9 || this.wWallC(m, t, now)) { m.st = 2; m.to = t; this.moveMob(m, dx / td, dz / td, G.spd * rage, dt); }
-    else if (now > m.atk) { m.atk = now + 1500; this.broadcast({ t: 'matk', id: m.id }); this.hurt(t, Math.round(8 * dm), dx / (td || 1), dz / (td || 1), 'guard', 1); }
+    else if (now > m.atk) { m.atk = now + 1700; this.fWind(m, t, Math.round(9 * dm), 2.8, 480, 'guard', 1); }
   };
   R.damageMob = function (m, dmg, by, dx, dz) {
     if (m.kind !== KIND) return o.damageMob.call(this, m, dmg, by, dx, dz);
@@ -385,7 +385,7 @@ module.exports = (Room, D) => {
     let t = null, td = 26; for (const p of players) { if (p.sleep || p.jailUntil > now || p.riding && p.y > m.y + 3 || Math.abs(p.y - m.y) > 5) continue; const d = hyp(p.x - m.x, p.z - m.z); if (d < td) { td = d; t = p; } }
     m.st = 0; if (m.tele) { if (now < m.tele.at) return; m.tele = null; return; } if (!t) return; const dx = t.x - m.x, dz = t.z - m.z; m.ry = Math.atan2(dx, dz);
     if (m.big && now > m.nextA && td < 5) { m.nextA = now + 4200; m.tele = { at: now + 950 }; this.sBomb(m.x, m.z, 950, 3.8, 20, 13, m.y); return; }
-    if (td > (m.big ? 1.9 : 1.4) || this.wWallC(m, t, now)) { m.st = 2; m.to = t; this.moveMob(m, dx / td, dz / td, m.big ? 2.8 : 3.3, dt); } else if (now > m.atk) { m.atk = now + 1500; this.broadcast({ t: 'matk', id: m.id }); this.hurt(t, m.big ? 9 : 5, dx / (td || 1), dz / (td || 1), 'guard', .7); }
+    if (td > (m.big ? 1.9 : 1.4) || this.wWallC(m, t, now)) { m.st = 2; m.to = t; this.moveMob(m, dx / td, dz / td, m.big ? 2.8 : 3.3, dt); } else if (now > m.atk) { m.atk = now + 1600; this.fWind(m, t, m.big ? 10 : 6, m.big ? 2.7 : 2.05, m.big ? 560 : 420, 'guard', .7); }
   };
 
   // ---------- встречи в дороге ----------

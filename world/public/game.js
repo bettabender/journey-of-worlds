@@ -113,7 +113,7 @@ const picker = (id, set) => $(id).onclick = e => { const v = e.target.dataset.v;
 picker('colors', v => { myColor = v; drawJoinHero(); }); picker('hats', v => { myHat = +v; drawJoinHero(); });
 $('hatBox').onclick = e => { const d = +e.target.dataset.d; if (d) $('hats').children[(myHat + d + HATS.length) % HATS.length].click(); };
 const KEYS = [['WASD', 'ходить, Shift — бежать'], ['Мышь', 'зажми и тяни — камера, колесо — приближение'], ['Клик', 'снежок (или Z). С лопатой — копать, ПКМ насыпать; с киркой — ломать блок; с гитарой — играть'], ['Пробел', 'прыжок · в наручниках — вырываться · на быке — держаться'],
-  ['E', 'меню действий: коровы, быки, зомби, игроки, деревья, камни, вода, костёр'], ['F', 'удар: мяч, зомби (зомби-игрок — укус)'], ['C', 'вид от первого лица (клик — захватить мышь)'], ['X', 'стройка · B — все блоки, Q — убрать, 1–8 — выбор блока'],
+  ['E', 'меню действий: коровы, быки, зомби, игроки, деревья, камни, вода, костёр'], ['F / клик с оружием', 'удар, три подряд — серия; удержи — сильный удар'], ['ПКМ / Q с оружием', 'блок; закройся в самый момент удара — отбив, враг оглушён'], ['Дважды W A S D', 'перекат: от удара уходишь без урона'], ['C', 'вид от первого лица (клик — захватить мышь)'], ['X', 'стройка · B — все блоки, Q — убрать, 1–8 — выбор блока'],
   ['M', 'карта'], ['I', 'карман: лопата, кирка, топор, удочка, фонарик, зонт, гитара, скейт, шарик'], ['P', 'прятки: участвовать · во время игры — сменить облик'], ['Y', 'съесть лучшее из еды (или клик по еде слева)'], ['R / T', 'наручники, освободить, лечить · украсть (вор)'], ['H / Q / B', 'дай пять / толкнуть / подарить кристалл'],
   ['G / V', 'цветок / салют'], ['Tab / Shift + Tab', 'нижняя панель вперёд / назад'], ['1–8', 'быстрые ячейки'], ['O / B', 'все эмоции / все блоки в стройке'], ['ПКМ', 'заменить эмоцию или блок на панели'], ['Shift + 1–4', 'эмоции'], ['K / U / J / ,', 'роль / скины / миры / настройки'], ['Enter', 'чат']];
 $('keys').innerHTML = KEYS.map(([k, v]) => `<kbd>${k}</kbd><span>${v}</span>`).join('');
@@ -3846,6 +3846,7 @@ function animAvatar(a, dt, now) {
     if (e === 25) { lean = -1.45; by = -.62; l = -2.9; r = -2.9; lz = .3; rz = -.3; legL = legR = 0; }
     if (e === 26) { r = -2.6 + Math.sin(now / 90) * .9; rz = -.5; lean = .15; }
   }
+  if (a.act || a.blk) { const q = actPose(a, now, moving); if (q) { l = q.l ?? l; r = q.r ?? r; lz = q.lz ?? lz; rz = q.rz ?? rz; le = q.le ?? le; re = q.re ?? re; lean = q.lean ?? lean; by += q.by || 0; sway += q.sway || 0; spin = q.spin || 0; headX = q.headX ?? headX; headY = q.headY ?? headY; if (!moving || q.legs) { legL = q.legL ?? legL; legR = q.legR ?? legR; lk = q.lk ?? lk; rk = q.rk ?? rk; } } }
   if (a.emoteT > 0 && FLAT_E.has(a.emote) && W && !a.riding) { // нет места лечь — садимся
     const ry = a.g.rotation.y, sx = Math.sin(ry), sz = Math.cos(ry), dirs = a.emote === 33 ? [[sx, sz], [-sx, -sz], [sz, -sx], [-sz, sx]] : [lean < 0 ? [-sx, -sz] : [sx, sz]];
     let room = true; for (const [ux, uz] of dirs) for (const d of [.6, 1.2, 1.8]) if (groundAt(p.x + ux * d, p.z + uz * d, p.y + 1.5) > p.y + .3) room = false;
@@ -4360,8 +4361,11 @@ function bossHud() {
   bossEl.querySelector('b').textContent = tr(b.kind === 40 ? guardName(b.v) : MOB_NAMES[b.kind]); bossEl.querySelector('span').textContent = '♥ ' + b.hpN + ' / ' + b.hpM;
   was.style.transition = same ? '' : 'none'; now.style.width = was.style.width = f * 100 + '%'; now.style.background = hpCol(f);
 }
-function mobHp(o) { const k = o.g.scale.x || 1; if (isBoss(o)) setHpBar(o, o.hpN / o.hpM, o.hpN + ' / ' + o.hpM, 2.6 / k, .4 / k, (o.bubbleY || 2) + .35 / k); else if (o.hpN < o.hpM) setHpBar(o, o.hpN / o.hpM); }
-function animMob(o, dt, now) {
+function mobHp(o) { const k = o.g.scale.x || 1; if (o.owner && !o.veh) return petHp(o); if (isBoss(o)) setHpBar(o, o.hpN / o.hpM, o.hpN + ' / ' + o.hpM, 2.6 / k, .4 / k, (o.bubbleY || 2) + .35 / k); else if (o.hpN < o.hpM) setHpBar(o, o.hpN / o.hpM); }
+// питомец: полоска над именем; у чужого — только когда ему досталось
+function petHp(o) { const k = o.g.scale.x || 1, full = o.hpN >= o.hpM; if (full && o.owner !== myId) { if (o.hpBar) { o.g.remove(o.hpBar); dropSprite(o.hpBar); o.hpBar = null; } return; } setHpBar(o, o.hpN / o.hpM, o.hpN > 0 ? '♥ ' + o.hpN : '💫', 1.05 / k, .185 / k, o.tag ? o.tag.position.y + (o.tag.userData.b[1] / 2 + .14) / 1 : (o.bubbleY || 2) + .3); petHud(); }
+function animMob(o, dt, now) { if (o.hold > now && !o.veh) return; animMob0(o, dt, now); if (!o.veh) mobFx(o, dt, now); }
+function animMob0(o, dt, now) {
   if (o.veh) return animVeh(o, dt, now);
   if (o.kind === 33 || o.kind === 34) return animSea(o, dt, now);
   if (o.kind === 40) return animGuard(o, dt, now);
@@ -5446,10 +5450,12 @@ const handlers = {
         o.target = { x, y, z, ry }; if (o.veh) vehSnap(o, x, y, z, ry); o.st = st; o.rider = rider; if (vi) { o.vi = vi; if (me && me.riding===id && vi.f>=0) carFuel=vi.f; }
         const nm = name ? name + (owner ? ' ♥ ' + nameOf(owner) : '') : '';
         if (nm !== (o.tagName || '')) { dropSprite(o.tag); o.tag = null; o.tagName = nm; if (nm) { o.tag = textSprite(nm, { size: 26, bg: owner ? 'rgba(255,93,143,.85)' : 'rgba(110,150,60,.85)' }); o.tag.position.y = (o.bubbleY || 2) - .2; o.g.add(o.tag); } }
+        if (o.owner && !owner) { o.hpM = o.hpN = 0; if (o.hpBar) { dropSprite(o.hpBar); o.hpBar = null; } }
         o.owner = owner; o.car = car | 0;
         if (hpM && (o.hpN !== hpN || o.hpM !== hpM)) { o.hpN = hpN; o.hpM = hpM; mobHp(o); }
       }
       for (const o of [...mobs.values()]) if (!seen.has(o.id)) removeMob(o);
+      if (petK) petHud();
     }
   },
   chat(m) { addLog(m); const a = avatarById(m.id); if (a) { window.__rawText = !!m.id; say(a, m.text); window.__rawText = false; } },
@@ -5484,6 +5490,7 @@ const handlers = {
   meteor(m) { banner('Метеоритный дождь!', 'беги к упавшим камням за кристаллами'); for (const [x, z] of m.list) addMeteor(x, z); },
   rainbow(m) { if (!me) return; const bw = W.biomeW(me.g.position.x, me.g.position.z); if (bw[m.b] > .3) { showRainbow(); banner('Радуга!', 'под ней появились кристаллы'); } },
   skins(m) { ownSkins = m.own; },
+  x(m) { if (FK.has(m.k)) return fightMsg(m); xMsg(m); },
   lh(m) { const a = avatarById(m.id); if (a) { a.lh = !!m.v; sideArms(a); } },
   skin(m) { const a = avatarById(m.id); if (a) { a.skin = m.s; restyle(a); } if (m.id === myId) renderShop(); },
   ride(m) {
@@ -5498,7 +5505,6 @@ const handlers = {
       }
       if (!m.id) { buckUntil = 0; const p = me.g.position; me.vy = 4; p.x += Math.sin(me.g.rotation.y + 1.57) * 1.2; p.z += Math.cos(me.g.rotation.y + 1.57) * 1.2; } else { closeMenu(); if (build.on && inCar()) toggleBuild(); rodeoN = 0; if (Number.isFinite(m.x)) { me.g.position.x = m.x; me.g.position.z = m.z; } } }
   },
-  x(m) { xMsg(m); },
   fuel(m) { if (me && me.riding===m.id) carFuel=m.f; },
   horn(m) { carHorn(m); },
   seat(m) { const a = avatarById(m.pid); if (a) { a.seat = m.id; a.seatI = m.i | 0; a.sit = !!m.id; } if (m.pid === myId) { closeMenu(); if (build.on && m.id) toggleBuild(); if (!m.id) { const p = me.g.position; me.vy = 4; p.x += Math.sin(me.g.rotation.y + 1.57) * 1.6; p.z += Math.cos(me.g.rotation.y + 1.57) * 1.6; } } },
@@ -6866,7 +6872,7 @@ function useClick(nx, ny, right) {
     return;
   }
   if (h === 'bucket' || h === 'ibucket') { const t = buildTarget(nx, ny); if (t && t.ground) { net({ t: 'bucket', x: +t.ground.x.toFixed(2), z: +t.ground.z.toFixed(2) }); emote(me, 17); } else toast('Кликни по воде, лаве или земле рядом'); return; }
-  if (MELEE_C.has(h)) return strike();
+  if (MELEE_C.has(h) || h === 'shield') return right ? undefined : strike();
   if (RANGED_C.has(h)) { ray.setFromCamera(ndc.set(nx, ny), camera); const d = ray.ray.direction.clone(); d.y += .04; d.normalize(); net({ t: 'shoot', dx: d.x, dy: d.y, dz: d.z }); emote(me, 7); return; }
   if (songs.includes(h) || h === 'binoc' || h === 'compass' || h === 'net' || h === 'magnet' || h === 'camera') return strike();
   if (h === 'hoe' && right) { const t = buildTarget(nx, ny); if (t && t.ground) { net({ t: 'path', x: +t.ground.x.toFixed(2), z: +t.ground.z.toFixed(2) }); emote(me, 17); } else toast('Кликни по земле рядом'); return; }
@@ -6942,7 +6948,123 @@ function strike() {
     const dx = ballMesh.position.x - p.x, dz = ballMesh.position.z - p.z, d = db || 1, fx = Math.sin(me.g.rotation.y), fz = Math.cos(me.g.rotation.y), dot = (dx * fx + dz * fz) / d;
     net({ t: 'kick', dx: dot > .3 ? fx : dx / d, dz: dot > .3 ? fz : dz / d }); emote(me, 15); return;
   }
-  net({ t: 'hit' }); emote(me, 8);
+  fDown(); fHit(false);
+}
+// ================= бой =================
+// Удар по нажатию, серия из трёх; удержание — сильный удар. Блок в последний момент — отбив. Перекат спасает от любого удара.
+const WCD = { '': 450, knife: 300, wsword: 420, club: 620, ssword: 430, spear: 520, isword: 400, hammer: 950, gsword: 320, dsword: 380, dagg: 190, baxe: 820, fsword: 380, salmon: 420 }, WRE = { '': 2.8, knife: 2.6, spear: 4.2, dagg: 2.6 };
+const WCOL = { gsword: 0xffd23a, dsword: 0x7af0ff, fsword: 0xff8a3a, salmon: 0xff9a8a, dagg: 0xd8c8ff }, WCLS = { knife: 'dagger', dagg: 'dagger', spear: 'spear', hammer: 'heavy', baxe: 'heavy', club: 'heavy', '': 'fist' };
+const FK = new Set(['sta', 'dn', 'stn', 'wu', 'miss', 'pko', 'pup2', 'atk', 'blk', 'pry', 'bhit', 'brk', 'ddg']);
+const FT = { next: 0, want: 0, down: 0, chg: 0, blk: 0, dodge: 0, sta: 100, staT: 0, staOn: 0, tap: '', tapT: 0, near: null, nearT: 0 };
+const wCls = h => WCLS[h] || (MELEE_C.has(h) ? 'sword' : 'fist'), staNow = now => Math.min(100, FT.sta + (now - FT.staT) / 1000 * 24 * (FT.blk ? .35 : 1));
+const isFoe = o => HOSTILE.has(o.kind) || o.kind === 40;
+const canBlock = () => !!me && !build.on && !inCar() && !me.riding && !me.sleep && !me.cuffedBy && me.role !== 8 && (MELEE_C.has(me.hand) || me.hand === 'shield' || (!me.hand && !!FT.near));
+function fNear(now) { // ближайший враг: по нему понятно, идёт ли бой
+  if (now < FT.nearT) return FT.near; FT.nearT = now + 200; let b = null, bd = 13; const p = me.g.position;
+  for (const o of mobs.values()) if (isFoe(o)) { const q = o.g.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 5) { bd = d; b = o; } } return FT.near = b;
+}
+function fAimAt(reach) { // мягкая наводка: доворачиваемся к врагу, который почти перед нами
+  const p = me.g.position, ry = fp ? camYaw + Math.PI : me.g.rotation.y; let b = null, bs = 1e9, D = 0;
+  for (const o of mobs.values()) { if (o.veh || o.owner || o.rider || o.kind === 11) continue; const q = o.g.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) - (o.kind === 40 && !o.minF ? .8 : 0), a = Math.abs(wrap(Math.atan2(dx, dz) - ry)); if (d > reach + 2 || Math.abs(q.y - p.y) > 2.4 || a > (isFoe(o) ? 1.35 : .7)) continue; const s = d + a * 1.6 + (isFoe(o) ? 0 : 3); if (s < bs) { bs = s; b = o; D = d; } }
+  if (b && !fp) me.g.rotation.y = Math.atan2(b.g.position.x - p.x, b.g.position.z - p.z); return [b, D];
+}
+function fHit(heavy) {
+  const now = performance.now(), h = MELEE_C.has(me.hand) ? me.hand : '', cd = WCD[h];
+  if (me.role === 8) { net({ t: 'hit' }); return emote(me, 8); }
+  if (now < FT.next) { if (FT.next - now < 300) FT.want = heavy ? 2 : 1; return; } // нажали чуть раньше — удар выйдет сразу, как рука освободится
+  const re = WRE[h] || 3.1, [b, d] = fAimAt(re); if (FT.blk) fBlk(false);
+  const k = b && d > re * .62 ? Math.min(7.5, (d - re * .5) * 4.2) : heavy ? 3 : 1.2, ry = me.g.rotation.y; if (!me.riding) { me.kx += Math.sin(ry) * k; me.kz += Math.cos(ry) * k; }
+  net({ t: 'hit', h: heavy ? 1 : 0, ry: +(fp ? wrap(camYaw + Math.PI) : ry).toFixed(2) }); FT.next = now + cd + 15; FT.want = 0;
+}
+function fDown() { FT.down = performance.now(); FT.chg = 0; }
+function fUp() { const c = FT.chg; FT.down = FT.chg = 0; if (!me) return; if (c) { me.act = null; if (performance.now() - c > 260) fHit(true); } }
+function fBlk(on) {
+  if (on && !canBlock()) return; if (!!FT.blk === on) return; const now = performance.now(); FT.sta = staNow(now); FT.staT = now; FT.blk = on ? now : 0; me.blk = on; net({ t: 'block', v: on ? 1 : 0 }); if (on) fAimAt(3);
+}
+function fDodge(dx, dz) {
+  const now = performance.now(); if (!me || inCar() || me.riding || me.sleep || me.cuffedBy || now < FT.dodge || staNow(now) < 20 || me.g.position.y > (me.groundY ?? 0) + .6) return;
+  if (!(Math.hypot(dx, dz) > .05)) { const [ix, iz] = fDir(); dx = ix; dz = iz; } const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  FT.dodge = now + 650; if (FT.blk) { FT.blk = 0; me.blk = false; } net({ t: 'dodge', dx: +dx.toFixed(2), dz: +dz.toFixed(2) }); me.kx = dx * 12.5; me.kz = dz * 12.5; fRoll(me, dx, dz);
+}
+function fDir() { // куда катиться: куда идём, а если стоим — назад от взгляда
+  let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), iy = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0); if (stick.id !== null) { ix = stick.x; iy = -stick.y; } if (PAD.on && (PAD.x || PAD.y)) { ix = PAD.x; iy = PAD.y; }
+  if (Math.hypot(ix, iy) < .15) { const ry = me.g.rotation.y; return [-Math.sin(ry), -Math.cos(ry)]; } return [-Math.sin(camYaw) * iy + Math.cos(camYaw) * ix, -Math.cos(camYaw) * iy - Math.sin(camYaw) * ix];
+}
+function fRoll(a, dx, dz) {
+  const ry = a.g.rotation.y, f = dx * Math.sin(ry) + dz * Math.cos(ry), s = dx * Math.cos(ry) - dz * Math.sin(ry); act(a, 'dodge', .42, { dir: Math.abs(f) >= Math.abs(s) ? (f > 0 ? 'f' : 'b') : s > 0 ? 'l' : 'r' });
+  const p = a.g.position; burst(p.x, p.y + .15, p.z, { kind: 'g', ch: '☁', colors: ['#d8d0c0', '#efe8da'], n: 4, sp: 1.2, up: .7, g: 0, life: .5, size: .45 }); sfx('swish', p);
+}
+// поза действия поверх ходьбы; hold — держать, пока не сменят
+function act(a, n, d, o) { a.act = { n, t: performance.now(), d: d * 1000, o: o || {}, z: 0 }; a.emoteT = 0; a.sit = false; }
+// след клинка: серп, который раскрывается вслед за ударом
+const arcGeo = (r0, A) => { const N = 28, P = [], I = []; for (let i = 0; i <= N; i++) { const a = -A + 2 * A * i / N, q = 1 - (1 - r0) * Math.cos(a / A * 1.5); P.push(Math.sin(a) * q, 0, Math.cos(a) * q, Math.sin(a), 0, Math.cos(a)); if (i < N) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g; };
+const slashM = [], slashG = [arcGeo(.7, 1.25), arcGeo(.55, 1.75)];
+function fSlash(a, n, h) {
+  let s = slashM.find(q => !q.on); if (!s) { if (slashM.length > 11) return; const q = s = { m: new THREE.Mesh(slashG[0], new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false })), i0: 0, i1: 1 }; s.m.renderOrder = 5; s.m.rotation.order = 'YXZ'; s.m.onBeforeRender = () => q.m.geometry.setDrawRange(q.i0 * 6, (q.i1 - q.i0) * 6); slashM.push(s); }
+  const hs = a.hs || 1, m = s.m; m.geometry = slashG[n > 2 ? 1 : 0]; m.material.color.setHex(WCOL[h] || (n === 4 ? 0xfff0b8 : 0xffffff)); s.on = 1; s.t = 0; s.d = n > 2 ? .27 : .2; s.dir = (n === 2 ? -1 : 1) * hs;
+  m.position.copy(a.g.position); m.position.y += wCls(h) === 'fist' ? 1.2 : 1.1; m.rotation.set(0, a.g.rotation.y, (n === 3 ? -1.3 : n === 4 ? -.12 : -.34) * hs); m.scale.setScalar((h ? WRE[h] || 3.1 : 1.6) * (n > 2 ? .9 : .78)); scene.add(m);
+}
+function fStep(dt, now) { // раз в кадр
+  for (const s of slashM) if (s.on) { s.t += dt; const u = s.t / s.d; if (u >= 1) { s.on = 0; scene.remove(s.m); continue; } const N = 28, e = Math.max(1, Math.ceil(N * Math.min(1, u * 2))), b = Math.min(e - 1, Math.floor(N * Math.max(0, u * 2 - 1))); if (s.dir > 0) { s.i0 = b; s.i1 = e; } else { s.i0 = N - e; s.i1 = N - b; } s.m.material.opacity = .85 * (1 - u * u); }
+  if (!me) return; fNear(now);
+  if (FT.want && now >= FT.next) fHit(FT.want === 2);
+  if (FT.down && !FT.chg && now - FT.down > 330 && now > FT.next - 60 && (MELEE_C.has(me.hand) || !me.hand) && !inCar() && !build.on) { FT.chg = now; act(me, 'charge', 1e6); }
+  if (FT.blk && !canBlock()) fBlk(false);
+  if (FT.blk && !fp && FT.near && !me.mv) { const p = me.g.position, q = FT.near.g.position; me.g.rotation.y += wrap(Math.atan2(q.x - p.x, q.z - p.z) - me.g.rotation.y) * Math.min(1, dt * 10); }
+  const v = staNow(now), on = v < 99.5 || FT.blk; if (on) FT.staOn = now + 500; const show = now < FT.staOn && !me.sleep; if (staEl.hidden === show) staEl.hidden = !show; if (show && Math.abs(v - (FT.sv ?? -1)) > .4) { FT.sv = v; staEl.firstChild.style.width = v + '%'; staEl.classList.toggle('low', v < 22); }
+  if (touch) { const c = canBlock() || !!FT.near && !build.on && !inCar(); if (blkBtn.hidden === c) { blkBtn.hidden = dgBtn.hidden = !c; } }
+}
+function fFace(dt) { const p = me.g.position, q = FT.near.g.position; if (Math.hypot(q.x - p.x, q.z - p.z) > 8) return false; me.g.rotation.y += wrap(Math.atan2(q.x - p.x, q.z - p.z) - me.g.rotation.y) * Math.min(1, dt * 12); return true; }
+// временная связка с позами: имя действия → наклон рук, ног и корпуса
+function actPose(a, now, moving) {
+  const A = a.act, M = window.Moves; if (A) { if (A.z > 0) { A.t += Math.min(A.z, 16); A.z -= 16; } if (now - A.t > A.d) a.act = null; } const B = a.act; if (!B && !a.blk) return null;
+  const n = B ? B.n : 'block', u = B ? clamp((now - B.t) / B.d, 0, 1) : 1; return M ? M.pose(n, u, B ? (now - B.t) / 1000 : now / 1000, now, a.seed, { ...(B ? B.o : {}), moving }) : null;
+}
+// вопрос «да / нет»
+function ask1(title, text, yes, fn) {
+  const bg = document.createElement('div'); bg.className = 'modal ask1'; const c = document.createElement('div'); c.className = 'card'; const h = document.createElement('h2'), p = document.createElement('p'), b = document.createElement('button'), n = document.createElement('button');
+  h.textContent = title; p.textContent = text; b.textContent = yes; b.className = 'primary'; n.textContent = 'Отмена'; n.className = 'ghost'; b.type = n.type = 'button'; const end = () => bg.remove(); b.onclick = () => { end(); fn(); }; n.onclick = end; bg.onclick = e => { if (e.target === bg) end(); }; c.append(h, p, b, n); bg.append(c); document.body.append(bg);
+}
+// полоски питомцев рядом со здоровьем
+const mkEl = (t, id, txt = '') => { const e = document.createElement(t); e.id = id; e.textContent = txt; return e; }, petBox = mkEl('div', 'pets'); $('bars').after(petBox); let petK = '';
+function petHud() { const l = [...mobs.values()].filter(o => o.owner === myId && !o.veh && o.hpM).sort((a, b) => a.id - b.id), key = l.map(o => o.id + ':' + o.hpN + ':' + o.hpM + ':' + o.tagName).join('|'); if (key === petK) return; petK = key; petBox.replaceChildren(...l.slice(0, 4).map(o => { const f = o.hpN / o.hpM, d = E('div', f <= 0 ? 'ko' : f < .3 ? 'low' : ''), i = E('i'); i.style.width = f * 100 + '%'; d.title = o.hpN + ' / ' + o.hpM; const b = E('b'); b.textContent = (f <= 0 ? '💫 ' : '🐾 ') + (o.tagName || '').split(' ♥')[0]; const w = E('span'); w.append(i); d.append(b, w); return d; })); }
+const staEl = mkEl('div', 'sta'); staEl.hidden = true; staEl.append(document.createElement('i')); document.body.append(staEl);
+const blkBtn = mkEl('button', 'blkBtn', '🛡'), dgBtn = mkEl('button', 'dgBtn', '↺'); blkBtn.hidden = dgBtn.hidden = true; blkBtn.title = 'Блок'; dgBtn.title = 'Перекат'; $('touchBtns').append(blkBtn, dgBtn);
+blkBtn.addEventListener('pointerdown', e => { e.preventDefault(); fBlk(true); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) blkBtn.addEventListener(ev, () => FT.blk && fBlk(false)); dgBtn.addEventListener('pointerdown', e => { e.preventDefault(); fDodge(0, 0); });
+// вспышки над мобом: замах, оглушение, отдача от удара
+const starT = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.font = '28px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd23a'; g.fillText('★', 16, 17); return new THREE.CanvasTexture(c); })(), starM = new THREE.SpriteMaterial({ map: starT, alphaTest: .4, transparent: true });
+function mobFx(o, dt, now) {
+  const b = o.body; if (!b) return; if (o.hitT > 0) { o.hitT -= dt; const u = Math.max(0, o.hitT / .2); b.scale.set(1 + .16 * u, 1 - .13 * u, 1 + .16 * u); o.sqz = 1; } else if (o.sqz) { b.scale.set(1, 1, 1); o.sqz = 0; }
+  if (o.wuT > now && o.kind !== 40) { const u = 1 - (o.wuT - now) / o.wuD; b.rotation.x -= .38 * Math.sin(Math.min(1, u * 1.5) * 1.57); if (o.arms) for (const a of o.arms) a.rotation.x = -2.5 - .4 * u; for (const m of o.mats) m.emissive?.setRGB(.55 * u, .06 * u, .02 * u); o.wuL = 1; } else if (o.wuT > now) { const u = 1 - (o.wuT - now) / o.wuD; for (const m of o.mats) m.emissive?.setRGB(.5 * u, .05 * u, .02 * u); o.wuL = 1; } else if (o.wuL) { o.wuL = 0; for (const m of o.mats) m.emissive?.set(0); }
+  if (o.stnT > now) { if (!o.stars) { o.stars = new THREE.Group(); for (let i = 0; i < 3; i++) { const s = new THREE.Sprite(starM); s.scale.setScalar(.34); o.stars.add(s); } o.g.add(o.stars); } const k = 1 / (o.g.scale.x || 1); o.stars.visible = true; o.stars.position.y = (o.bubbleY || 2) + .1; o.stars.children.forEach((s, i) => { const a = now / 210 + i * 2.094; s.position.set(Math.cos(a) * .5 * k, Math.sin(now / 160 + i) * .06, Math.sin(a) * .5 * k); s.scale.setScalar(.34 * k); }); b.rotation.z += Math.sin(now / 130) * .09; } else if (o.stars?.visible) o.stars.visible = false;
+  if (o.owner && !o.veh || o.lieP) { const L = o.st === 7 ? 1 : 0; o.lieP = (o.lieP || 0) + (L - (o.lieP || 0)) * Math.min(1, dt * 6); if (o.lieP > .01) { b.rotation.z = 1.5 * o.lieP; b.position.y = .28 * o.lieP; if (L && Math.random() < dt * .7) burst(o.g.position.x, o.g.position.y + 1, o.g.position.z, { kind: 'g', ch: '💫', colors: ['#fff'], n: 1, sp: .2, up: .6, g: 0, life: 1.3, size: .4 }); } else o.lieP = 0; }
+}
+function fightMsg(m) {
+  const now = performance.now(), k = m.k;
+  if (k === 'sta') { FT.sta = m.v; FT.staT = now; if (!m.b && FT.blk && !m.v) { FT.blk = 0; me.blk = false; } return; }
+  if (k === 'dn') {
+    const o = mobs.get(m.id), mine = m.p === myId, x = m.x, y = m.y, z = m.z; if (!me || Math.hypot(x - me.g.position.x, z - me.g.position.z) > 45) return; if (o) { o.hitT = .2; if (m.n) o.hold = now + (m.n > 2 ? 95 : 45); }
+    const top = y + (o ? (o.bubbleY || 2) * (o.g.scale.x || 1) : 2) * .85; if (mine || m.n) dmgNum(x, top, z, m.d, m.c, m.n > 2); if (!m.n) return; const a = avatarById(m.p); if (a?.act) a.act.z = m.n > 2 ? 95 : 50;
+    const ry = a ? a.g.rotation.y : 0; burst(x - Math.sin(ry) * .4, y + 1, z - Math.cos(ry) * .4, { kind: 'g', ch: m.c || m.n > 2 ? '✸' : '✦', colors: m.c ? ['#ffb03a', '#fff2c0'] : ['#ffffff', '#ffe9b0'], n: m.n > 2 ? 9 : 5, sp: m.n > 2 ? 4 : 2.8, up: 1.6, g: 7, life: .32, size: m.n > 2 ? .5 : .34 }); if (mine) { sfx(m.n > 2 || m.c ? 'thud' : 'hit', { x, y, z }); rumble(m.n > 2 ? 110 : 55, m.n > 2 ? .6 : .25, .4); } return;
+  }
+  if (k === 'stn') { const o = mobs.get(m.id); if (o) { o.stnT = now + m.ms; o.wuT = o.windT = 0; } return; }
+  if (k === 'wu') { const o = mobs.get(m.id); if (!o) return; o.wuT = now + m.ms; o.wuD = m.ms; if (o.kind === 40) o.windT = o.wuT; if (o === FT.near) sfx('pop', o.g.position); return; }
+  if (k === 'miss') { const o = m.m ? mobs.get(m.m) : avatarById(m.id); if (o) floatAt(o.g.position.x, o.g.position.y + (m.m ? (o.bubbleY || 1.6) : 2.5), o.g.position.z, 'Мимо!', '#9fe8ff'); return; }
+  if (k === 'pko') { const o = mobs.get(m.id); if (o) { o.st = 7; sfx('dull', o.g.position); } return; }
+  if (k === 'pup2') { const o = mobs.get(m.id); if (o) { burst(o.g.position.x, o.g.position.y + 1, o.g.position.z, { kind: 'g', ch: '♥', colors: ['#ff5d8f', '#ffd166'], n: 8, sp: 1, up: 2, g: 1, life: 1.2 }); sfx('gem', o.g.position); } return; }
+  const a = avatarById(m.id); if (!a) return; const p = a.g.position;
+  if (k === 'atk') { act(a, m.n === 4 ? 'heavyatk' : 'atk' + m.n, Math.max(.24, Math.min(.62, WCD[m.h] / 1000)) * (m.n > 2 ? 1.25 : 1), { cls: wCls(m.h), hand: m.h }); if (m.h || m.n > 2) fSlash(a, m.n, m.h); if (a === me || p.distanceTo(me.g.position) < 20) sfx(wCls(m.h) === 'heavy' ? 'thud' : 'swish', p); return; }
+  if (k === 'blk') { if (a !== me) a.blk = !!m.v; else if (!m.v && FT.blk && now - FT.blk > 400) { FT.blk = 0; a.blk = false; } return; }
+  if (k === 'pry') { const ry = a.g.rotation.y; act(a, 'parry', .34); sfx('hit', p); burst(p.x + Math.sin(ry) * .8, p.y + 1.2, p.z + Math.cos(ry) * .8, { kind: 'g', ch: '✦', colors: ['#fff', '#7af0ff', '#ffe08a'], n: 16, sp: 4.5, up: 2, g: 6, life: .45, size: .42 }); floatAt(p.x, p.y + 2.6, p.z, 'Отбив!', '#7af0ff'); if (a === me) rumble(90, .3, .9); return; }
+  if (k === 'bhit') { const ry = a.g.rotation.y; sfx('dull', p); burst(p.x + Math.sin(ry) * .7, p.y + 1.1, p.z + Math.cos(ry) * .7, { kind: 'g', ch: '•', colors: ['#fff', '#cfd8ff'], n: 5, sp: 2, up: 1, g: 7, life: .35, size: .3 }); return; }
+  if (k === 'brk') { a.blk = false; if (a === me) { FT.blk = 0; FT.next = now + 1000; } act(a, 'hurt', .7); sfx('crack', p); floatAt(p.x, p.y + 2.6, p.z, 'Защита пробита!', '#ff8a5a'); return; }
+  if (k === 'ddg' && a !== me) { a.kd = [m.dx, m.dz, now]; fRoll(a, m.dx, m.dz); }
+}
+const numT = new Map();
+function dmgNum(x, y, z, d, crit, big) { // цифры урона: картинки чисел общие, поэтому почти ничего не стоят
+  const key = d + (crit ? 'c' : big ? 'b' : ''); let t = numT.get(key);
+  if (!t) { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); g.font = '900 ' + (crit || big ? 50 : 40) + 'px system-ui,"Segoe UI",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = 'rgba(20,12,30,.92)'; const s = d + (crit ? '!' : ''); g.strokeText(s, 64, 34); g.fillStyle = crit ? '#ffb03a' : big ? '#ffe45c' : '#fff'; g.fillText(s, 64, 34); t = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), ...LABEL }); t.map.minFilter = THREE.LinearFilter; t.map.generateMipmaps = false; if (numT.size > 160) { for (const q of numT.values()) { q.map.dispose(); q.dispose(); } numT.clear(); } numT.set(key, t); }
+  const s = new THREE.Sprite(t), w = crit || big ? 1.35 : 1; s.scale.set(w, w / 2, 1); s.renderOrder = 11; s.position.set(x + (Math.random() - .5) * .7, y + .2, z + (Math.random() - .5) * .7); scene.add(s); parts.push({ m: s, vx: (Math.random() - .5) * 1.1, vy: 2.6, vz: (Math.random() - .5) * 1.1, g: 4.6, life: .85, t: 0, spin: 0, own: 2 });
 }
 const camDirV = new THREE.Vector3();
 let snowHintT = 0;
@@ -7102,6 +7224,8 @@ function menuFor(t) {
     if (o.kind === 4) opts.push(A('Постричь — шерсть', act('shear', M)));
     if (o.kind === 5) opts.push(A('Собрать яйцо', act('egg', M)));
     opts.push(A(o.owner === myId ? 'Покормить питомца' : 'Покормить (3 раза — приручить)', act('feed', M), '🍎'));
+    if (o.owner && o.hpM && o.hpN < o.hpM * .95) opts.unshift(A(o.st === 7 ? 'Поднять: дать еды' : 'Подлечить едой', act('phelp', M), '💗'));
+    if (o.owner === myId) opts.push(A('Отпустить на волю…', () => setTimeout(() => ask1('Отпустить питомца?', (o.tagName || '').split(' ♥')[0] + ' ' + tr('уйдёт на волю. Вернуть его будет нельзя'), 'Отпустить', () => net({ t: 'act', a: 'pfree', ...M })), 30), '🌿'));
     if ([0, 1, 6, 7, 14, 15, 18].includes(o.kind)) opts.push(A(o.kind === 1 ? 'Оседлать — родео!' : o.kind === 7 ? 'Оседлать — скачем!' : 'Оседлать', act('ride', M)));
     if (o.kind === 1) opts.push(A('Раздразнить — тореадор', act('taunt', M)));
     if ([0, 1, 4, 7, 6, 5, 20, 21, 22, 13, 14, 18, 16].includes(o.kind) && !o.baby) opts.push(A(me.role === 17 ? 'Покормить для малыша ♥ (ветеринар)' : 'Покормить для малыша ♥', act('love', M), '💞'));
@@ -7271,7 +7395,7 @@ let holdT = null;
 const stopHold = () => { if (holdT) { clearInterval(holdT); holdT = null; } };
 for (const [id, fn, bfn] of [['actBtn', () => me && (me.cuffedBy ? net({ t: 'struggle' }) : openMenu()), () => buildAim(false)], ['hitBtn', strike, () => buildAim(true)], ['throwBtn', throwForward, openPalette], ['jumpBtn', jump]]) {
   $(id).addEventListener('pointerdown', e => { e.preventDefault(); if (build.on && bfn) { bfn(); if (id !== 'throwBtn') { stopHold(); holdT = setInterval(() => { if (!build.on) return stopHold(); const [ax, ay] = aimNdc(); buildClick(ax, ay, id === 'hitBtn', true); }, 260); } } else fn(); });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, stopHold);
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, () => { stopHold(); if (id === 'hitBtn' && FT.down) fUp(); });
 }
 
 // ================= ввод =================
@@ -7337,14 +7461,15 @@ addEventListener('keydown', e => {
   if (carKey(e)) return;
   if (/^Key[TQB]$/.test(e.code) && carBusy(true)) return;
   const K = {
-    Space: () => { e.preventDefault(); jump(); }, KeyE: () => { if (me.fish && !inCar()) return net({ t: 'fish' }); openMenu(); }, KeyF: strike, KeyR: roleKey, KeyT: () => net({ t: 'steal' }),
-    KeyH: () => net({ t: 'five' }), KeyQ: () => net({ t: 'push' }), KeyB: () => net({ t: 'gift' }), KeyG: ACT.plant, KeyV: ACT.fw, KeyZ: throwForward,
+    Space: () => { e.preventDefault(); if (FT.blk && !e.repeat) return fDodge(0, 0); jump(); }, KeyE: () => { if (me.fish && !inCar()) return net({ t: 'fish' }); openMenu(); }, KeyF: strike, KeyR: roleKey, KeyT: () => net({ t: 'steal' }),
+    KeyH: () => net({ t: 'five' }), KeyQ: () => MELEE_C.has(me?.hand) || me?.hand === 'shield' ? fBlk(true) : net({ t: 'push' }), KeyB: () => net({ t: 'gift' }), KeyG: ACT.plant, KeyV: ACT.fw, KeyZ: throwForward,
     Comma: () => openSettings(), KeyI: openPockets, KeyP: hsKey, KeyK: openRoles, KeyJ: openWorlds, KeyU: openShop, KeyM: openMap, KeyX: toggleBuild, KeyC: toggleView, KeyY: eatBest, KeyO: openEmotes, KeyN: () => gInv.hidden ? openJournal() : gJoin(gInvG), KeyL: () => openBook(),
   };
+  if (!e.repeat && /^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) { const t = performance.now(); if (FT.tap === e.code && t - FT.tapT < 260 && (canBlock() || FT.near)) { FT.tap = ''; fDodge(0, 0); } else { FT.tap = e.code; FT.tapT = t; } }
   if (K[e.code]) K[e.code]();
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyF') fUp(); if (e.code === 'KeyQ' && FT.blk) fBlk(false); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (FT.blk) fBlk(false); FT.down = FT.chg = 0; });
 
 const stick = { id: null, x: 0, y: 0 }; let drag = null;
 const cv = renderer.domElement;
@@ -7355,7 +7480,7 @@ cv.addEventListener('pointerdown', e => {
   if (document.activeElement === $('msg')) $('msg').blur();
   if (document.body.classList.contains('chatOpen')) document.body.classList.remove('chatOpen');
   if (document.pointerLockElement === cv) { // мышь захвачена: клик — действие в центр экрана
-    useClick(0, 0, e.button === 2);
+    if (e.button === 2 && canBlock()) fBlk(true); else useClick(0, 0, e.button === 2);
     return;
   }
   mouseNdc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
@@ -7369,6 +7494,7 @@ cv.addEventListener('pointerdown', e => {
     if (e.button === 0) { build.paint = { erase: false, done: new Set(), t: 0 }; paintStep(); cv.setPointerCapture(e.pointerId); build.paint.id = e.pointerId; return; }
     if (e.button === 2) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), rmb: true }; cv.setPointerCapture(e.pointerId); return; }
   }
+  if (e.button === 2 && canBlock()) { fBlk(true); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: -99, sy: -99, t: 0 }; cv.setPointerCapture(e.pointerId); return; } // ПКМ с оружием — блок
   if (e.button === 2) { useClick(fp ? 0 : mouseNdc.x, fp ? 0 : mouseNdc.y, true); return; }
   if (fp && !touch && cv.requestPointerLock && !build.on) { cv.requestPointerLock(); return; }
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() }; cv.setPointerCapture(e.pointerId);
@@ -7388,6 +7514,7 @@ addEventListener('pointermove', e => {
 });
 document.addEventListener('mousemove', e => { if (document.pointerLockElement === cv) { camYaw -= e.movementX * .0025 * SET.sens; fpPitch = clamp(fpPitch - e.movementY * .0025 * SET.sens * (SET.inv ? -1 : 1), -1.4, 1.4); } });
 const endPtr = e => {
+  if (e.pointerType !== 'touch') { if (e.button === 2 && FT.blk) fBlk(false); if (e.button === 0 && FT.down) fUp(); }
   if (build.paint && build.paint.id === e.pointerId) build.paint = null;
   if (stick.id === e.pointerId) { stick.id = null; stick.x = stick.y = 0; $('stick').style.display = 'none'; $('knob').style.transform = ''; }
   if (drag && drag.id === e.pointerId) {
@@ -9777,8 +9904,9 @@ function padGame(dt, now, edge, R) {
   const [rx, ry] = padDead(R.ax[2], R.ax[3], .14), bowed = !car && !build.on && !me.riding && !me.seat && RANGED_C.has(me.hand), sv = SET.sens * (1 - .5 * PAD.zoom), iv = SET.inv ? -1 : 1;
   PAD.zoom = bowed ? clamp((R.b[6] - .1) / .85, 0, 1) : 0; // чем глубже левый курок, тем ближе прицел
   if (rx || ry) { PAD.cam = now + 1300; camYaw -= rx * Math.abs(rx) ** .5 * 3.1 * sv * dt; const v = ry * Math.abs(ry) ** .5 * sv * iv * dt; if (fp) fpPitch = clamp(fpPitch - v * 2, -1.4, 1.4); else camPitch = clamp(camPitch + v * 1.7, .05, 1.3); }
-  p(0, () => padKey('Space', ' ')); p(1);
-  p(2, () => { if (build.on) openPalette(); else if (car && car.kind !== 36) net({ t: 'act', a: 'horn' }); else padKey('KeyF'); });
+  p(0, () => padKey('Space', ' ')); if (edge(1)) { PAD.own[1] = true; PAD.b1 = now; } else if (PAD.b1 && R.b[1] < .4) { if (now - PAD.b1 < 220 && !car && (canBlock() || FT.near)) fDodge(0, 0); PAD.b1 = 0; }
+  if (FT.down && !(R.b[2] > .4 || R.b[7] > .3) && PAD.hit) { PAD.hit = 0; fUp(); }
+  p(2, () => { if (build.on) openPalette(); else if (car && car.kind !== 36) net({ t: 'act', a: 'horn' }); else { padKey('KeyF'); PAD.hit = 1; } });
   p(3, () => padKey('KeyE'));
   if (car) { p(4, () => net({ t: 'act', a: 'horn' })); p(5); } else { p(4, () => padSlot(-1)); p(5, () => padSlot(1)); }
   p(8, openMap); p(9, () => { closeMenu(); $('acts').classList.add('open'); });
@@ -9787,7 +9915,7 @@ function padGame(dt, now, edge, R) {
   p(12, () => { if (box) padKey('Equal', '+'); else eatBest(); });
   p(13, () => { if (box) padKey('Minus', '-'); else if (car) openEmotes(); else if (ctx.arrest || ctx.free || ctx.openCell) roleKey(); else if (ctx.steal) net({ t: 'steal' }); else openEmotes(); });
   p(14, () => { if (car) net({ t: 'act', a: 'vlight' }); else toggleBuild(); }); p(15, openPockets);
-  if (!car) for (const [i, right] of [[7, false], [6, true]]) { if (right && bowed) continue; if (edge(i)) { PAD.own[i] = true; PAD.next = now + 330; padUse(right); } else if (own(i) && now > PAD.next) { PAD.next = now + 420 - 280 * R.b[i]; padUse(right, true); } }
+  if (!car) for (const [i, right] of [[7, false], [6, true]]) { if (right && bowed) continue; if (right && (FT.blk || canBlock() && !build.on)) { if (edge(i)) { PAD.own[i] = true; fBlk(true); } else if (FT.blk && R.b[i] < .3 && PAD.own[i]) { PAD.own[i] = false; fBlk(false); } continue; } if (!right && edge(i) && !build.on && (MELEE_C.has(me.hand))) PAD.hit = 1; if (edge(i)) { PAD.own[i] = true; PAD.next = now + 330; padUse(right); } else if (own(i) && now > PAD.next) { PAD.next = now + 420 - 280 * R.b[i]; padUse(right, true); } }
   if (Math.hypot(lx, ly) < .3) PAD.sprint = false;
   padHold('Space', own(0)); padHold('ShiftLeft', own(1) || (car && own(5)) || (PAD.sprint && !car));
 }
@@ -10008,8 +10136,8 @@ function padBox() { // строка в настройках и таблица к
   $('padInfo').textContent = any ? '🎮 ' + any.id.replace(/\s*\(.*$/, '') : tr('Подключи джойстик и нажми на нём любую кнопку'); $('padMap').hidden = !any || DS.on; $('padReset').hidden = !any || !padMaps[any.id]; $('padTest').hidden = !any;
   $('dsBox').hidden = $('dsInfo').hidden = !DS.on; $('dsCon').hidden = DS.on || !navigator.hid || touch; $('dsNo').hidden = !sony || !!navigator.hid;
   const D = !DS.on ? [] : [['Тачпад', 'веди пальцем — камера, в меню — прокрутка, на карте — двигать, двумя пальцами — масштаб'], ['Щелчок тачпада', 'слева — карта, справа — карман'], ['Гироскоп', 'наклоняй геймпад — точный прицел с луком и от первого лица'], ['Микрофон', 'включить или выключить гироскоп'], ['Встряхни', 'подсечь рыбу, вырваться из наручников'], ['Огоньки', 'здоровье, в машине — бензин']];
-  const T = [['L', 'ходить, в машине — руль'], ['R', 'камера, в меню — прокрутка'], [g(0), 'прыжок, в машине — ручник, в полёте — вверх, в меню — выбрать'], [g(1), 'зажми — бежать, в полёте и под водой — вниз, в меню — назад'], [g(2), 'удар, в стройке — все блоки, в машине — сигнал'], [g(3), 'меню действий и выход из машины'],
-    [g(7), 'применить предмет, стрелять, поставить блок, в машине — газ'], [g(6), 'насыпать землю, убрать блок, с луком — прицел ближе, в машине — тормоз и назад'], [g(4) + ' / ' + g(5), 'быстрые ячейки и блоки, вкладки меню; в машине — сигнал и нитро'], ['▲', 'поесть'], ['▼', 'эмоции, наручники, освободить, украсть'], ['◀', 'стройка, в машине — фары'], ['▶', 'карман'], [g(8), 'карта'], [g(9), 'меню'], ['L3 / R3', 'бег / вид камеры'], ...D];
+  const T = [['L', 'ходить, в машине — руль'], ['R', 'камера, в меню — прокрутка'], [g(0), 'прыжок, в машине — ручник, в полёте — вверх, в меню — выбрать'], [g(1), 'зажми — бежать, нажми коротко в бою — перекат, в полёте и под водой — вниз, в меню — назад'], [g(2), 'удар, удержи — сильный удар, в стройке — все блоки, в машине — сигнал'], [g(3), 'меню действий и выход из машины'],
+    [g(7), 'применить предмет, стрелять, поставить блок, в машине — газ'], [g(6), 'с оружием — блок, насыпать землю, убрать блок, с луком — прицел ближе, в машине — тормоз и назад'], [g(4) + ' / ' + g(5), 'быстрые ячейки и блоки, вкладки меню; в машине — сигнал и нитро'], ['▲', 'поесть'], ['▼', 'эмоции, наручники, освободить, украсть'], ['◀', 'стройка, в машине — фары'], ['▶', 'карман'], [g(8), 'карта'], [g(9), 'меню'], ['L3 / R3', 'бег / вид камеры'], ...D];
   $('padKeys').innerHTML = T.map(([k, v]) => `<kbd>${k}</kbd><span>${v}</span>`).join('');
 }
 $('padHelp').onclick = () => { padBox(); $('setModal').hidden = true; $('helpModal').hidden = false; $('padKeysH').scrollIntoView({ block: 'start' }); };
@@ -10057,8 +10185,8 @@ function frame(now) {
       if (me.mv && !car) {
         const base = ridingMob ? ({ 1: 7.5, 6: 6, 7: 13, 14: 12, 15: 8, 18: 9.5 }[ridingMob.kind] || 8.5) : (keys.ShiftLeft || keys.ShiftRight ? 10 : 6.5);
         const snow = me.hand === 'sled' && !ridingMob && !swim && [2, 8].includes(W.biomeAt(p.x, p.z));
-        const sp = base * (swim ? (me.hand === 'boat' ? 1.5 : .5) : 1) * (food <= 0 ? .7 : 1) * (me.hand === 'skate' && !ridingMob && !swim ? 1.45 : 1) * (buffs.speed > now && !ridingMob ? 1.35 : 1) * (snow ? 1.5 : 1) * (me.role === 14 && !ridingMob ? 1.2 : 1); sx = mx * sp * dt; sz = mz * sp * dt;
-        if (!fp) { const want = Math.atan2(mx, mz); me.g.rotation.y += wrap(want - me.g.rotation.y) * Math.min(1, dt * 12); }
+        const sp = base * (swim ? (me.hand === 'boat' ? 1.5 : .5) : 1) * (food <= 0 ? .7 : 1) * (me.hand === 'skate' && !ridingMob && !swim ? 1.45 : 1) * (buffs.speed > now && !ridingMob ? 1.35 : 1) * (snow ? 1.5 : 1) * (me.role === 14 && !ridingMob ? 1.2 : 1) * (FT.blk ? .5 : FT.chg ? .6 : 1); sx = mx * sp * dt; sz = mz * sp * dt;
+        if (!fp && !(me.act && me.act.n !== 'charge') && !(FT.blk && FT.near && fFace(dt))) { const want = Math.atan2(mx, mz); me.g.rotation.y += wrap(want - me.g.rotation.y) * Math.min(1, dt * 12); }
       }
       if (fp && !car) me.g.rotation.y = camYaw + Math.PI;
       me.g.rotation.y = wrap(me.g.rotation.y);
@@ -10408,10 +10536,10 @@ function frame(now) {
   for (let i = parts.length - 1; i >= 0; i--) {
     const q = parts[i]; q.t += dt; q.vy -= q.g * dt; q.m.position.x += q.vx * dt; q.m.position.y += q.vy * dt; q.m.position.z += q.vz * dt;
     if (q.m.isMesh) { q.m.rotation.x += q.spin * dt; q.m.rotation.y += q.spin * .7 * dt; } else q.m.material.opacity = Math.max(0, 1 - q.t / q.life);
-    if (q.t > q.life) { if (q.own) dropSprite(q.m); else { scene.remove(q.m); if (!q.m.isMesh) q.m.material.dispose(); } parts.splice(i, 1); }
+    if (q.t > q.life) { if (q.own === 2) scene.remove(q.m); else if (q.own) dropSprite(q.m); else { scene.remove(q.m); if (!q.m.isMesh) q.m.material.dispose(); } parts.splice(i, 1); }
   }
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').style.opacity = 0; }
-  stepStory(dt, now); stepGames(dt, now); stepFoes(dt, now); stepTown(dt, now);
+  fStep(dt, now); stepStory(dt, now); stepGames(dt, now); stepFoes(dt, now); stepTown(dt, now);
   if (me) updateBeams(me.g.position, nt, dt); // после движения машин: луч не отстаёт на скорости
   warmUp();
   drawFrame();

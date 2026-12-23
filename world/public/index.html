@@ -175,6 +175,27 @@ h2{margin:0 0 6px;font-size:26px}
 @media (max-height:500px){#mini{width:80px;height:80px}#log{max-height:60px}#touchBtns{bottom:110px}}
 @media (max-height:640px){#inv{display:none}}
 
+/* ===== бой и питомцы ===== */
+#sta{position:fixed;left:50%;bottom:148px;transform:translateX(-50%);width:170px;height:9px;padding:2px;border-radius:9px;background:#10182ad9;pointer-events:none;z-index:2}
+#sta[hidden]{display:none}
+#sta i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#8fe04a,#d8f56a);transition:width .08s linear}
+#sta.low i{background:#ff7a4a}
+#pets{display:flex;gap:6px;justify-content:center;margin:0 0 4px;pointer-events:none}
+#pets:empty{display:none}
+#pets div{min-width:84px;max-width:128px;padding:3px 7px 5px;border-radius:9px;background:#10182ac7;color:#fff;font-size:11px;line-height:1.25}
+#pets b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pets span{display:block;height:4px;border-radius:4px;background:#ffffff2e;overflow:hidden}
+#pets i{display:block;height:100%;border-radius:4px;background:#ff8fc8;transition:width .25s}
+#pets .low i{background:#ff5a4a}
+#pets .ko{opacity:.72}
+.ask1 .card{max-width:360px;text-align:center}
+.ask1 .card button{margin:6px 5px 0}
+#blkBtn[hidden],#dgBtn[hidden]{display:none!important}
+body.tch #touchBtns #blkBtn{position:absolute;right:calc(100% + 8px);bottom:0;width:58px;height:58px}
+body.tch #touchBtns #dgBtn{position:absolute;right:calc(100% + 8px);bottom:66px;width:58px;height:58px}
+body.tch #sta{bottom:66px;width:130px}
+body.tch #pets div{min-width:58px;max-width:78px;font-size:9px;padding:2px 5px 4px}
+
 /* ===== телефон ===== */
 body.tch #left{left:max(8px,env(safe-area-inset-left));top:8px;width:112px!important;gap:6px}
 body.tch #helpBtn{display:none}

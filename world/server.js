@@ -593,7 +593,7 @@ class Room {
   }
 
   stepMobs(dt, now) {
-    const players = [...this.players.values()], pmap = new Map();
+    const players = [...this.players.values()], pmap = new Map(); this.petL = [...this.mobs.values()].filter(m => m.owner && m.kind < 24 && !isVeh(m.kind));
     for (const m of this.mobs.values()) if (m.owner && !m.rider && !m.stay) { let l = pmap.get(m.owner); if (!l) pmap.set(m.owner, l = []); l.push(m); }
     if (this.savedCars) { for (const c of this.savedCars) { try { const [k, x, z, ry, v, fuel, cown, cname, cargo, lock, trunk = 0, tu = null] = c; if (isVeh(k) && Number.isFinite(x) && Number.isFinite(z)) this.spawnVehicle(k, x, z, ry, { v, fuel, cown, cname, cargo, lock, trunk, tu }); } catch {} } this.savedCars = null; }
     for (const m of this.mobs.values()) {
@@ -603,7 +603,9 @@ class Room {
       let nearD = 1e9; for (const p of players) nearD = Math.min(nearD, Math.hypot(p.x - m.x, p.z - m.z));
       const own = m.owner ? this.byId(m.owner) : null;
       if (m.owner && !own) { this.mobs.delete(m.id); continue; } // питомец уходит вместе с хозяином
+      if (m.ko && !m.car && this.petDown(m, now)) continue;
       if ((own || m.car) && this.petRide(m, own, now)) continue;
+      if ((m.stun || m.wu) && this.fBusy(m, now)) continue;
       if (own && !m.rider && !m.stay && Math.hypot(own.x - m.x, own.z - m.z) > 40 && now >= (m.recallAt || 0)) {
         m.recallAt = now + 2500; this.petTp(m, own);
       }
@@ -619,6 +621,7 @@ class Room {
           const d = Math.hypot(p.x - m.x, p.z - m.z);
           if (d < td && Math.abs(p.y - m.y) < 3) { td = d; tgt = p; }
         }
+        if (m.calm < now && m.kind !== 8) tgt = this.petAim(m, tgt, td, now);
         if (tgt && m.kind === 8) { // призрак: летит сквозь всё, пугает и исчезает
           const dx = tgt.x - m.x, dz = tgt.z - m.z, d = Math.hypot(dx, dz) || 1;
           m.x += dx / d * 3.4 * dt; m.z += dz / d * 3.4 * dt; m.y = this.W.ground(m.x, m.z) + .5; m.ry = Math.atan2(dx, dz); m.st = 2;
@@ -631,7 +634,7 @@ class Room {
           if (d < 7) { vx = -dx / d; vz = -dz / d; spd = 2.4; m.st = 1; } else if (d > 13 || this.wWallC(m, tgt, now)) { vx = dx / d; vz = dz / d; spd = 2.6; m.st = 2; m.to = tgt; }
           if (d < 16 && now > m.atk && !m.wl) {
             m.atk = now + 2600; m.st = 3; this.broadcast({ t: 'matk', id: m.id });
-            const t = d / 15, ax = dx + tgt.vx * t, az = dz + tgt.vz * t, l = Math.hypot(ax, az) || 1;
+            const t = d / 15, ax = dx + (tgt.vx || 0) * t, az = dz + (tgt.vz || 0) * t, l = Math.hypot(ax, az) || 1;
             const pr = { pid: this.projId++, o: 0, bone: 1, x: m.x + ax / l * .6, y: m.y + 1.5, z: m.z + az / l * .6, vx: ax / l * 15, vy: 2 + d * .45, vz: az / l * 15, t: 0 };
             this.proj.push(pr); this.broadcast({ t: 'proj', pid: pr.pid, o: 0, k: 'bone', x: pr.x, y: pr.y, z: pr.z, vx: pr.vx, vy: pr.vy, vz: pr.vz });
           }
@@ -640,11 +643,11 @@ class Room {
         }
         if (tgt) {
           const dx = tgt.x - m.x, dz = tgt.z - m.z, d = Math.hypot(dx, dz) || 1, boss = BOSS.has(m.kind), reach = boss ? 2.6 : 1.4, wall = !boss && d < reach && this.wWallC(m, tgt, now); m.to = tgt;
-          if (boss && d < reach && now > m.atk) { m.atk = now + 1700; m.st = 3; this.broadcast({ t: 'matk', id: m.id }); this.hurt(tgt, 22, dx / d, dz / d, 'zombie', 2.2); }
+          if (boss && d < reach && now > m.atk) { m.atk = now + 2000; this.fWind(m, tgt, 24, 3.3, 750, 'zombie', 2.2); }
           if (boss) { if (d > 2) { spd = 2.3; vx = dx / d; vz = dz / d; m.st = 2; } else m.ry = Math.atan2(dx, dz); }
           else if (d > 1.05 || wall) { spd = 2.7 + this.wAt(m.x, m.z).lvl * .35; vx = dx / d; vz = dz / d; m.st = 2; }
           else m.ry = Math.atan2(dx, dz);
-          if (!boss && d < 1.4 && !wall && now > m.atk) { m.atk = now + 1300; m.st = 3; this.broadcast({ t: 'matk', id: m.id }); this.hurt(tgt, 10, dx / d, dz / d, 'zombie', 1); }
+          if (!boss && d < 1.4 && !wall && now > m.atk) { m.atk = now + 1350; this.fWind(m, tgt, 11, 1.95, 430, 'zombie', 1); }
         } else {
           let v = m.mt ? this.mobs.get(m.mt) : null;
           if ((m.kind === 3 || m.kind === 10) && m.calm < now && now > (m.aiT2 || 0)) { m.aiT2 = now + 800; v = this.nearMob(m, 13, o => (o.kind === 11 || o.kind === 22) && !this.safe(o.x, o.z) && !this.W.houseAt(o.x, o.z)); m.mt = v ? v.id : 0; }
@@ -694,11 +697,11 @@ class Room {
         const p = this.byId(m.rageAt), dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz) || 1;
         if (d > 24 || p.hp <= 0) m.rage = 0;
         else if (d > 1.6 || this.wWallC(m, p, now)) { vx = dx / d; vz = dz / d; spd = 5.4; m.st = 2; m.to = p; }
-        else { m.ry = Math.atan2(dx, dz); if (now > m.atk) { m.atk = now + 1400; m.st = 3; this.broadcast({ t: 'matk', id: m.id }); this.hurt(p, 14, dx / d, dz / d, 'bear', 1.6); } }
+        else { m.ry = Math.atan2(dx, dz); if (now > m.atk) { m.atk = now + 1500; this.fWind(m, p, 15, 2.3, 520, 'bear', 1.6); } }
       } else if (own) {
         // защита: питомец бросается на чудищ рядом с хозяином (или у места, где ему велели ждать)
         const gx = m.stay ? m.stay.x : own.x, gz = m.stay ? m.stay.z : own.z;
-        if (m.grd !== 0 && now > (m.gT || 0)) {
+        if (m.grd !== 0 && !m.low && now > (m.gT || 0)) {
           m.gT = now + 400; let best = null, bd = m.stay ? 9 : 11;
           for (const o of this.mobs.values()) if ((HOST.has(o.kind) && o.kind !== 8) || (o.kind === 15 && o.rage > now && o.rageAt === own.id) || (o.kind === 1 && o.angry > now && o.angryAt === own.id)) { const d = Math.hypot(o.x - gx, o.z - gz); if (d < bd) { bd = d; best = o; } }
           m.gtg = best ? best.id : 0;
@@ -710,7 +713,7 @@ class Room {
           if (d < 1.7 && now > (m.bite || 0)) {
             m.bite = now + 900; this.broadcast({ t: 'matk', id: m.id });
             if (Math.random() < .35) this.broadcast({ t: 'say', m: m.id, text: m.kind === 22 ? 'Р-р-гав!' : m.kind === 21 ? 'Ш-ш-ш!' : voice(m.kind) });
-            this.damageMob(foe, PDMG[m.kind] || 6, own, dx / d, dz / d); if (!this.mobs.has(foe.id)) m.gtg = 0;
+            this.damageMob(foe, Math.round((PDMG[m.kind] || 6) * (1 + .07 * ((m.lvl || 1) - 1))), own, dx / d, dz / d); if (!this.mobs.has(foe.id)) m.gtg = 0; else this.petBit(m, foe, now);
           }
         } else if (m.stay) {
           const dx = m.stay.x - m.x, dz = m.stay.z - m.z, d = Math.hypot(dx, dz);
@@ -1166,9 +1169,11 @@ class Room {
       case 'hit': { // удар: зомби, игрок-зомби; зомби-игрок кусает
         const WP = WEAPON[this.hasTool(me, me.hand) && WEAPON[me.hand] ? me.hand : ''];
         if (locked || me.riding || !cool('hit', WP[2])) return;
+        const C = this.fCombo(me, !!m.h, now, WP[2]); if (!C) return;
+        if (num(m.ry, -10, 10) !== null) me.ry = wrap(m.ry);
         const fx = Math.sin(me.ry), fz = Math.cos(me.ry);
         const front = (x, z, maxD) => { const dx = x - me.x, dz = z - me.z, d = Math.hypot(dx, dz); return d < maxD && (dx * fx + dz * fz) / (d || 1) > -.3 ? d : 0; };
-        this.broadcast({ t: 'anim', id: me.id, e: 8 });
+        this.broadcast({ t: 'x', k: 'atk', id: me.id, n: C.n, h: me.hand && WEAPON[me.hand] ? me.hand : '' });
         if (this.tagG && this.tagG.it === me.id && now < this.tagG.until) { const b = this.nearest(me, 2.4, p => p.id !== this.tagG.prev || now - this.tagG.at > 4000); if (b) { this.tagG.prev = me.id; this.tagG.at = now; this.tagG.it = b.id; this.broadcast({ t: 'tag', it: b.id, until: this.tagG.until }); this.toast(b, 'Тебя осалили! Теперь водишь ты — F рядом с игроком'); this.addXp(me, 1); return; } }
         if (this.hs.ph === 'seek' && this.hs.seek.has(me.id)) {
           const b = this.nearest(me, 2.6, p => this.hs.hide.has(p.id));
@@ -1185,10 +1190,10 @@ class Room {
         for (const p of this.players.values()) { if (p === me || p.role !== 8) continue; const d = front(p.x, p.z, bd); if (d) { bd = d; bp = p; best = null; } }
         const tx = bp ? bp.x : best ? best.x : 0, tz = bp ? bp.z : best ? best.z : 0, dx = tx - me.x, dz = tz - me.z, d = Math.hypot(dx, dz) || 1;
         const mul = me.role === 3 ? 1.6 : me.role === 18 ? 1.35 : 1, dmg = Math.round(WP[0] * mul);
-        if (me.hand && WEAPON[me.hand]) this.broadcast({ t: 'swing', id: me.id, k: me.hand });
-        if (bp) this.hurt(bp, Math.round(dmg * .9), dx / d, dz / d, 'hit', 1.5 * WP[3]);
-        else if (best) { this.damageMob(best, dmg, me, dx / d * WP[3], dz / d * WP[3]); this.wpn(me, best, dmg, dx / d, dz / d); }
+        if (bp) this.hurt(bp, Math.round(dmg * .9 * C.mul), dx / d, dz / d, 'hit', 1.5 * WP[3] * C.kb);
+        else if (best) { this.fStrike(me, best, dmg, C, dx / d * WP[3], dz / d * WP[3]); this.wpn(me, best, dmg, dx / d, dz / d); }
         if (bp || best) this.wear(me);
+        if (C.wide) for (const mob of [...this.mobs.values()]) if (mob !== best && (HOST.has(mob.kind) || mob.kind === 40) && Math.abs(mob.y - me.y) < 2.2) { const dd = front(mob.x, mob.z, WP[1] + (mob.rad || 0)); if (dd) { const ex = (mob.x - me.x) / dd, ez = (mob.z - me.z) / dd; this.fStrike(me, mob, dmg, C, ex * WP[3], ez * WP[3], C.wide); } }
         if (me.hand === 'hammer') { // молот: ударная волна по всем рядом
           this.broadcast({ t: 'fx', k: 'dust', x: me.x + fx * 1.5, y: me.y + .2, z: me.z + fz * 1.5 });
           for (const mob of this.mobs.values()) if (mob !== best && (HOST.has(mob.kind) || mob.min)) { const dd = front(mob.x, mob.z, WP[1]); if (dd) { const ex = mob.x - me.x, ez = mob.z - me.z, el = Math.hypot(ex, ez) || 1; this.damageMob(mob, Math.round(dmg * .6), me, ex / el * 2, ez / el * 2); } }
@@ -1815,6 +1820,8 @@ class Room {
       }
       case 'honey': {
         if (!mob || mob.kind !== 15) return; if (!(me.inv.honey > 0)) return toast('Медведь хочет мёд. Найди улей на дереве в лесу');
+        if (!mob.owner && this.petN(me) >= this.PETS) return toast('У тебя уже три питомца. Одного можно отпустить на волю: подойди к нему и открой меню');
+        if (!mob.owner) { mob.hunt = 0; mob.hp0 = 0; mob.rage = 0; }
         this.addItem(me, 'honey', -1); anim(13); mob.owner = mob.owner || me.id; mob.name = mob.name || 'Топтыжка'; say(mob, 'Ммм ♥'); toast('Медведь теперь твой друг — на нём можно ездить'); this.addXp(me, 10);
         break;
       }
@@ -1887,11 +1894,11 @@ class Room {
         if (mob.kind === 23) { this.birdUp(mob, me.x, me.z, now); return toast('Птичка склевала крошки и упорхнула'); }
         if (HOST.has(mob.kind)) { mob.calm = now + 20000; say(mob, 'Ням…'); return toast('Чудище жуёт и 20 секунд никого не трогает'); }
         if (mob.kind === 11) return toast('Житель вежливо отказывается');
+        if (mob.owner && mob.hp0) this.petHeal(mob, .4);
         mob.fed = mob.fed || {}; mob.fed[me.id] = (mob.fed[me.id] || 0) + 1;
         if (mob.fed[me.id] >= 3 && !mob.owner) {
-          const pets = [...this.mobs.values()].filter(x => x.owner === me.id).length;
-          if (pets >= 2) toast('У тебя уже два питомца');
-          else { mob.owner = me.id; mob.name = `${['Звёздочка', 'Пушок', 'Бублик', 'Ромашка', 'Уголёк', 'Персик'][mob.id % 6]}`; say(mob, '♥'); this.sys(`${me.name} приручает питомца: ${mob.name}!`); this.addXp(me, 15); break; }
+          if (this.petN(me) >= this.PETS) toast('У тебя уже три питомца. Одного можно отпустить на волю: подойди к нему и открой меню');
+          else { mob.owner = me.id; mob.hunt = 0; mob.hp0 = 0; mob.name = `${['Звёздочка', 'Пушок', 'Бублик', 'Ромашка', 'Уголёк', 'Персик'][mob.id % 6]}`; say(mob, '♥'); this.sys(`${me.name} приручает питомца: ${mob.name}!`); this.addXp(me, 15); break; }
         }
         mob.follow = me.id; mob.followUntil = now + (me.role === 4 ? 180000 : 90000); mob.angry = 0; mob.charge = null;
         toast(mob.owner === me.id ? 'Питомец доволен!' : `Ходит за тобой. Покорми ещё ${Math.max(0, 3 - mob.fed[me.id])} р., чтобы приручить`);
@@ -2831,6 +2838,7 @@ class Room {
             break;
           }
         }
+        if (!done && pr.bone && this.petL) for (const q of this.petL) if (!q.ko && Math.hypot(pr.x - q.x, pr.z - q.z) < .7 && pr.y > q.y && pr.y < q.y + 1.5) { done = { t: 'splat' }; this.petHurt(q, 8, 0, 0); break; }
         if (!done && !pr.bone) for (const mob of this.mobs.values()) {
           if (mob.car) continue;
           const big = mob.rad ? [mob.rad, mob.rad * 2.6] : BIG[mob.kind]; if (Math.hypot(pr.x - mob.x, pr.z - mob.z) < (big ? big[0] : .75) && pr.y > mob.y - (big ? .4 : 0) && pr.y < mob.y + (big ? big[1] : 1.9)) {
@@ -3155,6 +3163,7 @@ require('./play')(Room, { BS, VEH, isVeh, int, num, r2, readJSON, writeJSON, mar
 require('./foes')(Room, { BS, HOST, BIG, r2, collide, WEAPON, markProf: () => { profDirty = true; } });
 require('./town')(Room, { BS, BLOCKS, ITEMS, ITEM_NAMES, HOST, VNAMES, isVeh, int, r2, clean, censor, readJSON, writeJSON, markProf: () => { profDirty = true; } });
 require('./ways')(Room, { BS, HOST, mobHits, mobBody, r2 });
+require('./fight')(Room, { HOST, BOSS, AHP, r2, isVeh, wrap, markProf: () => { profDirty = true; } });
 function getRoom(seed) {
   if (!validSeed(seed)) seed = MAIN_SEED;
   let room = rooms.get(seed);

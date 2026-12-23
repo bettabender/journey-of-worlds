@@ -21,7 +21,7 @@ module.exports = (Room, D) => {
     m.st = 0; const T = m.tele; if (T) { if (now < T.at) return; m.tele = null; if (T.x !== undefined) { m.x = T.x; m.z = T.z; m.y = this.W.support(m.x, m.z, Math.max(m.y, T.y) + 1.5); } if (T.boom) this.fGone(m); return; }
     if (!t && !H) { if (m.v === 27) m.y += (this.W.ground(m.x, m.z) + 2 - m.y) * Math.min(1, dt * 2); return; }
     const heart = !t, tx = heart ? H.x : t.x, tz = heart ? H.z : t.z, ty = heart ? H.y : t.y, dx = tx - m.x, dz = tz - m.z, d = hyp(dx, dz) || .01, ux = dx / d, uz = dz / d, spd = (FOE[m.v] || [0, 2.8])[1]; m.ry = Math.atan2(dx, dz);
-    const wall = !heart && d < 2 && this.wWallC(m, t, now), go = (s, k = 1) => { m.st = s > 2.9 ? 2 : 1; m.to = k > 0 ? (heart ? { x: H.x, z: H.z, y: H.y } : t) : null; this.moveMob(m, ux * k, uz * k, s, dt); }, hit = (dmg, cd, kb = .7) => { if (now < m.atk) return; m.atk = now + cd; this.broadcast({ t: 'matk', id: m.id }); if (heart) this.fHeart(dmg); else this.hurt(t, dmg, ux, uz, 'guard', kb); };
+    const wall = !heart && d < 2 && this.wWallC(m, t, now), go = (s, k = 1) => { m.st = s > 2.9 ? 2 : 1; m.to = k > 0 ? (heart ? { x: H.x, z: H.z, y: H.y } : t) : null; this.moveMob(m, ux * k, uz * k, s, dt); }, hit = (dmg, cd, kb = .7) => { if (now < m.atk) return; m.atk = now + cd; if (heart) { this.broadcast({ t: 'matk', id: m.id }); this.fHeart(dmg); } else this.fWind(m, t, dmg, m.big ? 2.7 : 2.05, m.v === 24 ? 620 : 420, 'guard', kb); };
     const reach = heart ? 1.9 : wall ? 0 : 1.45;
     if (m.v === 22) { if (d < 6 && !heart) go(spd, -1); else if (d > (heart ? 9 : 13)) go(spd); if (d < 15 && now > m.atk) { m.atk = now + 2500; this.broadcast({ t: 'matk', id: m.id }); this.fSpit(m, tx + (heart ? 0 : t.vx || 0) * d / 15, ty, tz + (heart ? 0 : t.vz || 0) * d / 15); if (heart) this.fHeart(4); } return; }
     if (m.v === 23) { if (d > (heart ? 2.2 : 1.8) || wall) return go(spd); m.tele = { at: now + 700, boom: 1 }; this.sBomb(m.x, m.z, 700, 2.7, 6, 15, m.y); if (heart) this.fHeart(12); return; }
@@ -40,7 +40,7 @@ module.exports = (Room, D) => {
   R.fShove = function (m, dx, dz, k) { if (m.big || m.mega || m.v === 27 || !m.min) return; const q = this.W.mobTrace(m, m.x + dx * k, m.z + dz * k, this.bodyOf(m), this.W.obsNear(m.x, m.z), undefined, (x, z) => this.W.height(x, z) < .15 && m.y < 40, 1.3, null, 2); if (q) { m.x = q.x; m.z = q.z; m.y = q.y; } };
   R.damageMob = function (m, dmg, by, dx, dz) {
     if (m.kind !== KIND) return o.damageMob.call(this, m, dmg, by, dx, dz); if (m.mega) return this.fMegaHit(m, dmg, by);
-    if (m.v === 24 && by && !(m.sb > Date.now()) && !(m.slow > Date.now()) && !(m.burnHit)) { const fx = by.x - m.x, fz = by.z - m.z, l = hyp(fx, fz) || 1, front = (fx * Math.sin(m.ry) + fz * Math.cos(m.ry)) / l > .25; if (front && (by.hand === 'hammer' || by.hand === 'baxe')) { m.sb = Date.now() + 5000; this.broadcast({ t: 'x', k: 'ffx', id: m.id, f: 'break' }); } else if (front) { dmg *= .15; this.broadcast({ t: 'x', k: 'ffx', id: m.id, f: 'block' }); if (Date.now() - (by.cd.shd || 0) > 9000) { by.cd.shd = Date.now(); this.toast(by, 'Щит держит удар! Зайди сзади, заморозь или бей молотом'); } } }
+    if (m.v === 24 && by && !(m.sb > Date.now()) && !(m.slow > Date.now()) && !(m.burnHit)) { const fx = by.x - m.x, fz = by.z - m.z, l = hyp(fx, fz) || 1, front = (fx * Math.sin(m.ry) + fz * Math.cos(m.ry)) / l > .25; if (front && (by.hand === 'hammer' || by.hand === 'baxe' || this.fInfo && this.fInfo.n === 4)) { m.sb = Date.now() + 5000; this.broadcast({ t: 'x', k: 'ffx', id: m.id, f: 'break' }); } else if (front) { dmg *= .15; this.broadcast({ t: 'x', k: 'ffx', id: m.id, f: 'block' }); if (Date.now() - (by.cd.shd || 0) > 9000) { by.cd.shd = Date.now(); this.toast(by, 'Щит держит удар! Зайди сзади, заморозь или ударь сильно: удержи F'); } } }
     o.damageMob.call(this, m, dmg, by, dx, dz); if (m.min && this.mobs.has(m.id) && (dx || dz)) this.fShove(m, dx, dz, .45);
   };
 
@@ -133,7 +133,7 @@ module.exports = (Room, D) => {
       if (k === 'summon') for (let i = 0; i < 2 + Math.min(3, live.length); i++) { const a = Math.random() * 6.283, q = this.sMin(m.x + Math.cos(a) * 5, m.z + Math.sin(a) * 5, false, 1); if (q) { q.tag = -9; this.fMake(q, i ? 23 : M.add); } }
       return;
     }
-    if (td > m.rad + 1.4) { m.st = 1; m.to = t; this.moveMob(m, dx / td, dz / td, M.spd * (rage ? 1.4 : 1), dt); } else if (now > m.atk) { m.atk = now + 1700; this.broadcast({ t: 'matk', id: m.id }); this.hurt(t, 12, dx / td, dz / td, 'guard', 1.8); }
+    if (td > m.rad + 1.4) { m.st = 1; m.to = t; this.moveMob(m, dx / td, dz / td, M.spd * (rage ? 1.4 : 1), dt); } else if (now > m.atk) { m.atk = now + 1900; this.fWind(m, t, 13, m.rad + 2.2, 600, 'guard', 1.8); }
   };
   R.fMegaHit = function (m, dmg, by) {
     if (!this.mobs.has(m.id) || !by) return; if (by.buff && by.buff.strong > Date.now()) dmg *= 2; dmg = Math.min(dmg, m.hp); m.hp -= dmg; const e = m.dm.get(by.uid) || { n: by.name, d: 0 }; e.d += dmg; m.dm.set(by.uid, e); m.last = Date.now();
