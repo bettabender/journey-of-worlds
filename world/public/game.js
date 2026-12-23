@@ -2445,6 +2445,32 @@ function addHat(h, hat, col) {
   if (hat === 8) { const rd = lam(0xd8343a); cap(.355, rd, -.1); for (const s of [-1, 1]) part(h, new THREE.BoxGeometry(.07, .16, .05), rd, s * .06, -.12, -.37).rotation.z = s * .5; for (let i = 0; i < 6; i++) part(h, new THREE.SphereGeometry(.025, 5, 4), GM.white, Math.cos(i) * .25, .06, Math.sin(i) * .25); }
   if (hat === 9) { const w = part(h, new THREE.TorusGeometry(.3, .045, 6, 18), lam(0x4f9a4a), 0, -.06, 0); w.rotation.x = Math.PI / 2; const FC = [0xff5d8f, 0xffd166, 0xffffff, 0xb57bff, 0xff8a2a, 0x7ad0ff]; for (let i = 0; i < 9; i++) part(h, new THREE.SphereGeometry(.055, 6, 5), lam(FC[i % 6]), Math.cos(i / 9 * 6.28) * .3, -.02, Math.sin(i / 9 * 6.28) * .3); }
 }
+// Локоть и колено: вторая половина руки или ноги в своей группе. В покое (угол 0) всё стоит как раньше.
+// hold — координаты плеча внутри локтя: предметы и перчатки крепятся с прежними числами.
+function joint(pivot, y) { const j = new THREE.Group(), hold = new THREE.Group(); j.position.y = y; hold.position.y = -y; j.add(hold); pivot.add(j); j.hold = hold; return j; }
+const halves = new WeakMap(); // геометрия → половинки по высоте сгиба
+function halfGeo(geo, y) {
+  let m = halves.get(geo); if (!m) halves.set(geo, m = new Map()); const k = Math.round(y * 200); let h = m.get(k); if (h) return h;
+  const src = geo.index ? geo.toNonIndexed() : geo, P = src.attributes.position, n = P.count;
+  h = [1, -1].map(side => { // сторона: 1 — верх, -1 — низ; у сгиба половинки чуть заходят друг в друга
+    const cut = y - side * .025, keep = []; for (let i = 0; i < n; i += 3) if ([0, 1, 2].some(q => (P.getY(i + q) - cut) * side > 1e-4)) keep.push(i);
+    const g = new THREE.BufferGeometry(); for (const [name, at] of Object.entries(src.attributes)) { const w = at.itemSize, A = new Float32Array(keep.length * 3 * w); keep.forEach((i, t) => { for (let q = 0; q < 3; q++) for (let c = 0; c < w; c++) { let v = at.array[(i + q) * w + c]; if (name === 'position' && c === 1) v = side > 0 ? Math.max(v, cut) : Math.min(v, cut); A[(t * 3 + q) * w + c] = v; } }); g.setAttribute(name, new THREE.BufferAttribute(A, w)); }
+    g.src = geo; return g; });
+  m.set(k, h); return h;
+}
+function bendLimbs(a) { // режем руки, ноги и одежду на них по локтю и колену
+  for (const [L, J] of [[a.arms, a.elbows], [a.legs, a.knees]]) L.forEach((pv, i) => { const j = J[i];
+    for (const m of j.cut || []) m.removeFromParent(); j.cut = [];
+    const each = (o, dst, y) => { for (const m of [...o.children]) { if (m === j || m.userData.half) continue; const q = (y - m.position.y) / (m.scale.y || 1);
+        if (Math.abs(m.quaternion.x) > .01 || Math.abs(m.quaternion.z) > .01) { if (m.position.y < y) { dst.add(m); j.cut.push(m); } continue; } // наклонённая деталь целиком уходит вниз
+        if (m.isMesh) { if (m.userData.full) m.geometry = m.userData.full; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); if (m.geometry.boundingBox.min.y >= q) continue;
+          const [up, low] = halfGeo(m.geometry, q), c = m.clone(false); c.userData = { half: 1 }; c.geometry = low; m.userData.full = m.geometry; m.geometry = up; dst.add(c); j.cut.push(c); }
+        else if (m.children.length) { const g = m.clone(false); g.userData = { half: 1 }; dst.add(g); j.cut.push(g); each(m, g, q); } } };
+    each(pv, j.hold, j.position.y); });
+}
+function sideArms(a) { // с какой стороны рука с предметом: по умолчанию правая
+  const q = a.lh ? 1 : -1; a.hs = q; a.arms.forEach((p, i) => { p.position.x = Math.abs(p.position.x) * (i ? q : -q); }); a.toolG.scale.x = a.handG.scale.x = a.toolBody.scale.x = q;
+}
 function makeAvatar(p, preview = false) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const mB = lam(0xffffff), mL = lam(0xffffff), mD = lam(0xffffff);
@@ -2462,9 +2488,9 @@ function makeAvatar(p, preview = false) {
   const smile = part(face, FACE.smile, eyeM, 0, -.075, .322), mouth = part(face, FACE.open, FACE.dark, 0, -.115, .315), brows = [-1, 1].map(x => part(face, FACE.brow, eyeM, x * .12, .155, .3));
   for (const m of [smile, mouth, ...brows]) m.castShadow = false; mouth.visible = false;
   const hatG = new THREE.Group(); hatG.position.y = .28; hd.add(hatG); addHat(hatG, p.hat | 0, new THREE.Color(p.color));
-  const roleG = new THREE.Group(), skinG = new THREE.Group(), handG = new THREE.Group(), accG = new THREE.Group(); body.add(roleG, skinG, accG); handG.position.y = -.5; arms[1].add(handG);
-  const toolG = new THREE.Group(), toolBody = new THREE.Group(), feetG = new THREE.Group(), propG = new THREE.Group(); toolG.position.y = -.5; arms[1].add(toolG); body.add(toolBody); g.add(feetG, propG);
-  const a = { face, smile, mouth, brows, turn: 0, id: p.id, name: p.name, color: p.color, g, body, torso, belly, hd, tS: new THREE.Vector3(1, 1, 1), eyes, eyeM, arms, legs, hatG, roleG, skinG, handG, accG, preview, worn: outfit(p.worn || [p.acc]), lvl: p.lvl || 1, toolG, toolBody, feetG, propG, propK: -1, hand: p.hand || '', mB, mL, mD, tag: null,
+  const roleG = new THREE.Group(), skinG = new THREE.Group(), handG = new THREE.Group(), accG = new THREE.Group(); body.add(roleG, skinG, accG); const elbows = arms.map(p => joint(p, -.25)), knees = legs.map(p => joint(p, -.2)); handG.position.y = -.5; elbows[1].hold.add(handG);
+  const toolG = new THREE.Group(), toolBody = new THREE.Group(), feetG = new THREE.Group(), propG = new THREE.Group(); toolG.position.y = -.5; elbows[1].hold.add(toolG); body.add(toolBody); g.add(feetG, propG);
+  const a = { face, smile, mouth, brows, turn: 0, id: p.id, name: p.name, color: p.color, g, body, torso, belly, hd, tS: new THREE.Vector3(1, 1, 1), eyes, eyeM, arms, legs, elbows, knees, lh: !!p.lh, hatG, roleG, skinG, handG, accG, preview, worn: outfit(p.worn || [p.acc]), lvl: p.lvl || 1, toolG, toolBody, feetG, propG, propK: -1, hand: p.hand || '', mB, mL, mD, tag: null,
     target: { x: p.x, y: p.y || 0, z: p.z, ry: p.ry || 0 }, mv: 0, spd: 0, bubble: null, bubbleT: 0, emote: 0, emoteT: 0, sit: false, phase: Math.random() * 6, seed: Math.random() * 100,
     role: p.role | 0, wanted: p.wanted | 0, gems: p.gems | 0, cuffedBy: p.cuffedBy | 0, jailed: !!p.jailed, riding: p.riding | 0, clan: p.clan || 0, skin: p.skin | 0,
     chain: null, fish: null, kx: 0, kz: 0, captive: 0, squash: 0, blinkT: 2, flash: 0, baseEm: 0 };
@@ -3342,6 +3368,8 @@ function resourceModel(k) {
 }
 function restyle(a) {
   if (a.fit) disposeModel(a.accG, a.skinG, a.roleG, a.handG, a.toolG, a.toolBody, a.feetG, ...a.hd.children.slice(5), ...a.limbs);
+  for (const j of [...a.elbows, ...a.knees]) { for (const m of j.cut || []) m.removeFromParent(); j.cut = []; }
+  for (const m of [...a.arms, ...a.legs].map(p => p.children[0])) delete m.userData.full;
   for (const l of a.limbs || []) l.removeFromParent(); a.limbs = []; a.spins = []; a.skinWings = null;
   const col = new THREE.Color(a.color), white = C(0xffffff);
   for (const grp of [a.roleG, a.skinG, a.handG]) while (grp.children.length) grp.remove(grp.children[0]);
@@ -3422,7 +3450,7 @@ function restyle(a) {
   if (r === 20) { part(rg, new THREE.CylinderGeometry(.62, .62, .04, 16), lam(0xc8b080), 0, 1.76, 0); part(rg, new THREE.SphereGeometry(.34, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), lam(0xc8b080), 0, 1.76, 0); part(rg, new THREE.CylinderGeometry(.345, .345, .06, 12), lam(0x6a4a2a), 0, 1.8, 0); part(rg, new THREE.BoxGeometry(.45, .55, .25), lam(0x8a7a4a), 0, .85, -.4); const mp = part(a.handG, new THREE.BoxGeometry(.35, .02, .28), lam(0xf4e8c8), 0, -.05, .15); mp.rotation.x = .4; roleHat = true; }
   fitBody(a, roleHat, headSlot);
   dress(a);
-  equipModel(a);
+  equipModel(a); bendLimbs(a); sideArms(a);
   if (a.preview) { a.torso.scale.copy(a.tS); return; }
   cast(a.g);
   refreshTag(a);
@@ -3753,6 +3781,8 @@ function animAvatar(a, dt, now) {
   const amp = Math.min(1, sp / 5) * (.7 + run * .35);
   let l = moving ? Math.sin(a.phase) * amp : 0, r = -l, legL = moving ? -Math.sin(a.phase) * amp * .95 : 0, legR = -legL;
   let by = moving ? Math.abs(Math.sin(a.phase)) * (.05 + run * .08) : Math.sin(now / 600 + a.seed) * .012, lean = moving ? .05 + run * .18 : 0, sway = moving ? Math.sin(a.phase) * .05 : 0;
+  let le = moving ? -.35 - run * .7 : -.12, re = le, lk = 0, rk = 0; // локти (минус — вперёд) и колени (плюс — назад)
+  if (moving) { lk = Math.max(0, Math.sin(a.phase + 2.2)) * amp * 1.1; rk = Math.max(0, Math.sin(a.phase + 2.2 + Math.PI)) * amp * 1.1; }
   let spin = 0, lz = .06, rz = -.06, headX = moving ? Math.sin(a.phase * 2) * .04 : 0, headY = 0;
   if (!moving && !air && a !== me) headY = Math.sin(now / 2300 + a.seed) * .4 * (Math.sin(now / 5300 + a.seed) > .2 ? 1 : 0);
   if (air) { l = -2.6; r = -2.3; legL = -.9; legR = .35; lean = .08; lz = .3; rz = -.3; }
@@ -3857,7 +3887,9 @@ function animAvatar(a, dt, now) {
   a.blinkT -= dt; if (a.blinkT < 0) a.blinkT = 2 + Math.random() * 4; a.eyes.scale.y = (a.eyeScaleY || 1) * (a.blinkT < .12 ? .1 : 1);
   a.torso.scale.set(a.tS.x, a.tS.y * (1 + Math.sin(now / 700 + a.seed) * .02), a.tS.z);
   a.arms[0].rotation.x += (l - a.arms[0].rotation.x) * k; a.arms[1].rotation.x += (r - a.arms[1].rotation.x) * k;
-  a.arms[0].rotation.z += (lz - a.arms[0].rotation.z) * k; a.arms[1].rotation.z += (rz - a.arms[1].rotation.z) * k;
+  a.arms[0].rotation.z += (lz * a.hs - a.arms[0].rotation.z) * k; a.arms[1].rotation.z += (rz * a.hs - a.arms[1].rotation.z) * k;
+  a.elbows[0].rotation.x += (le - a.elbows[0].rotation.x) * k; a.elbows[1].rotation.x += (re - a.elbows[1].rotation.x) * k;
+  a.knees[0].rotation.x += (lk - a.knees[0].rotation.x) * k; a.knees[1].rotation.x += (rk - a.knees[1].rotation.x) * k;
   a.legs[0].rotation.x += (legL - a.legs[0].rotation.x) * k; a.legs[1].rotation.x += (legR - a.legs[1].rotation.x) * k;
   if (a.flash > 0) { a.flash -= dt; a.mB.emissive.setRGB(Math.max(0, a.flash) * 2.5, 0, 0); } else a.mB.emissive.set(a.baseEm);
   if (a.rainbow) { a.mB.color.setHSL((now / 3000 + a.seed) % 1, .75, .6); a.mL.color.setHSL((now / 3000 + a.seed + .15) % 1, .7, .75); a.mD.color.setHSL((now / 3000 + a.seed + .3) % 1, .7, .45); }
@@ -5733,7 +5765,7 @@ function drawJoinHero() {
   dollT = requestAnimationFrame(() => {
     dollT = 0; let look = {}; try { if (sess) look = JSON.parse(localStorage.getItem('isle-look')) || {}; } catch (e) {}
     const a = makeAvatar({ x: 0, z: 0, skin: look.skin | 0, worn: Array.isArray(look.worn) ? look.worn : [], color: myColor, hat: myHat, role: 0 }, true);
-    a.arms[0].rotation.z = -.12; a.arms[1].rotation.z = .12; a.g.rotation.y = .42; const c = $('jDoll');
+    a.arms[0].rotation.z = -.12 * a.hs; a.arms[1].rotation.z = .12 * a.hs; a.g.rotation.y = .42; const c = $('jDoll');
     try { renderModel(a.g, c, 320, true); } finally { disposeModel(a.g); }
     c.classList.remove('hop'); void c.offsetWidth; c.classList.add('hop');
   });
@@ -5902,7 +5934,7 @@ let iconFrame = 0;
 function previewAvatar(skin, worn, player = false) {
   const a = makeAvatar({ x:0,z:0,skin,worn,color:me?.color || myColor,hat:player ? myHat : 0,role:player ? me.role : 0 }, true);
   if (a.rainbow) { a.mB.color.set(0xd76cf3); a.mL.color.set(0xffcc66); a.mD.color.set(0x5bcacf); }
-  a.arms[0].rotation.z=-.12; a.arms[1].rotation.z=.12;
+  a.arms[0].rotation.z=-.12*a.hs; a.arms[1].rotation.z=.12*a.hs;
   return a;
 }
 function itemMesh(key) {
@@ -5945,7 +5977,7 @@ function disposeModel(...groups) {
   const keepGeo = new Set([blkGeo,trampGeo,fireLogGeo,fireFlameGeo,...Object.values(BLK_GEO),
     ...Object.values(G).flat(),...Object.values(AG),...Object.values(SG),...gearCache.values()]);
   for(const group of groups)group.traverse(o=>{
-    if(o.geometry && !keepGeo.has(o.geometry)) { keepGeo.add(o.geometry); o.geometry.dispose(); }
+    if(o.geometry && !keepGeo.has(o.geometry) && !keepGeo.has(o.geometry.src)) { keepGeo.add(o.geometry); o.geometry.dispose(); }
     if(o.material && !keep.has(o.material)) { keep.add(o.material); o.material.dispose(); }
   });
 }
