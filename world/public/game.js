@@ -3349,7 +3349,7 @@ function animAvatar(a, dt, now) {
     const i = hs > 0 ? 0 : 1, L = a.legs[i], R = a.legs[1 - i], kl = a.knees[i], kr = a.knees[1 - i];
     kl.rotation.x += (lk - kl.rotation.x) * k; kr.rotation.x += (rk - kr.rotation.x) * k; L.rotation.x += (legL - L.rotation.x) * k; R.rotation.x += (legR - R.rotation.x) * k; L.rotation.z += (legLz * hs - L.rotation.z) * k; R.rotation.z += (legRz * hs - R.rotation.z) * k;
   }
-  if (a.flash > 0) { a.flash -= dt; a.mB.emissive.setRGB(Math.max(0, a.flash) * 2.5, 0, 0); } else a.mB.emissive.set(a.baseEm);
+  if (a.flash > 0) { a.flash -= dt; a.mB.emissive.setRGB(Math.max(0, a.flash) * 1.15, 0, 0); } else a.mB.emissive.set(a.baseEm);
   if (a.rainbow) { a.mB.color.setHSL((now / 3000 + a.seed) % 1, .75, .6); a.mL.color.setHSL((now / 3000 + a.seed + .15) % 1, .7, .75); a.mD.color.setHSL((now / 3000 + a.seed + .3) % 1, .7, .45); }
   if (a.bubble) { a.bubbleT -= dt; if (a.bubbleT <= 0) { dropSprite(a.bubble); a.bubble = null; } }
   const cop = a.cuffedBy ? avatarById(a.cuffedBy) : null;
