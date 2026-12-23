@@ -4258,7 +4258,7 @@ function setHpBar(o, f, txt, w = .9, h = .14, y = (o.bubbleY || 2) + .2) {
   const g = s.material.map.image.getContext('2d'); g.clearRect(0, 0, W0, H0); g.fillStyle = txt ? 'rgba(12,16,26,.86)' : 'rgba(0,0,0,.6)'; g.fillRect(0, 0, W0, H0);
   const b = txt ? 3 : 1; g.fillStyle = hpCol(f); g.fillRect(b, b, (W0 - b * 2) * f, H0 - b * 2);
   if (txt) { g.font = '800 21px system-ui,"Segoe UI",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 5; g.strokeStyle = 'rgba(12,16,26,.9)'; g.strokeText(txt, W0 / 2, H0 / 2 + 1); g.fillStyle = '#fff'; g.fillText(txt, W0 / 2, H0 / 2 + 1); }
-  s.material.map.needsUpdate = true; s.scale.set(w, h, 1); s.position.y = y;
+  s.material.map.needsUpdate = true; s.scale.set(w, h, 1); s.userData.b = [w, h]; s.position.y = y;
 }
 // здоровье других игроков: полоска прямо над именем
 function playerHp(a) {
@@ -10270,7 +10270,7 @@ function frame(now) {
       const vehicleView=ridingMob?.veh ? clamp(camDist*.14,.25,1.55) : 0;
       camera.lookAt(p.x, p.y + 1.3 - vehicleView, p.z);
     }
-    for (const a of others.values()) nearTag(a.tag, a); for (const o of mobs.values()) if (o.tag) nearTag(o.tag, o); nearTag(me.tag, me);
+    for (const a of others.values()) nearTag(a.tag, a); for (const o of mobs.values()) { if (o.tag) nearTag(o.tag, o); if (o.hpBar) nearTag(o.hpBar, o); } nearTag(me.tag, me);
     if (me.tag) me.tag.visible = !fp && !ridingMob?.veh && camera.position.distanceToSquared(p) > 16;
     // тряска: торнадо рядом, землетрясение
     shake = 0;
