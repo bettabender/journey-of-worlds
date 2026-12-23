@@ -571,165 +571,20 @@ const G = { trunk: new THREE.CylinderGeometry(.18, .28, 1.8, 6), round: new THRE
   palm: new THREE.CylinderGeometry(.14, .24, 3.6, 6), frond: new THREE.ConeGeometry(.4, 2.2, 4), nut: new THREE.SphereGeometry(.14, 6, 5),
   stick: new THREE.CylinderGeometry(.08, .08, 2.2, 6), disc: new THREE.CylinderGeometry(1, 1, .28, 16), swirl: new THREE.TorusGeometry(.6, .07, 5, 24), swirl2: new THREE.TorusGeometry(.3, .07, 5, 18),
   snowCap: new THREE.ConeGeometry(.55, .6, 7), crys: new THREE.OctahedronGeometry(.5, 0), rock: new THREE.DodecahedronGeometry(1, 0), apple: new THREE.SphereGeometry(.12, 6, 5) };
-function makeStump(t) { // пень с кольцами и щепками
-  const g = new THREE.Group(), s = t.s || 1;
-  const a = new THREE.Mesh(G.trunk, mat(0x6a4a2e)); a.scale.set(1.25 * s, .22, 1.25 * s); a.position.set(t.x, t.y + .18, t.z); g.add(a);
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(.2 * s, .2 * s, .04, 8), mat(0xd8b27a)); top.position.set(t.x, t.y + .38, t.z); g.add(top);
-  for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(.18, .05, .08), mat(0xc89a62)); c.position.set(t.x + Math.cos(i * 2.1) * .55, t.y + .04, t.z + Math.sin(i * 2.1) * .55); c.rotation.y = i; g.add(c); }
-  return g;
-}
-const falling = []; // анимация падающих деревьев
 function rebuildTreeChunk(cx, cz) { const k = cx + ',' + cz, c = chunks.get(k); stalePend(k); if (!c) return; dropChunk(c); chunks.set(k, buildChunk(cx, cz)); }
-function fellTree(m) {
-  const t = W.chunk(m.cx, m.cz).trees[m.i]; if (!t) return;
-  W.felled.add(t.key); rebuildTreeChunk(m.cx, m.cz);
-  const tree = makeTree(t, W.rng(t.i * 77 + 5)), piv = new THREE.Group();
-  piv.position.set(t.x, t.y + .35, t.z); tree.position.set(0, -.45, 0); piv.add(tree); scene.add(piv); tree.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  const ax = new THREE.Vector3(m.dz, 0, -m.dx).normalize(); // ось — поперёк направления падения
-  falling.push({ g: piv, ax, t: 0, x: t.x, y: t.y, z: t.z, dx: m.dx, dz: m.dz, s: t.s || 1, hit: false });
-  sfx('chop'); setTimeout(() => sfx('crack'), 120);
-  burst(t.x, t.y + 1, t.z, { kind: 'g', ch: '▪', colors: ['#c89a62', '#8a5a32'], n: 10, sp: 2.5, up: 2.5, g: 9, life: .9, size: .3 });
-}
-const debris = []; let myBed = null;
-function crumbleRock(m) {
-  const r = W.chunk(m.cx, m.cz).rocks[m.i]; if (!r) return;
-  W.felled.add(r.key); rebuildTreeChunk(m.cx, m.cz);
-  const M = mat(PALS[r.b].rock);
-  for (let q = 0; q < 9; q++) {
-    const g = new THREE.Mesh(G.rock, M), a = Math.random() * 6.28, s = r.s * (.18 + Math.random() * .2);
-    g.scale.set(s, s * .8, s); g.position.set(r.x + Math.cos(a) * r.s * .3, r.y + r.s * .5, r.z + Math.sin(a) * r.s * .3); scene.add(g);
-    debris.push({ g, vx: Math.cos(a) * (2 + Math.random() * 3), vy: 3 + Math.random() * 4, vz: Math.sin(a) * (2 + Math.random() * 3), sp: (Math.random() - .5) * 12, t: 0 });
-  }
-  burst(r.x, r.y + r.s * .5, r.z, { kind: 'g', ch: '☁', colors: ['#d8d0c8', '#b8b0a8'], n: 10, sp: 2, up: 1, g: -.4, life: 1.3, size: .7 });
-  if (Math.hypot(r.x - me.g.position.x, r.z - me.g.position.z) < 25) { sfx('mine'); setTimeout(() => sfx('thud'), 80); if (Math.hypot(r.x - me.g.position.x, r.z - me.g.position.z) < 6) bumpT = .2; }
-}
-function stepDebris(dt) {
-  for (let i = debris.length - 1; i >= 0; i--) {
-    const d = debris[i], P = d.g.position; d.t += dt; d.vy -= 18 * dt; P.x += d.vx * dt; P.y += d.vy * dt; P.z += d.vz * dt; d.g.rotation.x += d.sp * dt; d.g.rotation.z += d.sp * .7 * dt;
-    const gy = W.ground(P.x, P.z) + .08; if (P.y < gy) { P.y = gy; d.vy = Math.abs(d.vy) * .3; d.vx *= .5; d.vz *= .5; d.sp *= .5; }
-    if (d.t > 2.2) { d.g.scale.multiplyScalar(1 - dt * 4); if (d.t > 2.8) { scene.remove(d.g); debris.splice(i, 1); } }
-  }
-}
+// Деревья, камни, пни, щепки и падение — в trees.js
+const TREES = Trees({ THREE, PALS, rich: () => QUAL >= 1, height: (x, z) => W.height(x, z), fx: { scene, chunks, W: () => W, me: () => me, mat, propMat, sfx, burst, bump: v => { bumpT = Math.max(bumpT, v); } } });
+// кто ударил: ближайший к дереву или камню персонаж
+function whoNear(o, r) { let b = null, bd = r; for (const a of [me, ...others.values()]) if (a) { const p = a.g.position, d = Math.hypot(p.x - o.x, p.z - o.z); if (d < bd) { bd = d; b = p; } } return b; }
+function fellTree(m) { const t = W.chunk(m.cx, m.cz).trees[m.i]; if (!t) return; W.felled.add(t.key); rebuildTreeChunk(m.cx, m.cz); TREES.fell(t, m.dx, m.dz); }
+let myBed = null;
+function crumbleRock(m) { const r = W.chunk(m.cx, m.cz).rocks[m.i]; if (!r) return; W.felled.add(r.key); rebuildTreeChunk(m.cx, m.cz); TREES.crumble(r); }
+// сервер на каждый удар киркой шлёт пыль ровно из середины камня — по ней и узнаём камень
+function rockDust(m) { const cx = Math.floor(m.x / CH), cz = Math.floor(m.z / CH), r = W.chunk(cx, cz).rocks.find(r => Math.abs(r.x - m.x) + Math.abs(r.z - m.z) < .03); if (r && !W.felled.has(r.key)) TREES.hitRock(r, cx, cz, whoNear(r, r.s + 3)); }
 const lavaNear = { t: 0, d: 99 };
-function stepFalling(dt) {
-  for (let i = falling.length - 1; i >= 0; i--) {
-    const f = falling[i]; f.t += dt;
-    // падение ускоряется, удар, маленький отскок, потом дерево тонет в земле
-    const T = 1.25, ang = f.t < T ? Math.pow(f.t / T, 2.2) * (Math.PI / 2 - .06) : Math.PI / 2 - .06 - Math.max(0, Math.sin(Math.min(1, (f.t - T) / .35) * Math.PI)) * .12;
-    f.g.quaternion.setFromAxisAngle(f.ax, -ang);
-    if (f.t >= T && !f.hit) {
-      f.hit = true; sfx('thud'); const L = 2.6 * f.s; if (Math.hypot(f.x - me.g.position.x, f.z - me.g.position.z) < 14) bumpT = .35;
-      burst(f.x + f.dx * L, f.y + .4, f.z + f.dz * L, { kind: 'g', ch: '❀', colors: ['#7bc47a', '#5aa04a', '#ffffff'], n: 16, sp: 2.6, up: 1.6, g: 5, life: 1.2, size: .45 });
-      burst(f.x + f.dx * L * .6, f.y + .2, f.z + f.dz * L * .6, { kind: 'g', ch: '☁', colors: ['#d8c8a8'], n: 8, sp: 1.8, up: .6, g: -.5, life: 1.1, size: .6 });
-    }
-    if (f.t > 3) f.g.position.y = f.y + .35 - (f.t - 3) * 1.2;
-    if (f.t > 4.6) { scene.remove(f.g); falling.splice(i, 1); }
-  }
-}
 // оттенок цвета: f<1 темнее, f>1 светлее
 const shade = (c, f) => tc3.set(c).multiplyScalar(f).getHex();
 const TG = { crown: new THREE.IcosahedronGeometry(1, 1), crown0: new THREE.DodecahedronGeometry(1, 0), branch: new THREE.CylinderGeometry(.06, .11, 1, 5), root: new THREE.ConeGeometry(.42, .55, 6), leafF: new THREE.BoxGeometry(.18, .02, .12), ring: new THREE.CylinderGeometry(.2, .2, .12, 7), pineT: new THREE.ConeGeometry(1, 1, 8), drop: new THREE.ConeGeometry(.22, 1.1, 5) };
-function makeTree(t, r) {
-  const g = new THREE.Group(), k = t.k, P = PALS[t.b], rich = QUAL >= 1;
-  const add = (geo, c, x, y, z) => { const o = new THREE.Mesh(geo, mat(c)); o.position.set(x, y, z); g.add(o); return o; };
-  const CR = rich ? TG.crown : TG.crown0;
-  // ствол: сужается кверху, у земли — корни
-  const trunk = (c, h, w = 1) => {
-    add(G.trunk, c, 0, h / 2, 0).scale.set(w, h / 1.8, w);
-    if (rich) add(TG.root, shade(c, .85), 0, .2, 0).scale.set(w, 1, w);
-  };
-  const branch = (c, y, a, len, tilt) => { const b = add(TG.branch, c, Math.cos(a) * len * .45 * Math.sin(tilt), y + len * .45 * Math.cos(tilt), Math.sin(a) * len * .45 * Math.sin(tilt)); b.scale.y = len; b.rotation.set(0, -a, 0); b.rotateZ(-tilt); return b; };
-  // крона из нескольких «облаков» листвы: снизу темнее, сверху светлее
-  const crown = (cols, cx, cy, cz, R, n) => {
-    add(CR, shade(cols[0], .82), cx, cy - R * .15, cz).scale.set(R * 1.05, R * .8, R * 1.05);
-    for (let i = 0; i < n; i++) { const a = i / n * 6.28 + r() * .6, d = R * (.55 + r() * .25), s = R * (.5 + r() * .25); add(CR, shade(cols[i % cols.length], .9 + r() * .2), cx + Math.cos(a) * d, cy + (r() - .3) * R * .5, cz + Math.sin(a) * d).scale.set(s, s * .85, s); }
-    add(CR, shade(cols[0], 1.12), cx + (r() - .5) * .3, cy + R * .55, cz + (r() - .5) * .3).scale.setScalar(R * .62);
-  };
-  const litter = (cols, n, R) => { if (rich) for (let i = 0; i < n; i++) { const a = r() * 6.28, d = .6 + r() * R; const l = add(TG.leafF, pick(cols, r), Math.cos(a) * d, .03, Math.sin(a) * d); l.rotation.y = r() * 3; } };
-  if (k === 3) {
-    add(G.cactus, 0x5fa86a, 0, 1.2, 0); add(G.cap, 0x5fa86a, 0, 2.4, 0).scale.set(1, .6, 1);
-    if (rich) for (let i = 0; i < 6; i++) add(G.stick, 0x4f9a5a, Math.cos(i * 1.05) * .29, 1.2, Math.sin(i * 1.05) * .29).scale.set(.18, 1.05, .18); // рёбра
-    for (const sd of [-1, 1]) if (r() < .75) { const h = .9 + r() * .6, a = add(G.arm, 0x5fa86a, sd * .55, h, 0); a.rotation.z = Math.PI / 2; a.scale.y = .6; add(G.arm, 0x5fa86a, sd * .8, h + .42, 0); add(G.cap, 0x5fa86a, sd * .8, h + .92, 0).scale.setScalar(.65); }
-    if (r() < .4) add(G.cap, 0xff5d8f, 0, 2.62, 0).scale.setScalar(.45);
-  } else if (k === 4) { // пальма: кольчатый изогнутый ствол
-    const lean = (r() - .5) * .7, segs = rich ? 9 : 1;
-    let tx = 0, ty = 0;
-    if (rich) for (let i = 0; i < segs; i++) { const u = (i + .5) / segs, a = lean * u * 1.4; tx = -Math.sin(a) * 3.6 * u; ty = 3.6 * u; const s = add(TG.ring, i & 1 ? 0x9a6a3a : 0x86592e, tx, ty, 0); s.scale.set(1.1 - u * .35, 3.6, 1.1 - u * .35); s.rotation.z = a; }
-    else { tx = -Math.sin(lean) * 3.6; ty = Math.cos(lean) * 3.6; add(G.palm, 0x9a6a3a, tx / 2, ty / 2, 0).rotation.z = lean; }
-    for (let i = 0; i < (rich ? 9 : 7); i++) { const f = new THREE.Group(); f.position.set(tx, ty, 0); f.rotation.y = i / (rich ? 9 : 7) * Math.PI * 2 + r() * .3;
-      const fr = new THREE.Mesh(G.frond, mat(shade(0x4f9a4a, .85 + r() * .3))); fr.rotation.z = -1.75 - r() * .35; fr.position.set(1, -.3, 0); fr.scale.set(1, 1.1, .22); f.add(fr); g.add(f); }
-    for (let i = 0; i < 3; i++) add(G.nut, 0x6b4a2a, tx + Math.cos(i * 2.1) * .22, ty - .25, Math.sin(i * 2.1) * .22);
-  } else if (k === 11) { // сакура: ветвистая, розовая, лепестки на земле
-    trunk(0x5a3a3a, 1.9, .85);
-    for (let i = 0; i < 3; i++) branch(0x5a3a3a, 1.5, i * 2.1 + r(), 1.3, .75);
-    crown(P.leaf, 0, 2.7, 0, 1.25, rich ? 6 : 3);
-    for (let i = 0; i < 3; i++) { const a = i * 2.1 + .5; crown([P.leaf[(i + 1) % 3]], Math.cos(a) * 1.2, 2.35, Math.sin(a) * 1.2, .55, rich ? 2 : 0); }
-    litter([0xffb0d0, 0xffd0e4, 0xff8fc0], 9, 1.8);
-  } else if (k === 12) { // кристальный шпиль
-    for (let i = 0; i < (rich ? 6 : 4); i++) { const c = add(G.crys, shade(P.leaf[i % 3], .9 + r() * .3), (r() - .5) * 1.4, .9 + r() * .6, (r() - .5) * 1.4); c.scale.set(.6 + r() * .3, 1.4 + r() * 1.8, .6 + r() * .3); c.rotation.set((r() - .5) * .6, r() * 3, (r() - .5) * .6); }
-  } else if (k === 13) { // болотная ива: плакучие ветви
-    trunk(0x4a3a2a, 2, 1.2);
-    for (let i = 0; i < 3; i++) branch(0x4a3a2a, 1.6, i * 2.1, 1.1, .6);
-    crown([P.leaf[0], P.leaf[1]], 0, 2.8, 0, 1.25, rich ? 4 : 2);
-    for (let i = 0; i < (rich ? 14 : 8); i++) { const a = i / (rich ? 14 : 8) * 6.28 + r() * .2, d = 1.05 + r() * .4, v = add(TG.drop, shade(P.leaf[1 + (i & 1)], .9 + r() * .2), Math.cos(a) * d, 1.75 + r() * .3, Math.sin(a) * d); v.rotation.x = Math.PI; v.scale.set(.8, .9 + r() * .5, .8); }
-  } else if (k === 14) { // акация: раздвоенный ствол, плоский зонтик
-    trunk(0x6a4a2a, 1.4, .8);
-    for (const sd of [-1, 1]) branch(0x6a4a2a, 1.2, sd > 0 ? 0 : Math.PI, 2.3, .48);
-    for (const [x, z, s, y] of [[.9, 0, 1.25, 3.1], [-.8, .2, 1.05, 2.95], [.1, -.3, 1.5, 3.35]]) add(G.disc, shade(pick(P.leaf, r), .9 + r() * .2), x, y, z).scale.set(s * 1.3, .9, s);
-  } else if (k === 15) { // берёза: белый ствол с чёрными чёрточками, лёгкая крона
-    trunk(0xf0ece4, 2.8, .75);
-    if (rich) for (let i = 0; i < 8; i++) { const a = r() * 6.28, m = add(TG.leafF, 0x2a2a2a, Math.cos(a) * .17, .4 + i * .3, Math.sin(a) * .17); m.rotation.y = -a; m.scale.set(.9, 1, .5); }
-    for (let i = 0; i < 2; i++) branch(0xe8e4dc, 2.1 + i * .4, i * 3 + r(), .9, .7);
-    crown([0x8ad04a, 0x9ae05a, 0x7ac040], 0, 3.2, 0, 1.0, rich ? 5 : 3); crown([0x9ae05a], .1, 4.05, 0, .62, rich ? 2 : 0);
-    litter([0xd8d040, 0x9ae05a], 5, 1.4);
-  } else if (k === 16) { // яблоня: раскидистая крона с яблоками
-    trunk(0x6a4a2a, 1.6, 1.1);
-    for (let i = 0; i < 3; i++) branch(0x6a4a2a, 1.3, i * 2.1 + r(), 1.2, .8);
-    crown([0x4f9a3a, 0x5aa844, 0x3f8a30], 0, 2.6, 0, 1.4, rich ? 6 : 3);
-    for (let i = 0; i < 9; i++) { const a = r() * 6.28, h = r(); add(G.apple, r() < .2 ? 0xffd166 : 0xe8343a, Math.cos(a) * 1.35 * (1 - h * .3), 2.2 + h * .9, Math.sin(a) * 1.35 * (1 - h * .3)); }
-    if (rich) for (let i = 0; i < 2; i++) { const a = r() * 6.28; add(G.apple, 0xe8343a, Math.cos(a) * 1.2, .08, Math.sin(a) * 1.2); }
-  } else if (k === 7) { // гигантский гриб
-    add(G.stick, 0xf4eee0, 0, 1.1, 0).scale.set(2.4, 1, 2.4);
-    if (rich) add(G.disc, 0xe8dcc8, 0, 1.6, 0).scale.set(.55, .5, .55); // юбочка
-    const cap = add(G.round, P.leaf[Math.floor(r() * 3)], 0, 2.5, 0); cap.scale.set(1.25, .55, 1.25);
-    add(G.disc, shade(P.leaf[0], .7), 0, 2.15, 0).scale.set(1.45, .4, 1.45); // пластинки снизу
-    for (let i = 0; i < 7; i++) { const a = r() * 6.28; add(G.apple, 0xffffff, Math.cos(a) * 1.1, 2.75, Math.sin(a) * 1.1).scale.setScalar(1.2 + r() * .5); }
-  } else if (k === 8) { // дерево джунглей: корни-подпорки, ярусы кроны, лианы
-    trunk(0x5a3a22, 3.4, 1.25);
-    if (rich) for (let i = 0; i < 4; i++) { const a = i * 1.57 + r() * .4, rt = add(G.arm, 0x5a3a22, Math.cos(a) * .45, .4, Math.sin(a) * .45); rt.scale.set(.6, .9, .6); rt.rotation.set(Math.sin(a) * .7, 0, -Math.cos(a) * .7); }
-    crown([P.leaf[0], P.leaf[1]], 0, 4.1, 0, 1.45, rich ? 5 : 3);
-    crown([P.leaf[1]], .3, 3.1, .2, .9, rich ? 3 : 1);
-    for (let i = 0; i < (rich ? 6 : 3); i++) { const a = r() * 6.28; add(G.stick, 0x3f8a2a, Math.cos(a) * 1.15, 2.9, Math.sin(a) * 1.15).scale.set(.2, .75 + r() * .4, .2); }
-  } else if (k === 9) { // ледяной шип
-    for (let i = 0; i < (rich ? 5 : 3); i++) { const sp = add(G.pine[0], i ? 0xc8ecff : 0x9ad8ff, (r() - .5) * 1, 1.2 + i * .1, (r() - .5) * 1); sp.scale.set(.35, 1.9 - i * .3, .35); sp.rotation.z = (r() - .5) * .4; }
-  } else if (k === 10) { // обугленное дерево
-    trunk(0x2a2022, 1.9, 1);
-    for (let i = 0; i < 3; i++) branch(0x2a2022, 1.3 + i * .2, i * 2.1 + r(), 1 + r() * .4, .8);
-    if (r() < .5) add(G.apple, 0xff6a2a, 0, 1.9, 0);
-  } else if (k === 5) {
-    add(G.stick, 0xffffff, 0, 1.1, 0); add(G.disc, pick(PALS[4].lolli, r), 0, 2.6, 0).rotation.x = Math.PI / 2;
-    for (const sg of [G.swirl, G.swirl2]) for (const zz of [.15, -.15]) add(sg, 0xffffff, 0, 2.6, zz);
-  } else if (k === 1) { // ель: ярусы с наклоном, снег на каждом
-    trunk(0x5b3424, 1.6, .9);
-    const n = rich ? 5 : 3, c = P.leaf[1];
-    for (let i = 0; i < n; i++) { const u = i / (n - 1), w = 1.55 - u * 1.05, y = 1.5 + u * 2.6;
-      const h = rich ? 1.05 - u * .2 : 1.95 - u * .85, yb = y - .5, tier = add(TG.pineT, shade(c, .82 + u * .3 + (r() - .5) * .08), 0, rich ? y : yb + h / 2, 0); tier.scale.set(w, h, w); tier.rotation.y = r() * 3; // мало ярусов — каждый выше, чтобы между ними не было пустоты
-      if (P.snow) add(TG.pineT, 0xffffff, 0, rich ? y + .28 : yb + h * .8, 0).scale.set(w * (rich ? .62 : .5), rich ? .45 : h * .48, w * (rich ? .62 : .5)); }
-    if (P.snow) add(G.snowCap, 0xffffff, 0, 4.45, 0).scale.setScalar(.8);
-  } else { // лиственные: 0 яблоня, 2 тёмный лес, 6 осень
-    const autumn = k === 6, cols = autumn ? PALS[1].autumn : k === 2 ? [P.leaf[2], P.leaf[1]] : [P.leaf[0], P.leaf[1], P.leaf[0]];
-    const h = k === 2 ? 2.3 : 1.9;
-    trunk(0x6b3b2a, h, k === 2 ? 1.1 : 1);
-    if (rich) for (let i = 0; i < 2; i++) branch(0x6b3b2a, h * .7, i * 3.1 + r(), 1, .7);
-    crown(cols, 0, h + .75, 0, k === 2 ? 1.45 : 1.3, rich ? 5 : 2);
-    if (P.snow) add(CR, 0xffffff, 0, h + 1.55, 0).scale.set(1, .35, 1);
-    else if (k === 0) for (let i = 0; i < 5; i++) { const a = r() * 6.28; add(G.apple, 0xe8343a, Math.cos(a) * 1.25, h + .3 + r() * .9, Math.sin(a) * 1.25); }
-    if (autumn) litter(cols, 10, 2);
-  }
-  g.position.set(t.x, t.y - .1, t.z); g.scale.setScalar(t.s); g.rotation.y = r() * 6;
-  return g;
-}
-
 // ================= города и деревни =================
 const winWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const winMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x7a98b8, side: THREE.DoubleSide }); // стекло видно с обеих сторон — окно не «дыра»
@@ -948,7 +803,7 @@ function buildDeco(d, grp, pos, col, wp, wc) {
   if (d.k === 'bench') { const b = new THREE.Group(); b.position.set(d.x, y, d.z); b.rotation.y = d.ry; const bp = (geo, c, x, yy, z) => { const o = new THREE.Mesh(geo, mat(c)); o.position.set(x, yy, z); b.add(o); }; bp(new THREE.BoxGeometry(1.5, .08, .45), 0x9a6a3a, 0, .45, 0); bp(new THREE.BoxGeometry(1.5, .4, .06), 0x9a6a3a, 0, .75, -.2); for (const x of [-.65, .65]) bp(new THREE.BoxGeometry(.08, .45, .4), 0x2a2a34, x, .22, 0); g.add(b); }
   if (d.k === 'flowers') { add(new THREE.CylinderGeometry(.75, .8, .22, 10), 0x6a4a2a, 0, .11, 0); add(new THREE.CylinderGeometry(.68, .68, .04, 10), 0x5a8a3a, 0, .23, 0); const fc = [0xff5d8f, 0xffd166, 0xb57bff, 0xffffff, 0xff8a2a, 0x5b8def];
     for (let i = 0; i < 9; i++) { const a = i * 2.4, rr = i ? .25 + (i % 3) * .14 : 0; add(G.apple, fc[(i + d.c) % 6], Math.cos(a) * rr, .38, Math.sin(a) * rr).scale.setScalar(.6); add(new THREE.CylinderGeometry(.015, .015, .16, 3), 0x3a8a2a, Math.cos(a) * rr, .3, Math.sin(a) * rr); } }
-  if (d.k === 'ttree') { add(new THREE.CylinderGeometry(.5, .55, .3, 10), 0x9a96a8, 0, .15, 0); add(G.trunk, 0x6a4a2a, 0, 1, 0).scale.set(.8, 1, .8); add(TG.crown, [0x4f9a3a, 0x5aa844, 0x7ac040][d.c % 3], 0, 2.4, 0).scale.set(1.1, 1, 1.1); add(TG.crown, 0x5aa844, .4, 2.9, .2).scale.setScalar(.7); add(TG.crown, 0x3f8a30, -.4, 2.2, -.3).scale.setScalar(.65); }
+  if (d.k === 'ttree') { add(new THREE.CylinderGeometry(.5, .55, .3, 10), 0x9a96a8, 0, .15, 0); TREES.into({ x: d.x, y: d.y + .25, z: d.z, k: [16, 15, 0][d.c % 3], b: 0, s: .8, i: d.c }, pos, col); }
   if (d.k === 'barrel') { for (const [x, z] of d.c & 1 ? [[0, 0]] : [[-.32, 0], [.32, .1]]) { add(new THREE.CylinderGeometry(.3, .3, .8, 10), 0x8a5a3a, x, .4, z); add(new THREE.CylinderGeometry(.34, .34, .8, 10), 0x5a3a2a, x, .4, z).scale.set(1, .1, 1); for (const y of [.15, .65]) add(new THREE.CylinderGeometry(.315, .315, .05, 10), 0x4a4a54, x, y, z); } }
   if (d.k === 'hay') { add(new THREE.BoxGeometry(1.1, .6, .7), 0xe8c860, 0, .3, 0).rotation.y = d.ry; add(new THREE.BoxGeometry(1.12, .08, .72), 0x9a6a2a, 0, .3, 0).rotation.y = d.ry; if (d.c & 1) add(new THREE.BoxGeometry(.9, .5, .6), 0xd8b850, .1, .85, 0).rotation.y = d.ry + .3; }
   if (d.k === 'cart') { const c = new THREE.Group(); c.position.set(d.x, y, d.z); c.rotation.y = d.ry; const cp = (geo, col, x, yy, z) => { const o = new THREE.Mesh(geo, mat(col)); o.position.set(x, yy, z); c.add(o); return o; };
@@ -1130,11 +985,12 @@ function* chunkSteps(cx, cz) {
   if (lpos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lpos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(luv, 2)); g.computeVertexNormals(); own.push(g); grp.add(new THREE.Mesh(g, lavaMat)); }
   const data = W.chunk(cx, cz), r = W.rng((cx * 928371 + cz * 1237 + W.seed) | 0), ppos = [], pcol = [];
   yield;
-  for (const t of data.trees) { yield; if (cleared.has(t.key)) continue; if (W.felled.has(t.key)) { mergeInto(makeStump(t), ppos, pcol); continue; } mergeInto(makeTree(t, r), ppos, pcol); }
+  const tr = new Map(); // где в деталях участка лежит каждое дерево и камень — чтобы дрожали от удара
+  for (const t of data.trees) { yield; if (cleared.has(t.key)) continue; if (W.felled.has(t.key)) { TREES.stump(t, ppos, pcol); continue; } const at = ppos.length; TREES.into(t, ppos, pcol); tr.set(t.key, [at, ppos.length]); }
   for (const k of data.rocks) {
     if (cleared.has(k.key)) continue;
-    if (W.felled.has(k.key)) { for (let q = 0; q < 4; q++) { const m = new THREE.Mesh(G.rock, mat(PALS[k.b].rock)); const a = q * 1.7 + k.ry; m.position.set(k.x + Math.cos(a) * k.s * .5, k.y + .05, k.z + Math.sin(a) * k.s * .5); m.scale.setScalar(.14 + q * .03); m.rotation.y = a; mergeInto(m, ppos, pcol); } continue; } // щебень
-    const m = new THREE.Mesh(G.rock, mat(PALS[k.b].rock)); m.position.set(k.x, k.y + k.s * .25, k.z); m.scale.set(k.s, k.s * .7, k.s); m.rotation.y = k.ry; mergeInto(m, ppos, pcol);
+    if (W.felled.has(k.key)) { TREES.rubble(k, ppos, pcol); continue; } // щебень
+    const at = ppos.length; TREES.rock(k, ppos, pcol); tr.set(k.key, [at, ppos.length]);
   }
   yield;
   for (const mn of data.mines) {
@@ -1300,7 +1156,7 @@ function* chunkSteps(cx, cz) {
   for (const m of grp.children) if (m.isInstancedMesh || own.includes(m.geometry)) { m.updateMatrix(); m.matrixAutoUpdate = false; }
   scene.add(grp);
   if (W.fluids.size) fluidQueue.add(cx + ',' + cz);
-  return { grp, own, props, terr, inst: [grass, wild, ...(lawn ? [lawn] : [])], patches, bRange, rooms, lamps };
+  return { grp, own, props, terr, inst: [grass, wild, ...(lawn ? [lawn] : [])], patches, bRange, rooms, lamps, tr };
 }
 // густота травы поменялась: перестраиваем куски по одному, без рывка
 function regrowChunks() { if (W) for (const key of chunks.keys()) grassRe.add(key); }
@@ -1456,7 +1312,7 @@ function blockObsNear(x, z) {
       if (b.k === 16 || b.k === 36) W.fitBed(b);
       if (Array.isArray(b.obs)) out.push(...b.obs); else out.push(b.obs); } }
   if (NYS.g && Math.abs(NYS.obs.x - x) < CH && Math.abs(NYS.obs.z - z) < CH) out.push(NYS.obs);
-  for (const c of crops.values()) if (c.k === 3 && c.st >= 2 && Math.abs(c.x - x) < CH && Math.abs(c.z - z) < CH) out.push(c.obs || (c.obs = { x: c.x, z: c.z, r: c.st === 3 ? .42 : .25, top: W.height(c.x, c.z) + (c.st === 3 ? 4.5 : 2.5) }));
+  for (const c of crops.values()) if (c.k === 3 && c.st >= 2 && Math.abs(c.x - x) < CH && Math.abs(c.z - z) < CH) out.push(c.obs || (c.obs = { x: c.x, z: c.z, r: c.st === 3 ? .42 : .25, top: W.height(c.x, c.z) + (c.st === 3 ? 6 : 3) }));
   return out;
 }
 // Сглаживание сетевых координат не должно срезать углы стен.
@@ -4453,7 +4309,7 @@ function setCrop([id, x, z, k, st]) {
       part(g, new THREE.CylinderGeometry(.025 * sc, .035 * sc, .7 * sc, 5), GM.brown, 0, .35 * sc, 0);
       for (let i = 0; i < (st ? 5 : 3); i++) { const l = part(g, new THREE.SphereGeometry(.1 * sc + .04, 6, 4), CROP_M.leaf, Math.cos(i * 2.4) * .1 * sc, (.5 + i * .09) * sc, Math.sin(i * 2.4) * .1 * sc); l.scale.set(1.3, .5, .8); }
     } else { // всё дерево — одна деталь: дешевле рисовать, и тень падает от солнца, фар и фонарей
-      const pos = [], col = [], geo = new THREE.BufferGeometry(); mergeInto(makeTree({ x: 0, y: 0, z: 0, k: tk, b: bi, s: st === 3 ? 1 : .5, i: id }, W.rng(id * 131 + 7)), pos, col);
+      const pos = [], col = [], geo = new THREE.BufferGeometry(); g.userData.tree = { x: 0, y: 0, z: 0, k: tk, b: bi, s: st === 3 ? 1 : .5, q: id * 131 + 7, key: 'crop' + id }; TREES.into(g.userData.tree, pos, col);
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, propMat); m.castShadow = m.receiveShadow = true; g.add(m); g.userData.own = geo;
     }
@@ -5464,7 +5320,7 @@ const handlers = {
   'gem+'(m) { addGem(m.g); },
   'gem-'(m) { const g = gemMeshes.get(m.id); if (g) { if (m.by) burst(g.position.x, g.position.y, g.position.z, { kind: 'g', ch: '✦', colors: ['#7af0ff'], n: 8, sp: 2, up: 3, g: 6, life: .9 }); scene.remove(g); gemMeshes.delete(m.id); } },
   gemhit(m) { const g = gemMeshes.get(m.id); if (!g) return; const p = g.position; g.userData.h = m.h; g.scale.setScalar(.7 + m.h * .03); burst(p.x, p.y + .6, p.z, { kind: 'g', ch: '•', colors: ['#7af0ff', '#d8fbff'], n: 7, sp: 2.2, up: 2.5, g: 9, life: .6, size: .3 }); sfx('mine', p); },
-  orehit(m) { if (me && me.caveId === m.id) { burst(m.x, m.y + .8, m.z, { kind: 'g', ch: '•', colors: ['#7af0ff', '#ffd564', '#a8a8b8'], n: 8, sp: 2.2, up: 2.5, g: 9, life: .6, size: .3 }); sfx('mine', { x: m.x, y: m.y, z: m.z }); } },
+  orehit(m) { if (me && me.caveId === m.id) { TREES.ore(me.cave?.meshes[m.i], m.x, m.y, m.z, [0x7af0ff, 0xffd564, 0x8a8290]); burst(m.x, m.y + .8, m.z, { kind: 'g', ch: '•', colors: ['#7af0ff', '#ffd564', '#a8a8b8'], n: 8, sp: 2.2, up: 2.5, g: 9, life: .6, size: .3 }); sfx('mine', { x: m.x, y: m.y, z: m.z }); } },
   gems(m) { const a = avatarById(m.id); if (a) a.gems = m.n; if (m.id === myId) { $('myGems').textContent = m.n; $('shopGems').textContent = m.n; if (!$('pocketModal').hidden) renderPockets(); if (!$('shopModal').hidden && !$('wearAction').hidden) fitChoice(); } },
   lb(m) { setLb(m.lb); },
   flower(m) { addFlower(m.f, true); },
@@ -5476,8 +5332,7 @@ const handlers = {
   blk(m) { const [x, y, z, k, c, o, t, pr] = m.b, old = setBlockLocal(x, y, z, k, c, o, t, pr); if (k >= 0 && !(old && old.k === k)) burst((x + .5) * BS, (y + 1) * BS, (z + .5) * BS, { kind: 'g', ch: '•', colors: [k === 10 ? WOOL[c | 0] : BLOCK_COL[k]], n: 5, sp: 1.5, up: 2, g: 8, life: .5, size: .3 }); },
   crop(m) { setCrop(m.c); },
   'crop-'(m) { const c = crops.get(m.id);
-    if (c && m.fell) { const gy = W.ground(c.x, c.z), piv = new THREE.Group(); piv.position.set(c.x, gy + .35, c.z); c.g.position.set(0, -.45, 0); piv.add(c.g); scene.add(piv);
-      const a = Math.random() * 6.28, dx = Math.sin(a), dz = Math.cos(a); falling.push({ g: piv, ax: new THREE.Vector3(dz, 0, -dx).normalize(), t: 0, x: c.x, y: gy, z: c.z, dx, dz, s: 1, hit: false }); sfx('chop'); setTimeout(() => sfx('crack'), 120); crops.delete(m.id); return; }
+    if (c && m.fell && c.g.userData.tree) { const p = whoNear(c, 5), a = p ? Math.atan2(c.x - p.x, c.z - p.z) : Math.random() * 6.28; TREES.fell({ ...c.g.userData.tree, x: c.x, y: W.ground(c.x, c.z), z: c.z }, Math.sin(a), Math.cos(a)); scene.remove(c.g); c.g.userData.own?.dispose(); crops.delete(m.id); return; }
     if (c) { burst(c.x, W.ground(c.x, c.z) + .5, c.z, { kind: 'g', ch: '✿', colors: ['#7bd389', '#ffd166'], n: 6, sp: 1, up: 2, g: 6, life: .8, size: .4 }); scene.remove(c.g); crops.delete(m.id); } },
   buff(m) { buffs[m.k] = performance.now() + m.s * 1000; toast({ speed: 'Ты бегаешь быстрее!', jump: 'Ты прыгаешь выше!', glow: 'Ты светишься в темноте!', strong: 'Ты сильнее: удары вдвое мощнее!' }[m.k] + ` (${m.s} с)`); },
   lvl(m) { const a = avatarById(m.id); if (a) { a.lvl = m.l; refreshTag(a); burst(a.g.position.x, a.g.position.y + 2, a.g.position.z, { n: 30, sp: 3, up: 5, g: 6, life: 1.6 }); } if (m.id === myId) { myLvl = m.l; renderHp();renderShop();renderEmotes(); renderPockets(); banner('Уровень ' + m.l + '!', 'новые эмоции и одежда'); } },
@@ -5486,7 +5341,8 @@ const handlers = {
   treasure(m) { treasure = m.tr; },
   ev(m) { setEv(m.ev); },
   flood(m) { const was = W.water(); W.setFlood(m.v); for (const key of chunks.keys()) grassDirty.add(key); if (m.v > 0 && !was) banner('Наводнение!', 'вода поднимается — забирайся повыше'); },
-  ore(m) { oreUntil.set(m.id + ':' + m.i, performance.now() + m.s * 1000); refreshOres(); setTimeout(refreshOres, m.s * 1000 + 100); },
+  ore(m) { if (me?.cave && me.caveId === m.id) { const n = me.cave.nodes.find(q => q.i === m.i); if (n) TREES.ore(me.cave.meshes[n.i], n.x, me.cave.y, n.z, [[0xc8885a, 0x5a5058, 0x7a7078], [0x7af0ff, 0xc8f0ff], [0xffd23a, 0x5a5058]][n.k], true); }
+    oreUntil.set(m.id + ':' + m.i, performance.now() + m.s * 1000); refreshOres(); setTimeout(refreshOres, m.s * 1000 + 100); },
   meteor(m) { banner('Метеоритный дождь!', 'беги к упавшим камням за кристаллами'); for (const [x, z] of m.list) addMeteor(x, z); },
   rainbow(m) { if (!me) return; const bw = W.biomeW(me.g.position.x, me.g.position.z); if (bw[m.b] > .3) { showRainbow(); banner('Радуга!', 'под ней появились кристаллы'); } },
   skins(m) { ownSkins = m.own; },
@@ -5531,6 +5387,7 @@ const handlers = {
     if (m.k === 'poof') burst(m.x, m.y, m.z, { kind: 'g', ch: '✦', colors: ['#ffffff', '#ffe08a'], n: 10, sp: 1.6, up: 1, g: 0, life: .8, size: .45 });
     if (m.k === 'snort') burst(m.x, m.y, m.z, { kind: 'g', ch: '☁', colors: ['#ffffff'], n: 5, sp: 1.2, up: .5, g: -1, life: 1, size: .5 });
     if (m.k === 'ole') { floatAt(m.x, m.y, m.z, 'Оле! +1 ✦', '#ffd166'); burst(m.x, m.y, m.z, { n: 25, sp: 4, up: 5, g: 10, life: 1.5 }); }
+    if (m.k === 'dust') rockDust(m);
     if (m.k === 'dust') burst(m.x, m.y, m.z, { kind: 'g', ch: '•', colors: ['#c8c0d8', '#8a8a9a'], n: 10, sp: 2.5, up: 3, g: 10, life: .8, size: .35 });
     if (m.k === 'steam') burst(m.x, m.y, m.z, { kind: 'g', ch: '☁', colors: ['#ffffff'], n: 5, sp: .5, up: 1.2, g: -.5, life: 1.3, size: .5 });
     if (m.k === 'cure') burst(m.x, m.y, m.z, { kind: 'g', ch: '✚', colors: ['#7bd389', '#ffffff'], n: 8, sp: 1, up: 2, g: 1, life: 1.2 });
@@ -5638,9 +5495,9 @@ const handlers = {
     const t = W.chunk(m.cx, m.cz).trees[m.i]; W.felled.delete(m.cx + ',' + m.cz + ',' + m.i); rebuildTreeChunk(m.cx, m.cz); if (t) burst(t.x, t.y + 1.5, t.z, { kind: 'g', ch: '✿', colors: ['#7bc47a', '#ffffff'], n: 8, sp: 1, up: 1.5, g: 0, life: 1.2, size: .4 }); },
   shake(m) {
     const t = W.chunk(m.cx, m.cz).trees[m.i]; if (!t) return;
-    const P = PALS[t.b], c = '#' + new THREE.Color(t.k === 6 ? PALS[1].autumn[0] : t.k >= 7 ? P.leaf[0] : t.k === 3 || t.k === 4 ? 0x7bc47a : P.leaf[t.k === 2 ? 2 : t.k === 1 ? 1 : 0]).getHexString();
-    burst(t.x, t.y + 2.8 * t.s, t.z, { kind: 'g', ch: t.k === 5 ? '✦' : '❀', colors: [c, '#ffffff'], n: 12, sp: 1.6, up: .5, g: 3, life: 1.6, size: .4 });
-    const a = avatarById(m.by); if (a) emote(a, 6);
+    const a = avatarById(m.by); TREES.hit(t, m.cx, m.cz, !m.by, a ? a.g.position : whoNear(t, 4)); // by = 0 — удар топором
+    if (t.k === 5) burst(t.x, t.y + 4 * t.s, t.z, { kind: 'g', ch: '✦', colors: ['#ffffff', '#ffd1e6'], n: 8, sp: 1.6, up: .5, g: 3, life: 1.4, size: .4 });
+    if (a) emote(a, 6);
   },
   fishing(m) { const a = avatarById(m.id); if (a) { if (m.on) startFish(a, m.x, m.z); else stopFish(a); } if (m.id === myId && !m.on) $('hookBtn').hidden = true; if (m.id === myId && m.on) { $('hookBtn').hidden = false; $('hookBtn').className = ''; $('hookBtn').textContent = '🎣 Смотать'; } },
   bite(m) {
@@ -10528,7 +10385,7 @@ function frame(now) {
     if (Math.random() < .6) burst(r.s.position.x, r.s.position.y, r.s.position.z, { kind: 'g', ch: '•', colors: ['#ffe8a0'], n: 1, sp: .3, up: 0, g: 2, life: .5, size: .3 });
     if (r.t > 1.1) { scene.remove(r.s); rockets.splice(i, 1); burst(r.s.position.x, r.s.position.y, r.s.position.z, { kind: 'g', ch: '✦', colors: r.c, n: 46, sp: 7, radial: true, g: 2.5, life: 1.8, size: .55 }); }
   }
-  stepFalling(dt); stepRipples(dt); stepFlyers(dt); stepDebris(dt);
+  TREES.step(dt); stepRipples(dt); stepFlyers(dt);
   if (fluidQueue.size) {
     const start = performance.now();
     for (const key of fluidQueue) {
