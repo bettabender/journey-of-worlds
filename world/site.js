@@ -4,6 +4,7 @@ const fs = require('fs'), path = require('path');
 const EN = 'https://journeyofworlds.com', RU = 'https://ru.journeyofworlds.com', HOME = { ru: RU, en: EN };
 const GIT = 'https://github.com/bettabender/journey-of-worlds', SIB = 'https://sibrel.net/@jow';
 const KEY = '7c1f0b8e52d94a6fb3a9e4d1c86f2075'; // открытый ключ IndexNow: подтверждает поисковикам, что адреса прислал владелец сайта
+const YA = '98627eeb3456e145'; // подтверждение прав в Яндекс Вебмастере
 const PUB = path.join(__dirname, 'public'), DAY = new Date(Math.max(...['site.js', 'public/index.html'].map(f => fs.statSync(path.join(__dirname, f)).mtimeMs))).toISOString().slice(0, 10);
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const GH = '<svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>';
@@ -111,6 +112,7 @@ function head(l, p, title, desc) {
   };
   const ld = [game]; if (p === 'about') ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ[l].map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
   return `<title>${esc(title)}</title>
+<meta name="yandex-verification" content="${YA}">
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${u[l]}">
 <link rel="alternate" hreflang="ru" href="${u.ru}">
@@ -187,6 +189,7 @@ function serve(req, res) {
   if (u === '/robots.txt') return out('text/plain; charset=utf-8', `User-agent: *\nAllow: /\nDisallow: /car-sound/\nDisallow: /online\n\nSitemap: ${mirror(req) ? RU : EN}/sitemap.xml\n`);
   if (u === '/sitemap.xml') return out('application/xml; charset=utf-8', sitemap());
   if (u === '/manifest.webmanifest') return out('application/manifest+json; charset=utf-8', manifest(langOf(req)), 3600, { Vary: 'Accept-Language' });
+  if (u === `/yandex_${YA}.html`) return out('text/html; charset=utf-8', `<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head><body>Verification: ${YA}</body></html>`);
   if (u === '/' + KEY + '.txt') return out('text/plain; charset=utf-8', KEY);
   return false;
 }
