@@ -183,10 +183,11 @@ h2{margin:0 0 6px;font-size:26px}
 #pets{display:flex;gap:6px;justify-content:center;margin:0 0 4px;pointer-events:none}
 #pets:empty{display:none}
 body.haspets #prompt,body.haspets #sta,body.haspets #menu,body.haspets:not(.tch) #chat{margin-bottom:36px}
-#pets div{min-width:84px;max-width:128px;padding:3px 7px 5px;border-radius:9px;background:#10182ac7;color:#fff;font-size:11px;line-height:1.25}
+#pets div{pointer-events:auto;cursor:pointer;min-width:84px;max-width:128px;padding:3px 7px 5px;border-radius:9px;background:#10182ac7;color:#fff;font-size:11px;line-height:1.25}
 #pets b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pets span{display:block;height:4px;border-radius:4px;background:#ffffff2e;overflow:hidden}
 #pets i{display:block;height:100%;border-radius:4px;background:#ff8fc8;transition:width .25s}
+#pets div:hover{background:#2c555e}
 #pets .low i{background:#ff5a4a}
 #pets .ko{opacity:.72}
 .ask1 .card{max-width:360px;text-align:center}

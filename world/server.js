@@ -723,15 +723,20 @@ class Room {
           const dx = m.stay.x - m.x, dz = m.stay.z - m.z, d = Math.hypot(dx, dz);
           m.to = m.stay; if (d > 1) { vx = dx / d; vz = dz / d; spd = Math.min(5, d * 2); m.st = 1; } else m.st = m.kind === 5 ? 4 : 0;
         } else {
-        // у каждого питомца своё место позади хозяина: веером, не друг в друге
-        const pets = pmap.get(own.id) || [], slot = Math.max(0, pets.indexOf(m)), n = pets.length;
-        const ang = (own.ry || 0) + Math.PI + (n > 1 ? (slot / (n - 1) - .5) * Math.min(2.4, n * .7) : 0), rr = 2.6 + (slot % 2) * .9;
-        const tx = own.x + Math.sin(ang) * rr, tz = own.z + Math.cos(ang) * rr;
+        // у каждого питомца своё место сбоку по ходу хозяина. Хозяин встал — и они стоят: можно спокойно подойти к любому
+        const pets = pmap.get(own.id) || [], slot = Math.max(0, pets.indexOf(m)), T = own.trail || (own.trail = { x: own.x, z: own.z, a: own.ry || 0, hx: own.x, hz: own.z, at: 0, go: 1 });
+        if (T.n !== now) { T.n = now; const X = own.x - T.x, Z = own.z - T.z; if (Math.hypot(X, Z) > .35) { T.a = Math.atan2(X, Z); T.x = own.x; T.z = own.z; T.at = now; }
+          if (Math.hypot(own.x - T.hx, own.z - T.hz) > 4.5) T.go = 1; if (T.go && now - T.at > 600) { T.go = 0; T.hx = own.x; T.hz = own.z; } }
+        if (T.go && !(m.callT > now)) { m.hold = null; m.setT = now + 3500; }
+        const ang = T.a + (slot % 2 ? -1 : 1) * (slot < 2 ? 2 : 2.7), rr = slot < 2 ? 2.7 : 3.6; let tx = own.x + Math.sin(ang) * rr, tz = own.z + Math.cos(ang) * rr;
+        if (m.hold) { tx = m.hold.x; tz = m.hold.z; }
         let dx = tx - m.x, dz = tz - m.z;
-        for (const q of pets) if (q !== m) { const ex = m.x - q.x, ez = m.z - q.z, e = Math.hypot(ex, ez); if (e < 1.8) { const k = (1.8 - e) * 1.5; dx += (e ? ex / e : Math.cos(m.id)) * k; dz += (e ? ez / e : Math.sin(m.id)) * k; } }
-        const d = Math.hypot(dx, dz) || 1;
-        if (d > .6) { vx = dx / d; vz = dz / d; spd = Math.min(own.mv ? 9 : 6, d * 1.8); m.st = d > 4 ? 2 : 1; } else m.st = m.kind === 5 ? 4 : 0;
-        if (m.sep && spd < 3.5) { const ex = own.x - m.x, ez = own.z - m.z, e = Math.hypot(ex, ez) || 1; vx = ex / e; vz = ez / e; spd = 3.5; m.st = 2; } // хозяин за стеной — идёт к нему в обход
+        if (!m.hold) for (const q of pets) if (q !== m) { const ex = m.x - q.x, ez = m.z - q.z, e = Math.hypot(ex, ez); if (e < 1.8) { const k = (1.8 - e) * 1.5; dx += (e ? ex / e : Math.cos(m.id)) * k; dz += (e ? ez / e : Math.sin(m.id)) * k; } }
+        const d = Math.hypot(dx, dz) || 1, call = m.callT > now;
+        if (!T.go && !m.hold && (d < .8 || now > (m.setT || 0))) m.hold = { x: m.x, z: m.z };
+        if (d > (m.hold ? call ? .4 : 1.1 : .6)) { vx = dx / d; vz = dz / d; spd = Math.min(call ? 8 : own.mv ? 9 : 6, Math.max(call ? 1.5 : 0, d * 1.8)); m.st = d > 4 ? 2 : 1; }
+        else { m.st = m.kind === 5 ? 4 : 0; m.ry = wrap(m.ry + wrap(Math.atan2(own.x - m.x, own.z - m.z) - m.ry) * Math.min(1, dt * 4)); }
+        if (m.sep) { m.hold = null; m.setT = now + 1200; if (spd < 3.5) { const ex = own.x - m.x, ez = own.z - m.z, e = Math.hypot(ex, ez) || 1; vx = ex / e; vz = ez / e; spd = 3.5; m.st = 2; } } // хозяин за стеной — идёт к нему в обход
         m.to = { x: own.x, z: own.z, y: own.y, slot: [tx, tz] };
         }
       } else if (m.task && m.task.until > now && (tv = this.doTask(m, dt, now))) { [vx, vz, spd] = tv; const T = m.task; if (T && spd) m.to = T.k === 'goto' ? { x: T.x, z: T.z, y: T.y ?? this.W.ground(T.x, T.z) } : T.tgt ? this.mobs.get(T.tgt) || this.byId(T.tgt) : null;
@@ -741,7 +746,7 @@ class Room {
         if (d > 3 || this.wWallC(m, p, now)) { vx = dx / d; vz = dz / d; spd = Math.min(6, Math.max(2, d * 1.2)); m.st = d > 6 ? 2 : 1; m.to = p; }
       } else [vx, vz, spd] = this.wander(m, dt, m.kind === 2 ? 1.6 : 1.1);
       if (own && !m.stay && !m.gtg) { // питомец застрял за стеной или этажом ниже — догоняет хозяина
-        if (now > (m.sepT || 0)) { m.sepT = now + 700; const o = this.W.obsNear(own.x, own.z).filter(q => q.b); m.sep = Math.abs(own.y - m.y) > 1.8 || Math.hypot(own.x - m.x, own.z - m.z) > 6 || this.W.mobTrace({ x: m.x, y: m.y, z: m.z }, own.x, own.z, { r: .15, h: .4 }, o, undefined, null, 1.3, null, 1).hit; }
+        if (now > (m.sepT || 0)) { m.sepT = now + 700; const o = this.W.obsNear(own.x, own.z).filter(q => q.b); m.sep = Math.abs(own.y - m.y) > 1.8 || Math.hypot(own.x - m.x, own.z - m.z) > (m.hold ? 9 : 6) || this.W.mobTrace({ x: m.x, y: m.y, z: m.z }, own.x, own.z, { r: .15, h: .4 }, o, undefined, null, 1.3, null, 1).hit; }
         if (!m.sep || !m.stk || Math.hypot(m.stk.x - m.x, m.stk.z - m.z) > 1.2) m.stk = { x: m.x, z: m.z, t: now };
         else if (now - m.stk.t > 3000) { m.stk = null; if (!own.riding && !own.seat && Math.abs(this.W.support(own.x, own.z, own.y) - own.y) < .5) this.petTp(m, own); }
       }

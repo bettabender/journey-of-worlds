@@ -121,6 +121,11 @@ module.exports = (Room, D) => {
       const dx = +m.dx, dz = +m.dz, l = hyp(dx, dz); if (!(l > .01) || !Number.isFinite(l) || busy(me, now) || now - (me.cd.dodge || 0) < 600 || this.fSta(me, -COST.dodge, now) < 0) return;
       me.cd.dodge = now; me.iT = now + 420; if (me.blk) this.fBlock(me, 0, now); this.broadcast({ t: 'x', k: 'ddg', id: me.id, dx: r2(dx / l), dz: r2(dz / l) }); return;
     }
+    if (m && m.t === 'act' && m.a === 'pcall') { // позвали по имени: бежит и встаёт перед хозяином
+      const q = this.mobs.get(m.id | 0); if (!q || q.owner !== me.id || isVeh(q.kind) || q.ko || q.rider || now - (me.cd.pcall || 0) < 500) return; me.cd.pcall = now;
+      if (q.stay) { q.stay = null; this.sendTo(me, { t: 'pmode', id: q.id, s: 0, g: q.grd === 0 ? 0 : 1 }); } q.gtg = 0; q.callT = now + 12000; q.hold = { x: me.x + Math.sin(me.ry || 0) * 1.8, z: me.z + Math.cos(me.ry || 0) * 1.8 };
+      if (hyp(q.x - me.x, q.z - me.z) > 25) this.petTp(q, me); return;
+    }
     if (m && m.t === 'act' && (m.a === 'phelp' || m.a === 'pfree')) {
       const q = this.mobs.get(m.id | 0); if (!q || !q.owner || isVeh(q.kind) || hyp(q.x - me.x, q.z - me.z) > 4) return;
       if (m.a === 'pfree') { if (q.owner !== me.id) return; this.toast(me, `${q.name} теперь на воле. Спасибо за дружбу!`); q.owner = 0; q.name = ''; q.fed = {}; q.stay = null; q.hp0 = 0; q.ko = 0; q.hunt = 0; q.follow = 0; this.broadcast({ t: 'say', m: q.id, text: '♥' }); this.tKeep(me); return; }
