@@ -576,7 +576,7 @@ function fellTree(m) { const t = W.chunk(m.cx, m.cz).trees[m.i]; if (!t) return;
 let myBed = null;
 function crumbleRock(m) { const r = W.chunk(m.cx, m.cz).rocks[m.i]; if (!r) return; W.felled.add(r.key); rebuildTreeChunk(m.cx, m.cz); TREES.crumble(r); }
 // сервер на каждый удар киркой шлёт пыль ровно из середины камня — по ней и узнаём камень
-function rockDust(m) { const cx = Math.floor(m.x / CH), cz = Math.floor(m.z / CH), r = W.chunk(cx, cz).rocks.find(r => Math.abs(r.x - m.x) + Math.abs(r.z - m.z) < .01); if (r && !W.felled.has(r.key)) TREES.hitRock(r, cx, cz, whoNear(r, r.s + 3)); }
+function rockDust(m) { const cx = Math.floor(m.x / CH), cz = Math.floor(m.z / CH), r = W.chunk(cx, cz).rocks.find(r => Math.abs(r.x - m.x) + Math.abs(r.z - m.z) < .03); if (r && !W.felled.has(r.key)) TREES.hitRock(r, cx, cz, whoNear(r, r.s + 3)); }
 const lavaNear = { t: 0, d: 99 };
 // оттенок цвета: f<1 темнее, f>1 светлее
 const shade = (c, f) => tc3.set(c).multiplyScalar(f).getHex();
