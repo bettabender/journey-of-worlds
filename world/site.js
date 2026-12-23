@@ -1,0 +1,193 @@
+// Всё, что видят поисковики и соцсети: описания страниц, карта сайта, страницы «Об игре» и «Как играть», картинки.
+// Русская версия живёт на ru.journeyofworlds.com, английская — на journeyofworlds.com; каждая страница знает свою пару.
+const fs = require('fs'), path = require('path');
+const EN = 'https://journeyofworlds.com', RU = 'https://ru.journeyofworlds.com', HOME = { ru: RU, en: EN };
+const GIT = 'https://github.com/bettabender/journey-of-worlds', SIB = 'https://sibrel.net/@jow';
+const KEY = '7c1f0b8e52d94a6fb3a9e4d1c86f2075'; // открытый ключ IndexNow: подтверждает поисковикам, что адреса прислал владелец сайта
+const PUB = path.join(__dirname, 'public'), DAY = new Date(Math.max(...['site.js', 'public/index.html'].map(f => fs.statSync(path.join(__dirname, f)).mtimeMs))).toISOString().slice(0, 10);
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const GH = '<svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>';
+
+const T = {
+  ru: {
+    title: 'Journey of Worlds — браузерная 3D-песочница онлайн с друзьями',
+    desc: 'Бесплатная онлайн-игра прямо в браузере: большой общий мир, стройка из блоков, машины, корабли и самолёты, 15 земель, боссы и сюжет. Без скачивания, на ПК и телефоне.',
+    play: 'Играть', about: 'Об игре', guide: 'Как играть', other: 'English', code: 'Исходный код на GitHub', chat: 'Сообщество в Sibrel',
+  },
+  en: {
+    title: 'Journey of Worlds — free 3D browser sandbox to play with friends',
+    desc: 'A free multiplayer sandbox that runs in your browser: one big shared world, block building, cars, ships and planes, 15 lands, bosses and a story. No download, on PC and phone.',
+    play: 'Play', about: 'About', guide: 'How to play', other: 'Русский', code: 'Source code on GitHub', chat: 'Community on Sibrel',
+  },
+};
+const LANDS = {
+  ru: [['Луга', 'Осенний лес', 'Снежные горы', 'Пустыня', 'Конфетный край'], ['Джунгли', 'Вулканы', 'Грибной лес', 'Ледяной край', 'Сакуровая роща', 'Кристальная долина', 'Болото', 'Красный каньон', 'Саванна', 'Лавандовые поля']],
+  en: [['Meadows', 'Autumn forest', 'Snowy mountains', 'Desert', 'Candy land'], ['Jungle', 'Volcanoes', 'Mushroom forest', 'Ice land', 'Sakura grove', 'Crystal valley', 'Swamp', 'Red canyon', 'Savanna', 'Lavender fields']],
+};
+const FAQ = {
+  ru: [
+    ['Игра бесплатная?', 'Да. Открываешь сайт, придумываешь логин и пароль и играешь.'],
+    ['Нужно что-нибудь скачивать?', 'Нет. Игра идёт прямо в браузере с поддержкой WebGL: Chrome, Edge, Firefox, Safari и других.'],
+    ['Можно играть с телефона?', 'Да, есть кнопки для сенсорного экрана. Если телефон слабый, в настройках можно снизить качество и чёткость картинки. Геймпады тоже поддерживаются.'],
+    ['Как играть вместе с друзьями?', 'Все заходят в один общий мир. Скажи друзьям адрес сайта, и вы встретитесь в городе. Строить, проходить испытания и ездить на одной машине можно вместе.'],
+    ['Можно пройти игру одному?', 'Да. Сюжет «Сердце миров» проходится и в одиночку, и компанией.'],
+    ['Нужна почта для регистрации?', 'Нет, хватит логина и пароля. Но пароль запомни: без почты его нельзя восстановить.'],
+    ['Код игры открыт?', 'Да, он лежит на GitHub под лицензией AGPL-3.0.'],
+  ],
+  en: [
+    ['Is the game free?', 'Yes. Open the site, pick a login and a password, and play.'],
+    ['Do I need to download anything?', 'No. It runs in any browser with WebGL: Chrome, Edge, Firefox, Safari and others.'],
+    ['Can I play on a phone?', 'Yes, there are touch controls. On a slower phone you can lower the quality and sharpness in the settings. Gamepads work too.'],
+    ['How do I play with friends?', 'Everyone joins the same shared world. Send your friends the address and meet in town. You can build, take on trials and ride in one car together.'],
+    ['Can I finish it alone?', 'Yes. The story, “Heart of Worlds”, can be completed solo or as a group.'],
+    ['Do I need an email to sign up?', 'No, just a login and a password. Remember the password: without an email it cannot be recovered.'],
+    ['Is the code open?', 'Yes, it is on GitHub under the AGPL-3.0 licence.'],
+  ],
+};
+const lands = l => LANDS[l].map(g => `<ul class="lands">${g.map(n => `<li>${n}</li>`).join('')}</ul>`);
+const faq = l => FAQ[l].map(([q, a]) => `<dt>${q}</dt><dd>${a}</dd>`).join('');
+const pic = (n, alt) => `<img src="/img/play-${n}.webp" alt="${esc(alt)}" width="1280" height="720" loading="lazy">`;
+const keys = L => `<dl class="keys">${L.map(([k, v]) => `<div><dt>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join(' ')}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+
+const PAGES = {
+  about: {
+    ru: {
+      title: 'Journey of Worlds: онлайн-песочница в браузере, где строят, ездят и исследуют', img: 'sakura', h1: 'Большой мир, который открывается в браузере',
+      desc: 'Что такое Journey of Worlds: бесплатная многопользовательская 3D-игра в браузере. Стройка из блоков, 15 земель, машины, корабли, самолёты, питомцы, боссы и мини-игры.',
+      lead: 'Journey of Worlds — бесплатная многопользовательская игра-песочница. Все игроки живут в одном мире: строят, ездят, торгуют, спасаются от ночных зомби и ищут осколки Сердца миров.',
+      body: () => `
+<section class="two"><div><h2>Строй что угодно</h2><p>Стены, окна, двери, лестницы, мебель, свет и электричество. Из блоков собирают дома, башни и механизмы. Постройки без опоры падают, так что архитектору придётся подумать.</p><p>Участок можно закрыть от чужих и пустить туда только друзей.</p></div>${pic('town', 'Ночной город с фонарями, фонтаном и домами')}</section>
+<section class="two flip"><div><h2>Езди, плавай, летай</h2><p>Маленький «Жук», грузовик, гоночный болид, монстр-трак, амфибия и диско-кар с музыкой. Велосипеды, лодки, парусные корабли, самолёты, воздушные шары и сани Деда Мороза.</p><p>В машину можно посадить друзей и своих питомцев.</p></div>${pic('cars', 'Монстр-трак, гоночный болид и другие машины на закате')}</section>
+<section><h2>15 земель, и у каждой свой характер</h2><p>Рядом с городом лежат пять знакомых краёв:</p>${lands('ru')[0]}<p>Чем дальше, тем страннее:</p>${lands('ru')[1]}</section>
+<section class="two"><div><h2>Сражайся и ищи приключения</h2><p>В море ждут кракен и пираты, в снегах — снежный великан, а у каждой земли есть свой хранитель с дурным чувством юмора. Ночью из-под земли лезут зомби и скелеты.</p><p>Сюжет «Сердце миров» ведёт через испытания всех земель к одной из нескольких концовок.</p></div>${pic('kraken', 'Кракен нападает на парусный корабль')}</section>
+<section class="two flip"><div><h2>Или просто отдыхай</h2><p>Футбол, прятки, полицейские и воры, гонки, арена и полоса препятствий, которая меняется каждый день. Рыбалка, огород, коровы, кошки и собаки. Десятки образов и гора одежды.</p></div>${pic('plane', 'Жёлтый биплан летит над озером и розовыми деревьями')}</section>
+<section><h2>Частые вопросы</h2><dl class="faq">${faq('ru')}</dl></section>`,
+    },
+    en: {
+      title: 'Journey of Worlds: an online browser sandbox to build, drive and explore', img: 'sakura', h1: 'A big world that opens in your browser',
+      desc: 'What Journey of Worlds is: a free multiplayer 3D game in your browser. Block building, 15 lands, cars, ships, planes, pets, bosses and mini-games.',
+      lead: 'Journey of Worlds is a free multiplayer sandbox. Everyone lives in the same world: building, driving, trading, hiding from the zombies at night and looking for shards of the Heart of Worlds.',
+      body: () => `
+<section class="two"><div><h2>Build anything</h2><p>Walls, windows, doors, stairs, furniture, lights and electricity. People make houses, towers and machines out of blocks. Buildings without support fall down, so architects have to think.</p><p>You can lock your plot and let in only your friends.</p></div>${pic('town', 'A town at night with street lamps, a fountain and houses')}</section>
+<section class="two flip"><div><h2>Drive, sail, fly</h2><p>A little Beetle, a truck, a race car, a monster truck, an amphibian and a disco car with music. Bicycles, boats, sailing ships, planes, hot-air balloons and Santa’s sleigh.</p><p>Your friends and your pets can ride along.</p></div>${pic('cars', 'A monster truck, a race car and other cars at sunset')}</section>
+<section><h2>15 lands, each with its own character</h2><p>Five familiar ones lie close to town:</p>${lands('en')[0]}<p>The further you go, the stranger it gets:</p>${lands('en')[1]}</section>
+<section class="two"><div><h2>Fight and go on adventures</h2><p>A kraken and pirates wait at sea, a snow giant in the snow, and every land has a guardian with a bad sense of humour. At night zombies and skeletons climb out of the ground.</p><p>The story, “Heart of Worlds”, leads through the trials of every land to one of several endings.</p></div>${pic('kraken', 'A kraken attacking a sailing ship')}</section>
+<section class="two flip"><div><h2>Or just relax</h2><p>Football, hide-and-seek, cops and robbers, races, an arena and an obstacle course that changes every day. Fishing, a garden, cows, cats and dogs. Dozens of skins and piles of clothes.</p></div>${pic('plane', 'A yellow biplane flying over a lake and pink trees')}</section>
+<section><h2>Questions people ask</h2><dl class="faq">${faq('en')}</dl></section>`,
+    },
+  },
+  guide: {
+    ru: {
+      title: 'Как играть в Journey of Worlds: управление, первые шаги и советы', img: 'autumn', h1: 'Как играть',
+      desc: 'Управление на клавиатуре, телефоне и геймпаде, первый час в Journey of Worlds, стройка, еда, ночь и транспорт. Короткое руководство для новичков.',
+      lead: 'Игра сама ведёт за руку в первой главе. Здесь то же самое коротко, если хочется разобраться заранее.',
+      body: () => `
+<section><h2>Первый час</h2><ol><li><b>Поговори с Дядей Вайбом.</b> Он сидит у костра на площади и даёт первые задания.</li><li><b>Собери дерево и камень.</b> Подойди к дереву или валуну и нажми <kbd>E</kbd>.</li><li><b>Сделай инструмент.</b> С топором и киркой ресурсы идут быстрее, а лопатой можно копать землю.</li><li><b>Поставь первый дом.</b> Кнопка <kbd>X</kbd> включает стройку, <kbd>B</kbd> открывает все блоки.</li><li><b>Приготовь еду</b> на костре и поешь, пока шкала голода не опустела.</li><li><b>Встреть ночь у огня.</b> Зомби и скелеты появляются в темноте.</li><li><b>Сядь за руль.</b> Подойди к машине и нажми <kbd>E</kbd>.</li></ol></section>
+<section><h2>Клавиатура и мышь</h2>${keys([['W A S D', 'ходить'], ['Shift', 'бежать'], ['Пробел', 'прыгать'], ['E', 'действия с тем, что рядом'], ['F', 'удар'], ['C', 'вид от первого лица'], ['X', 'стройка'], ['B', 'все блоки во время стройки'], ['Q', 'убрать блок во время стройки'], ['M', 'карта'], ['I', 'карман с вещами'], ['Y', 'поесть'], ['U', 'образы'], [',', 'настройки'], ['Enter', 'чат']])}</section>
+<section><h2>Телефон</h2><p>Левая половина экрана — ходить, правая — смотреть вокруг. Справа внизу кнопки прыжка, удара и действия. Если картинка идёт рывками, открой настройки и сдвинь «Чёткость картинки» левее или выбери качество ниже.</p></section>
+<section><h2>Геймпад</h2><p>Подключи контроллер и нажми на нём любую кнопку. Подсказки в игре сразу сменятся на кнопки геймпада.</p></section>
+<section><h2>Полезно знать</h2><ul><li>Если ты потерял все силы, вещи останутся лежать на том же месте. Стрелка покажет, куда идти.</li><li>Стене и крыше нужна опора, иначе они упадут.</li><li>Быстро путешествовать можно между телепортами, которые построишь сам.</li><li>Осколки у каждого свои: друг не заберёт твой, но пройти испытание поможет.</li></ul></section>`,
+    },
+    en: {
+      title: 'How to play Journey of Worlds: controls, first steps and tips', img: 'autumn', h1: 'How to play',
+      desc: 'Keyboard, phone and gamepad controls, your first hour in Journey of Worlds, building, food, nights and vehicles. A short guide for beginners.',
+      lead: 'The first chapter teaches you as you go. Here is the same thing in short, if you like to know in advance.',
+      body: () => `
+<section><h2>Your first hour</h2><ol><li><b>Talk to Uncle Vibe.</b> He sits by the campfire on the square and gives you the first tasks.</li><li><b>Gather wood and stone.</b> Walk up to a tree or a boulder and press <kbd>E</kbd>.</li><li><b>Make a tool.</b> An axe and a pickaxe gather faster, and a shovel digs the ground.</li><li><b>Build your first house.</b> <kbd>X</kbd> turns building on, <kbd>B</kbd> opens all blocks.</li><li><b>Cook some food</b> on a campfire and eat before the hunger bar runs out.</li><li><b>Spend the night by a fire.</b> Zombies and skeletons come out in the dark.</li><li><b>Get behind the wheel.</b> Walk up to a car and press <kbd>E</kbd>.</li></ol></section>
+<section><h2>Keyboard and mouse</h2>${keys([['W A S D', 'walk'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'use whatever is nearby'], ['F', 'hit'], ['C', 'first-person view'], ['X', 'build'], ['B', 'all blocks while building'], ['Q', 'remove a block while building'], ['M', 'map'], ['I', 'pocket'], ['Y', 'eat'], ['U', 'skins'], [',', 'settings'], ['Enter', 'chat']])}</section>
+<section><h2>Phone</h2><p>The left half of the screen walks, the right half looks around. Jump, hit and action buttons are at the bottom right. If the picture stutters, open the settings and move “Picture sharpness” to the left or pick a lower quality.</p></section>
+<section><h2>Gamepad</h2><p>Connect a controller and press any button on it. The hints in the game switch to gamepad buttons right away.</p></section>
+<section><h2>Good to know</h2><ul><li>If you run out of health, your things stay where you fell. An arrow shows the way back.</li><li>Walls and roofs need support, otherwise they fall.</li><li>Fast travel works between teleports you build yourself.</li><li>Shards are personal: a friend cannot take yours, but can help you with a trial.</li></ul></section>`,
+    },
+  },
+};
+
+const urls = p => ({ ru: RU + (p ? '/ru/' + p : '/'), en: EN + (p ? '/en/' + p : '/') });
+function head(l, p, title, desc) {
+  const u = urls(p), game = {
+    '@context': 'https://schema.org', '@type': ['VideoGame', 'WebApplication'], name: 'Journey of Worlds', url: u[l], description: desc, image: HOME[l] + '/img/og.jpg', inLanguage: ['ru', 'en'], applicationCategory: 'GameApplication',
+    operatingSystem: 'Any', browserRequirements: 'WebGL', gamePlatform: ['Web browser', 'PC', 'Mobile'], genre: l === 'ru' ? ['Песочница', 'Приключение'] : ['Sandbox', 'Adventure'], playMode: ['MultiPlayer', 'SinglePlayer', 'CoOp'],
+    isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' }, sameAs: [GIT, SIB],
+  };
+  const ld = [game]; if (p === 'about') ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ[l].map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
+  return `<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${u[l]}">
+<link rel="alternate" hreflang="ru" href="${u.ru}">
+<link rel="alternate" hreflang="en" href="${u.en}">
+<link rel="alternate" hreflang="x-default" href="${u.en}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Journey of Worlds"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${u[l]}"><meta property="og:image" content="${HOME[l]}/img/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="${l === 'ru' ? 'ru_RU' : 'en_US'}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/svg+xml" href="/icon.svg"><link rel="apple-touch-icon" href="/img/icon-180.png"><link rel="manifest" href="/manifest.webmanifest">
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
+}
+
+const CSS = `:root{color-scheme:dark;--sun:#ffd166;--aqua:#69efd4;--ink:#38250b}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#0a2630;color:#e8f3f4;font:17px/1.6 system-ui,"Segoe UI",Roboto,sans-serif}
+a{color:var(--aqua)}a:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:6px}img{display:block;max-width:100%;height:auto}
+header{position:relative;isolation:isolate;padding:18px clamp(16px,5vw,64px) clamp(40px,7vw,84px)}header>picture,header::after{position:absolute;inset:0;z-index:-1}header>picture img{width:100%;height:100%;object-fit:cover}header::after{content:"";background:linear-gradient(90deg,#04161fe0,#04161f99 50%,#04161f33),linear-gradient(0deg,#0a2630,transparent 30%)}
+.top{display:flex;align-items:center;gap:4px 18px;flex-wrap:wrap}.top .logo{margin-right:auto}.top a:not(.logo){color:#fff;font-weight:600;font-size:15px;text-decoration:none;padding:10px 4px}.top a:hover{text-decoration:underline}
+.hero{max-width:660px;padding-top:clamp(48px,10vw,120px)}h1{margin:0 0 16px;font-size:clamp(34px,5.4vw,58px);line-height:1.08;font-weight:800;letter-spacing:-.02em;color:#fff;text-wrap:balance}.hero p{margin:0 0 26px;font-size:clamp(17px,2vw,20px);line-height:1.5;color:#f1f8f8}
+.play{display:inline-block;padding:14px 34px;border-radius:12px;background:var(--sun);color:var(--ink);font-weight:800;font-size:18px;text-decoration:none;box-shadow:0 4px #a76b2c}.play:hover{filter:brightness(1.06)}.play:active{transform:translateY(3px);box-shadow:0 1px #a76b2c}
+main{max-width:1080px;margin:auto;padding:12px clamp(16px,5vw,40px) 40px}section{padding:clamp(18px,2.6vw,30px) 0}h2{margin:0 0 12px;font-size:clamp(24px,3vw,33px);line-height:1.18;color:#fff;text-wrap:balance}p,li,dd{max-width:66ch;text-wrap:pretty}section p{margin:0 0 12px}
+.two{display:grid;grid-template-columns:1fr 1.25fr;gap:clamp(20px,4vw,52px);align-items:center}.two img{border-radius:14px}.flip{grid-template-columns:1.25fr 1fr}.flip>div{order:2}
+.lands{list-style:none;margin:4px 0 22px;padding:0;display:flex;flex-wrap:wrap;gap:8px}.lands li{padding:6px 14px;border-radius:9px;background:#16404c;color:#dff3f3}
+.faq{margin:0}.faq dt{font-weight:700;color:#fff;margin-top:18px}.faq dd{margin:4px 0 0;color:#cfe2e5}
+kbd{display:inline-block;min-width:30px;padding:2px 8px;border-radius:7px;background:#16404c;border-bottom:3px solid #071c25;color:var(--sun);font:700 15px/1.5 inherit;font-family:inherit;text-align:center}
+.keys{margin:0;columns:2 300px;column-gap:48px}.keys div{display:grid;grid-template-columns:150px 1fr;align-items:center;padding:5px 0;break-inside:avoid}.keys dd{margin:0}ol,ul:not(.lands){padding-left:1.3em;margin:0}ol li,ul:not(.lands) li{margin:8px 0}
+.end{text-align:center;padding-top:10px}footer{display:flex;align-items:center;justify-content:center;gap:10px;padding:20px 16px 34px;border-top:1px solid #ffffff1a}footer a{display:grid;place-items:center;min-height:44px;padding:0 12px;color:#e8f3f4;border-radius:8px}footer a:hover{background:#ffffff1a}
+@media (max-width:760px){.two,.flip{grid-template-columns:1fr}.flip>div{order:0}.top .logo{flex-basis:100%}header::after{background:linear-gradient(0deg,#0a2630,#04161f99 40%,#04161f99)}}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}`;
+
+function page(l, p) {
+  const P = PAGES[p][l], t = T[l], o = l === 'ru' ? 'en' : 'ru';
+  return `<!DOCTYPE html>
+<html lang="${l}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a2630">
+${head(l, p, P.title, P.desc)}
+<style>${CSS}</style>
+</head>
+<body>
+<header><picture><img src="/img/land-${P.img}.webp" srcset="/img/land-${P.img}-s.webp 960w,/img/land-${P.img}.webp 1920w" sizes="max(100vw,150vh)" alt="" width="1920" height="1080" fetchpriority="high"></picture>
+<nav class="top"><a class="logo" href="/"><img src="/logo.svg" alt="Journey of Worlds" width="188" height="70"></a><a href="/${l}/about">${t.about}</a><a href="/${l}/guide">${t.guide}</a><a href="/${o}/${p}" hreflang="${o}" lang="${o}">${t.other}</a></nav>
+<div class="hero"><h1>${P.h1}</h1><p>${P.lead}</p><a class="play" href="/">${t.play}</a></div></header>
+<main>${P.body()}
+<section class="end"><a class="play" href="/">${t.play}</a></section></main>
+<footer><a href="${GIT}" aria-label="${t.code}" title="${t.code}">${GH}</a><a href="${SIB}" aria-label="${t.chat}" title="${t.chat}"><img src="/img/sibrel.svg" alt="Sibrel" width="63" height="20"></a></footer>
+</body>
+</html>`;
+}
+
+const LOCS = ['', 'about', 'guide'];
+const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${LOCS.flatMap(p => ['en', 'ru'].map(l => { const u = urls(p); return `<url><loc>${u[l]}</loc><lastmod>${DAY}</lastmod>${['ru', 'en'].map(x => `<xhtml:link rel="alternate" hreflang="${x}" href="${u[x]}"/>`).join('')}<xhtml:link rel="alternate" hreflang="x-default" href="${u.en}"/></url>`; })).join('\n')}
+</urlset>`;
+const manifest = l => JSON.stringify({ name: 'Journey of Worlds', short_name: 'Journey', description: T[l].desc, lang: l, start_url: '/', display: 'fullscreen', background_color: '#0a2630', theme_color: '#0a2630', categories: ['games'],
+  icons: [{ src: '/img/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/img/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/img/icon-mask-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] });
+
+const IMG = { '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const pics = new Map(fs.readdirSync(path.join(PUB, 'img')).filter(f => IMG[path.extname(f)]).map(f => ['/img/' + f, f])); pics.set('/favicon.ico', 'favicon.ico');
+// зеркало для России приходит напрямую по Tailscale (100.64.0.0/10), остальные — через Caddy на этой же машине
+const mirror = req => /^(::ffff:)?100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(req.socket.remoteAddress || '');
+const langOf = req => mirror(req) || /^\s*ru\b/i.test(req.headers['accept-language'] || '') ? 'ru' : 'en';
+
+// главная: описание на языке гостя и короткий текст для тех, у кого нет скриптов
+function home(req, html) {
+  const l = langOf(req), t = T[l], P = PAGES.about[l];
+  return html.replace(/<html lang="\w+">/, () => `<html lang="${l}">`).replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, () => head(l, '', t.title, t.desc))
+    .replace('<!--noscript-->', () => `<noscript class="raw"><h2>${P.h1}</h2><p>${P.lead}</p><p><a href="/${l}/about">${t.about}</a> · <a href="/${l}/guide">${t.guide}</a></p></noscript>`);
+}
+// true — запрос обработан здесь
+function serve(req, res) {
+  const u = req.url.split('?')[0], out = (type, body, age = 3600, more) => { res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=' + age, ...more }); res.end(req.method === 'HEAD' ? undefined : body); return true; };
+  if (pics.has(u)) { const f = path.join(PUB, 'img', pics.get(u)); fs.readFile(f, (e, d) => { if (e) { res.writeHead(500); res.end(); } else out(IMG[path.extname(f)], d, 604800); }); return true; }
+  const m = /^\/(ru|en)\/(about|guide)\/?$/.exec(u); if (m) return out('text/html; charset=utf-8', page(m[1], m[2]), 600);
+  if (u === '/robots.txt') return out('text/plain; charset=utf-8', `User-agent: *\nAllow: /\nDisallow: /car-sound/\nDisallow: /online\n\nSitemap: ${mirror(req) ? RU : EN}/sitemap.xml\n`);
+  if (u === '/sitemap.xml') return out('application/xml; charset=utf-8', sitemap());
+  if (u === '/manifest.webmanifest') return out('application/manifest+json; charset=utf-8', manifest(langOf(req)), 3600, { Vary: 'Accept-Language' });
+  if (u === '/' + KEY + '.txt') return out('text/plain; charset=utf-8', KEY);
+  return false;
+}
+module.exports = { serve, home, KEY, all: LOCS.flatMap(p => Object.values(urls(p))) };

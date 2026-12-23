@@ -1,0 +1,16 @@
+# в репозиторий идёт только игра; данные игроков и всё личное остаётся снаружи
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/README.ru.md
+!/world/
+!/deploy/
+world/data/
+node_modules/
+*.whl
+*.log
+*.pem
+*.key
+.env*
+__pycache__/

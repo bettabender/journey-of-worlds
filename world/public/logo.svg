@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1130 420" width="1130" height="420">
+  <defs>
+    <linearGradient id="wm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4d6"/><stop offset=".5" stop-color="#ffd166"/><stop offset="1" stop-color="#ff8f6a"/></linearGradient>
+    <linearGradient id="wm2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7af0ff"/><stop offset="1" stop-color="#c9a0ff"/></linearGradient>
+  </defs>
+  <g transform="translate(20 14) scale(.766)">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#24104a"/>
+      <stop offset=".55" stop-color="#5a2470"/>
+      <stop offset="1" stop-color="#2a1240"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe2a0"/>
+      <stop offset=".5" stop-color="#ffb36b"/>
+      <stop offset="1" stop-color="#ff5d8f"/>
+    </linearGradient>
+    <radialGradient id="portal" cx=".5" cy=".55" r=".6">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".35" stop-color="#f0c8ff"/>
+      <stop offset=".75" stop-color="#b57bff"/>
+      <stop offset="1" stop-color="#6a2a9a"/>
+    </radialGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#f0c8ff" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#b57bff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="round"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#round)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <!-- звёзды -->
+    <g fill="#fff">
+      <circle cx="70" cy="70" r="3"/><circle cx="440" cy="64" r="2.5"/><circle cx="400" cy="120" r="2"/>
+      <circle cx="120" cy="130" r="2"/><circle cx="470" cy="220" r="2.5"/><circle cx="46" cy="250" r="2"/>
+      <circle cx="300" cy="46" r="2"/><circle cx="180" cy="58" r="1.6"/>
+      <path d="M455 150 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4z" opacity=".9"/>
+      <path d="M92 196 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" opacity=".8"/>
+    </g>
+    <!-- солнце-мир на заднем плане -->
+    <circle cx="256" cy="236" r="158" fill="url(#sun)"/>
+    <g fill="#ff5d8f" opacity=".35">
+      <rect x="98" y="300" width="316" height="10" rx="5"/>
+      <rect x="112" y="324" width="288" height="8" rx="4"/>
+      <rect x="132" y="346" width="248" height="6" rx="3"/>
+    </g>
+    <!-- маленькие парящие острова -->
+    <g transform="translate(78 178)">
+      <path d="M0 10 L16 2 L36 4 L48 12 L34 18 L12 18Z" fill="#7bd389"/>
+      <path d="M0 10 L12 18 L34 18 L48 12 L36 34 L22 44 L10 30Z" fill="#7d4a70"/>
+    </g>
+    <g transform="translate(398 150) scale(.8)">
+      <path d="M0 10 L16 2 L36 4 L48 12 L34 18 L12 18Z" fill="#ffa8d0"/>
+      <path d="M0 10 L12 18 L34 18 L48 12 L36 34 L22 44 L10 30Z" fill="#6e3f66"/>
+    </g>
+    <!-- главный остров: низ из камня -->
+    <path d="M104 318 L150 334 L184 404 L142 362Z" fill="#9a6488"/>
+    <path d="M150 334 L256 342 L256 472 L218 446 L184 404Z" fill="#6e3f66"/>
+    <path d="M256 342 L362 334 L330 410 L292 450 L256 472Z" fill="#7d4a70"/>
+    <path d="M362 334 L408 318 L372 362 L330 410Z" fill="#552a50"/>
+    <path d="M226 452 L240 470 L232 494 L220 470Z" fill="#7af0ff"/>
+    <path d="M300 432 L312 446 L306 466 L296 448Z" fill="#7af0ff" opacity=".85"/>
+    <!-- трава -->
+    <path d="M104 304 L150 284 L212 276 L256 272 L312 276 L364 285 L408 304 L408 318 L362 334 L256 342 L150 334 L104 318Z" fill="#4f9a5a"/>
+    <path d="M104 304 L150 284 L212 276 L256 272 L312 276 L364 285 L408 304 L362 318 L256 326 L150 318Z" fill="#7bd389"/>
+    <path d="M150 284 L212 276 L256 272 L230 300 L170 304Z" fill="#9fe0a0" opacity=".7"/>
+    <!-- тропинка к порталу -->
+    <path d="M238 296 L274 296 L292 322 L222 322Z" fill="#f2d29b"/>
+    <!-- дерево -->
+    <rect x="148" y="252" width="10" height="38" rx="2" fill="#7a4a2a"/>
+    <path d="M126 262 L153 210 L180 262Z" fill="#4f9a5a"/>
+    <path d="M134 238 L153 196 L172 238Z" fill="#7bc47a"/>
+    <path d="M153 196 L172 238 L153 238Z" fill="#5fa86a"/>
+    <!-- кристалл -->
+    <path d="M354 288 L366 248 L378 288 L366 300Z" fill="#7af0ff"/>
+    <path d="M366 248 L378 288 L366 300Z" fill="#3fc6d8"/>
+    <path d="M384 296 L390 274 L398 296 L390 302Z" fill="#c9a0ff"/>
+    <!-- портал -->
+    <circle cx="256" cy="226" r="92" fill="url(#glow)"/>
+    <path d="M228 296 L228 198 Q256 150 284 198 L284 296Z" fill="url(#portal)"/>
+    <g fill="none" stroke="#fff" stroke-linecap="round" opacity=".85">
+      <path d="M256 244 m-18 0 a18 18 0 1 1 18 18" stroke-width="5"/>
+      <path d="M256 244 m-32 -4 a32 30 0 0 1 50 -22" stroke-width="3.5" opacity=".7"/>
+      <path d="M256 244 m26 14 a30 30 0 0 1 -44 14" stroke-width="3.5" opacity=".7"/>
+    </g>
+    <path d="M204 298 L204 196 Q256 112 308 196 L308 298 L286 298 L286 200 Q256 150 226 200 L226 298Z" fill="#ff8fb5"/>
+    <path d="M204 298 L204 196 Q256 112 308 196 L298 192 Q256 128 214 194 L214 298Z" fill="#ffc0d8"/>
+    <path d="M196 292 h38 v12 h-38z M278 292 h38 v12 h-38z" fill="#d86a98"/>
+    <path d="M246 132 L256 112 L266 132 L256 142Z" fill="#ffd166"/>
+  </g>
+</g>
+  <g font-family="'Baloo 2','Fredoka','Nunito','Segoe UI Black','Arial Rounded MT Bold',system-ui,sans-serif" font-weight="900">
+    <text x="440" y="170" font-size="64" letter-spacing="18" fill="url(#wm2)" stroke="#2a1240" stroke-width="10" paint-order="stroke" stroke-linejoin="round">JOURNEY OF</text>
+    <text x="432" y="330" font-size="168" letter-spacing="2" fill="url(#wm)" stroke="#2a1240" stroke-width="18" paint-order="stroke" stroke-linejoin="round">Worlds</text>
+    <path d="M440 360 Q760 398 1080 352" fill="none" stroke="#ff5d8f" stroke-width="10" stroke-linecap="round"/>
+    <path d="M1100 344 l9 -22 9 22 -9 9z" fill="#ffd166"/>
+  </g>
+</svg>

@@ -1,0 +1,30 @@
+{
+  "name": "journey-of-worlds",
+  "version": "1.0.0",
+  "description": "Free multiplayer 3D sandbox game in the browser",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "game",
+    "sandbox",
+    "multiplayer",
+    "threejs",
+    "webgl",
+    "browser-game"
+  ],
+  "author": "Journey of Worlds",
+  "license": "AGPL-3.0-only",
+  "type": "commonjs",
+  "dependencies": {
+    "three": "^0.149.0",
+    "ws": "^8.23.3"
+  },
+  "homepage": "https://journeyofworlds.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bettabender/journey-of-worlds.git"
+  },
+  "private": true
+}
