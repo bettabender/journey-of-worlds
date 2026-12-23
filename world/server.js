@@ -138,6 +138,7 @@ const FILES = {
   '/map.js': 'public/map.js',
   '/trees.js': 'public/trees.js',
   '/moves.js': 'public/moves.js',
+  '/heroes.js': 'public/heroes.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
   '/logo.svg': 'public/logo.svg',
