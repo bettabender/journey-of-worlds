@@ -1973,7 +1973,7 @@ function prepareShadow(l, view) {
       for (let j = Math.floor((z - d) / CH); j <= Math.floor((z + d) / CH); j++)
         if (m.userData.areas.has(i + ',' + j)) { list.push(m); break search; }
   }
-  l.userData.stamp = stamp; for (const [a, i] of seenBy) (a.lit.at[i] ||= new THREE.Vector3()).copy(a.g.position);
+  l.userData.stamp = stamp; for (const [a, i] of seenBy) litMark(a, i, l);
   l.shadow.needsUpdate = true;
   return true;
 }
@@ -2014,7 +2014,7 @@ function installLocalShadows() {
       if (l !== flash && !lightPool.includes(l) && !beams.includes(l)) regular.push(l);
       else if (prepareShadow(l, view)) render([l], shadowRoot, view);
     }
-    for (const a of [me, ...others.values()]) if (a?.lit) a.lit.d.value.forEach((v, i) => { if (a.lit.at[i]) v.copy(a.g.position).sub(a.lit.at[i]); if (v.lengthSq() > 4) v.set(0, 0, 0); });
+    litPose();
     shadowRoot.children.length = 0;
     // список кадра уже собран, поэтому видимость ниже влияет только на карту теней
     const full = []; if (regular.length) for (const m of blkMeshes) if (m) { full.push([m, m.count, m.visible]); m.visible = m.userData.near > 0; m.count = Math.min(m.count, m.userData.near); }
@@ -2178,13 +2178,69 @@ function updateLampFill(p,night){
   }
   fillMap.needsUpdate=true;
 }
-// Свет на герое: рассеянный — одно число на всё тело, меняется плавно; тень лампы сверяем с тем местом,
-// где герой стоял, когда эту тень рисовали: иначе на бегу он мигал бы в собственной старой тени.
-const litNear={value:.3}; // руки и ноги качаются быстрее, чем обновляется тень: совсем близкие к телу помехи не считаем
-const newLit=()=>({lamp:{value:0},d:{value:Array.from({length:SHADOW_N},()=>new THREE.Vector3())},at:[]});
+// Свет на герое: рассеянный — одно число на всё тело, меняется плавно. Карту тени лампы рисуем реже, чем кадр, поэтому
+// тело, одежду и вещи в руках сверяем с ней в той позе (место, поворот, наклон), в какой герой был, когда её рисовали:
+// иначе на бегу он мигал бы в собственной старой тени.
+const LIT_PETS=4,litSelf={value:.6},litNear={value:.3}; // руки и ноги качаются быстрее, чем обновляется тень: совсем близкие к телу помехи не считаем
+const newLit=()=>({lamp:{value:0},m:{value:Array.from({length:SHADOW_N},()=>new THREE.Matrix4())},c:{value:Array.from({length:SHADOW_N},()=>new THREE.Vector3(1e3,0,0))},p:{value:Array.from({length:SHADOW_N*LIT_PETS},()=>new THREE.Vector4())},q:{value:Array.from({length:SHADOW_N*LIT_PETS},()=>new THREE.Vector4())},at:[],pos:[],own:new Map(),mats:new WeakSet(),t:0}),litInv=new THREE.Matrix4();
+function litShadow(sh,lit){
+  sh.uniforms.jwM=lit.m;sh.uniforms.jwNear=litNear;sh.uniforms.jwC=lit.c;sh.uniforms.jwR=litSelf;sh.uniforms.jwP=lit.p;sh.uniforms.jwQ=lit.q;
+  // Собственное тело (столб радиусом jwR) и все, кто ходит рядом (коробки jwP/jwQ), не закрывают герою свет лампы: они всё время в движении,
+  // и он мигал бы. Стены и предметы затеняют как обычно, на земле тени тоже остаются.
+  const C=THREE.ShaderChunk,own=`float jwCmp( sampler2D map, vec3 dir, float px, float dp, int n, vec3 me, float near, float far ) {
+ float d = unpackRGBAToDepth( texture2D( map, cubeToUV( dir, px ) ) ); if ( d >= dp ) return 1.;
+ vec3 v = normalize( dir ) * ( d * ( far - near ) + near ), q = v - me; if ( length( q.xz ) < jwR && q.y > -.3 && q.y < 2.5 ) return 1.;
+ for ( int k = 0; k < ${LIT_PETS}; k ++ ) { vec4 a = jwP[ n * ${LIT_PETS} + k ], b = jwQ[ n * ${LIT_PETS} + k ]; if ( b.z <= 0. ) break;
+  q = v - a.xyz; float s = sin( a.w ), c = cos( a.w ); vec2 l = vec2( q.x * c - q.z * s, q.x * s + q.z * c ); if ( abs( l.x ) < b.x && abs( l.y - b.w ) < b.y && q.y > -.3 && q.y < b.z ) return 1.; }
+ return 0.;
+}
+float getPointShadow(`;
+  if(renderer.capabilities.isWebGL2)sh.fragmentShader='uniform vec3 jwC['+SHADOW_N+'];uniform float jwR;uniform vec4 jwP['+SHADOW_N*LIT_PETS+'],jwQ['+SHADOW_N*LIT_PETS+'];\n'+sh.fragmentShader
+    .replace('#include <shadowmap_pars_fragment>',C.shadowmap_pars_fragment.replace('float getPointShadow(',own).replace('float shadowCameraNear, float shadowCameraFar )','float shadowCameraNear, float shadowCameraFar, int n, vec3 me )')
+      .replace(/texture2DCompare\( shadowMap, cubeToUV\( (bd3D[^,]*), texelSize\.y \), dp \)/g,'jwCmp( shadowMap, $1, texelSize.y, dp, n, me, shadowCameraNear, shadowCameraFar )'))
+    .replace('#include <lights_fragment_begin>',C.lights_fragment_begin.replace('pointLightShadow.shadowCameraFar )','pointLightShadow.shadowCameraFar, UNROLLED_LOOP_INDEX, jwC[ i ] )'));
+  sh.vertexShader='uniform mat4 jwM['+SHADOW_N+'];uniform float jwNear;\n'+sh.vertexShader.replace('#include <shadowmap_vertex>',THREE.ShaderChunk.shadowmap_vertex.replace('pointShadowMatrix[ i ] * shadowWorldPosition;',
+    'pointShadowMatrix[ i ] * ( jwM[ i ] * shadowWorldPosition );\nvPointShadowCoord[ i ].xyz *= max( .5, 1. - jwNear / max( .1, length( vPointShadowCoord[ i ].xyz ) ) );'));
+}
+function litWear(m,lit){ // добавляем поправку к материалу одежды
+  const old=m.onBeforeCompile,key=m.customProgramCacheKey,has=key!==THREE.Material.prototype.customProgramCacheKey;
+  m.onBeforeCompile=(sh,r)=>{old.call(m,sh,r);litShadow(sh,lit);};m.customProgramCacheKey=()=>'worn|'+(has?key.call(m):'');lit.mats.add(m);return m;
+}
+function wearCopy(base,lit){const m=base.clone();m.onBeforeCompile=base.onBeforeCompile;if(Object.hasOwn(base,'customProgramCacheKey'))m.customProgramCacheKey=base.customProgramCacheKey;m.keep=true;return litWear(m,lit);}
+let sharedMats=null;
+function ownWear(a){ // общие материалы одежды у каждого героя свои: поправка у всех разная
+  const lit=a.lit;sharedMats||=new Set([gearMat,shineMat,...Object.values(GM),...Object.values(MC),...blkMat]);
+  a.g.traverse(o=>{const m=o.material;
+    if(!o.isMesh||!m||Array.isArray(m)||m===a.mB||!o.receiveShadow||!(m.isMeshLambertMaterial||m.isMeshPhongMaterial)||lit.mats.has(m))return;
+    if(!sharedMats.has(m)&&!m.keep){litWear(m,lit);m.needsUpdate=true;return;}
+    let c=lit.own.get(m);if(!c)lit.own.set(m,c=wearCopy(m,lit));o.material=c;
+  });
+}
+function litBox(o){ // коробка зверя в его собственных осях: [пол-ширины, пол-длины, верх, сдвиг вдоль]
+  const now=performance.now();if(o.litB&&now<o.litT)return o.litB;o.litT=now+4000;
+  const inv=new THREE.Matrix4().copy(o.g.matrixWorld).invert(),box=new THREE.Box3(),b=new THREE.Box3(),m=new THREE.Matrix4();
+  o.g.traverse(q=>{if(!q.isMesh||!q.castShadow||!q.geometry)return;if(!q.geometry.boundingBox)q.geometry.computeBoundingBox();box.union(b.copy(q.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv,q.matrixWorld)));});
+  if(box.isEmpty())return o.litB=[.5,.5,1,0];const k=o.g.scale.x||1;
+  return o.litB=[Math.max(-box.min.x,box.max.x)*k+.12,(box.max.z-box.min.z)/2*k+.15,box.max.y*k+.15,(box.max.z+box.min.z)/2*k];
+}
+function litMark(a,i,l){ // карту этой лампы сейчас нарисуют: запоминаем, где стояли герой и питомцы рядом с ним
+  const u=a.lit,p=a.g.position;(u.at[i]||=new THREE.Matrix4()).copy(a.body.matrixWorld);(u.pos[i]||=new THREE.Vector3()).copy(p).sub(l.position);
+  const near=[];for(const o of mobs.values())if(!o.veh&&o.kind!==40&&o.g.visible){const d=o.g.position.distanceToSquared(p);if(d<196)near.push([d,o]);}
+  near.sort((x,y)=>x[0]-y[0]);
+  for(let k=0;k<LIT_PETS;k++){const P=u.p.value[i*LIT_PETS+k],Q=u.q.value[i*LIT_PETS+k],o=near[k]?.[1];if(!o){Q.set(0,0,0,0);continue;}
+    const g=o.g.position,b=litBox(o);P.set(g.x-l.position.x,g.y-l.position.y,g.z-l.position.z,o.g.rotation.y);Q.set(b[0],b[1],b[2],b[3]);}
+}
+function litPose(){ // перед кадром: насколько герой ушёл от позы, что попала в карту тени
+  for(const a of [me,...others.values()])if(a?.lit&&a.g.visible&&a.lit.at.length){
+    litInv.copy(a.body.matrixWorld).invert();
+    a.lit.m.value.forEach((m,i)=>{const at=a.lit.at[i];const c=a.lit.c.value[i];if(at)c.copy(a.lit.pos[i]);if(!at||Math.hypot(at.elements[12]-a.body.matrixWorld.elements[12],at.elements[13]-a.body.matrixWorld.elements[13],at.elements[14]-a.body.matrixWorld.elements[14])>2)m.identity();else m.multiplyMatrices(at,litInv);});
+  }
+}
 function stepLit(dt){
+  const now=performance.now();
   for(const a of [me,...others.values()]){
-    if(!a||!a.lit)continue;const p=a.g.position,x=Math.floor(p.x/BS)-fillOrigin.x,z=Math.floor(p.z/BS)-fillOrigin.z,y=Math.floor((p.y+.9)/BS)-fillOrigin.y;let v=0;
+    if(!a||!a.lit)continue;if(now>a.lit.t&&a.g.visible){a.lit.t=now+500;ownWear(a);}
+    const p=a.g.position,x=Math.floor(p.x/BS)-fillOrigin.x,z=Math.floor(p.z/BS)-fillOrigin.z,y=Math.floor((p.y+.9)/BS)-fillOrigin.y;let v=0;
     if(x>=0&&z>=0&&x<fillW&&z<fillW)for(const k of [y,y+1])if(k>=0&&k<fillH){const i=4*(x+z*fillW+k*plane);v=Math.max(v,fillData[i],fillData[i+1]*1.5,fillData[i+2]*1.5);}
     a.lit.lamp.value+=(v/255*fillPower.value-a.lit.lamp.value)*Math.min(1,dt*6);
   }
@@ -2203,9 +2259,8 @@ function addLampFill(mat,kind,lit=newLit()){
       'vLamp=0.;if(all(greaterThanEqual(cell,vec3(0.)))&&all(lessThan(cell,vec3('+fillW+'.,24.,'+fillW+'.))))'+
       '{vec3 flux=texture2D(jwFill,(vec2(cell.x,cell.z+'+fillW+'.*cell.y)+.5)/vec2('+fillW+'.,'+fillW*fillH+'.)).rgb;vLamp=max(flux.r,max(flux.g,flux.b)*1.5)*jwPower;}';
     if(kind==='avatar'){
-      sh.uniforms.jwLit=lit.lamp;sh.uniforms.jwNear=litNear;sh.uniforms.jwD=lit.d;
-      sh.vertexShader='uniform float jwLit;uniform vec3 jwD['+SHADOW_N+'];uniform float jwNear;varying float vLamp;\n'+sh.vertexShader.replace('#include <project_vertex>','vLamp=jwLit;\n#include <project_vertex>')
-        .replace('#include <shadowmap_vertex>',THREE.ShaderChunk.shadowmap_vertex.replace('pointShadowMatrix[ i ] * shadowWorldPosition','pointShadowMatrix[ i ] * ( shadowWorldPosition - vec4( jwD[ i ], 0. ) );\nvPointShadowCoord[ i ].xyz *= max( .5, 1. - jwNear / max( .1, length( vPointShadowCoord[ i ].xyz ) ) )'));
+      litShadow(sh,lit);sh.uniforms.jwLit=lit.lamp;
+      sh.vertexShader='uniform float jwLit;varying float vLamp;\n'+sh.vertexShader.replace('#include <project_vertex>','vLamp=jwLit;\n#include <project_vertex>');
     }else sh.vertexShader='uniform sampler2D jwFill;uniform vec3 jwOrigin;uniform float jwPower;varying float vLamp;\n'+
       sh.vertexShader.replace('#include <project_vertex>',sample+'\n#include <project_vertex>');
     const tint=kind==='window'?
@@ -2934,6 +2989,7 @@ function restyle(a) {
   if (a === me) { if(joined)requestAnimationFrame(drawDoll); $('roleBadge').textContent = ROLES[a.role].s; $('roleBadge').style.background = ROLES[a.role].c; }
 }
 function equipModel(a) {
+  if (a.lit) a.lit.t = 0;
   a.pogo = a.pogoTip = null;
   for (const grp of [a.toolG, a.toolBody, a.feetG]) while (grp.children.length) grp.remove(grp.children[0]);
   a.balloon = a.hotFlame = a.torchF = a.para = null;
@@ -10236,7 +10292,7 @@ function warmUp() {
     add(L({ vertexColors: true, flatShading: true, side: two })); add(L({ flatShading: true, side: two })); add(L({})); add(L({}), 1, 1); add(L({ transparent: true, opacity: .5 })); add(L({ transparent: true, opacity: .5, side: two }));
     add(L({}, THREE.MeshPhongMaterial)); add(L({ transparent: true }, THREE.MeshPhongMaterial)); add(L({}, THREE.MeshBasicMaterial), 1, 1, false); add(L({ side: two }, THREE.MeshBasicMaterial), 1, 1, false); add(L({ map: tex, transparent: true }, THREE.MeshBasicMaterial), 0, 0, false); add(L({ map: tex, transparent: true, side: two }, THREE.MeshBasicMaterial), 0, 0, false);
     add(L({ map: tex, transparent: true }, THREE.SpriteMaterial)); add(L({ map: tex, ...LABEL }, THREE.SpriteMaterial)); add(L({ transparent: true }, THREE.PointsMaterial)); add(L({}, THREE.LineBasicMaterial)); add(L({ transparent: true }, THREE.LineBasicMaterial));
-    { const m = L({ flatShading: true, vertexColors: true }); addLampFill(m, 'avatar'); add(Heroes.skinMat(m, new THREE.Color(), new THREE.Color())); add(Heroes.eyeMat(new THREE.MeshBasicMaterial({ vertexColors: true }))); }
+    { const m = L({ flatShading: true, vertexColors: true }); addLampFill(m, 'avatar'); for (const q of [gearMat, shineMat, GM.white]) add(wearCopy(q, newLit())); add(Heroes.skinMat(m, new THREE.Color(), new THREE.Color())); add(Heroes.eyeMat(new THREE.MeshBasicMaterial({ vertexColors: true }))); }
   }
   if (me) { warmQ = []; return; }
   for (let i = 0; i < 2 && warmQ.length; i++) { const o = warmQ.shift(); o.position.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3())); scene.add(o); warmOn.push(o); warmKeep.push(o.material); }
