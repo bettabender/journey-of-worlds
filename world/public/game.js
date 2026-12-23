@@ -1927,14 +1927,14 @@ function prepareShadow(l, view) {
       }
     list.push(...staticBlockers);
   }
-  let moving = '';
+  let moving = ''; const seenBy = [];
   for (const a of [me, ...others.values()]) {
     if (!a || a.sleep || a.g === l.userData.source || (l === flash && a === me) || !a.g.visible) continue;
     const pos = a.g.position, tall = a.balloon || a.para || a.chute || a.kite ? 8 : 1.5; // шар и парашют висят высоко над головой
     if (pos.distanceToSquared(l.position) > (r + tall) * (r + tall)) continue;
     if (a === me || pos.distanceToSquared(view.position) < 900) { // рядом — вся фигура с вещами, вдали — простой силуэт
       moving += '/' + a.g.id + ',' + Math.round(pos.x * 16) + ',' + Math.round(pos.y * 16) + ',' + Math.round(pos.z * 16) + ',' + Math.round(a.g.rotation.y * 24) + ',' + a.hand + (a.sit ? 's' : '') + Math.round(a.body.rotation.x * 12) + ',' + Math.round(a.arms[1].rotation.x * 8) + ',' + Math.round(a.legs[0].rotation.x * 8);
-      list.push(a.g); continue;
+      list.push(a.g); if (a.lit) { const i = lightPool.indexOf(l); if (i >= 0 && i < SHADOW_N) seenBy.push([a, i]); } continue;
     }
     let proxy = silhouettes.get(a);
     if (!proxy) {
@@ -1973,7 +1973,7 @@ function prepareShadow(l, view) {
       for (let j = Math.floor((z - d) / CH); j <= Math.floor((z + d) / CH); j++)
         if (m.userData.areas.has(i + ',' + j)) { list.push(m); break search; }
   }
-  l.userData.stamp = stamp;
+  l.userData.stamp = stamp; for (const [a, i] of seenBy) (a.lit.at[i] ||= new THREE.Vector3()).copy(a.g.position);
   l.shadow.needsUpdate = true;
   return true;
 }
@@ -2014,6 +2014,7 @@ function installLocalShadows() {
       if (l !== flash && !lightPool.includes(l) && !beams.includes(l)) regular.push(l);
       else if (prepareShadow(l, view)) render([l], shadowRoot, view);
     }
+    for (const a of [me, ...others.values()]) if (a?.lit) a.lit.d.value.forEach((v, i) => { if (a.lit.at[i]) v.copy(a.g.position).sub(a.lit.at[i]); if (v.lengthSq() > 4) v.set(0, 0, 0); });
     shadowRoot.children.length = 0;
     // список кадра уже собран, поэтому видимость ниже влияет только на карту теней
     const full = []; if (regular.length) for (const m of blkMeshes) if (m) { full.push([m, m.count, m.visible]); m.visible = m.userData.near > 0; m.count = Math.min(m.count, m.userData.near); }
@@ -2177,7 +2178,18 @@ function updateLampFill(p,night){
   }
   fillMap.needsUpdate=true;
 }
-function addLampFill(mat,kind){
+// Свет на герое: рассеянный — одно число на всё тело, меняется плавно; тень лампы сверяем с тем местом,
+// где герой стоял, когда эту тень рисовали: иначе на бегу он мигал бы в собственной старой тени.
+const litNear={value:.3}; // руки и ноги качаются быстрее, чем обновляется тень: совсем близкие к телу помехи не считаем
+const newLit=()=>({lamp:{value:0},d:{value:Array.from({length:SHADOW_N},()=>new THREE.Vector3())},at:[]});
+function stepLit(dt){
+  for(const a of [me,...others.values()]){
+    if(!a||!a.lit)continue;const p=a.g.position,x=Math.floor(p.x/BS)-fillOrigin.x,z=Math.floor(p.z/BS)-fillOrigin.z,y=Math.floor((p.y+.9)/BS)-fillOrigin.y;let v=0;
+    if(x>=0&&z>=0&&x<fillW&&z<fillW)for(const k of [y,y+1])if(k>=0&&k<fillH){const i=4*(x+z*fillW+k*plane);v=Math.max(v,fillData[i],fillData[i+1]*1.5,fillData[i+2]*1.5);}
+    a.lit.lamp.value+=(v/255*fillPower.value-a.lit.lamp.value)*Math.min(1,dt*6);
+  }
+}
+function addLampFill(mat,kind,lit=newLit()){
   if(!renderer.capabilities.maxVertexTextures||renderer.capabilities.maxTextures<10)return;
   const env=kind==='terrain'?mat.onBeforeCompile:null;
   mat.customProgramCacheKey=()=>'roomFill-'+kind;
@@ -2185,13 +2197,16 @@ function addLampFill(mat,kind){
     if(env)env(sh);
     sh.uniforms.jwFill={value:fillMap};sh.uniforms.jwOrigin={value:fillOrigin};sh.uniforms.jwPower=fillPower;
     const at=kind==='terrain'?'(modelMatrix*vec4(transformed,1.)).xyz+vec3(0.,.24,0.)':
-      kind==='avatar'?'(modelMatrix*vec4(0.,0.,0.,1.)).xyz':
       kind==='window'?'instanceMatrix[3].xyz':
       'instanceMatrix[3].xyz+mat3(instanceMatrix)*normal*'+BS.toFixed(3);
     const sample='vec3 cell=floor(('+at+')/'+BS.toFixed(3)+')-jwOrigin;\n'+
       'vLamp=0.;if(all(greaterThanEqual(cell,vec3(0.)))&&all(lessThan(cell,vec3('+fillW+'.,24.,'+fillW+'.))))'+
       '{vec3 flux=texture2D(jwFill,(vec2(cell.x,cell.z+'+fillW+'.*cell.y)+.5)/vec2('+fillW+'.,'+fillW*fillH+'.)).rgb;vLamp=max(flux.r,max(flux.g,flux.b)*1.5)*jwPower;}';
-    sh.vertexShader='uniform sampler2D jwFill;uniform vec3 jwOrigin;uniform float jwPower;varying float vLamp;\n'+
+    if(kind==='avatar'){
+      sh.uniforms.jwLit=lit.lamp;sh.uniforms.jwNear=litNear;sh.uniforms.jwD=lit.d;
+      sh.vertexShader='uniform float jwLit;uniform vec3 jwD['+SHADOW_N+'];uniform float jwNear;varying float vLamp;\n'+sh.vertexShader.replace('#include <project_vertex>','vLamp=jwLit;\n#include <project_vertex>')
+        .replace('#include <shadowmap_vertex>',THREE.ShaderChunk.shadowmap_vertex.replace('pointShadowMatrix[ i ] * shadowWorldPosition','pointShadowMatrix[ i ] * ( shadowWorldPosition - vec4( jwD[ i ], 0. ) );\nvPointShadowCoord[ i ].xyz *= max( .5, 1. - jwNear / max( .1, length( vPointShadowCoord[ i ].xyz ) ) )'));
+    }else sh.vertexShader='uniform sampler2D jwFill;uniform vec3 jwOrigin;uniform float jwPower;varying float vLamp;\n'+
       sh.vertexShader.replace('#include <project_vertex>',sample+'\n#include <project_vertex>');
     const tint=kind==='window'?
       'outgoingLight+=vLamp*vec3(1.,.68,.30)*mix(1.7,.32,step(.91,diffuseColor.a));':
@@ -2386,7 +2401,7 @@ function makeAvatar(p, preview = false) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   // mB красит всё тело сразу: mL и mD хранят второй и третий цвет героя
   const mB = lam(0xffffff, { vertexColors: true }), mL = lam(0xffffff), mD = lam(0xffffff);
-  if (!preview) addLampFill(mB, 'avatar');
+  const lit = preview ? null : newLit(); if (lit) addLampFill(mB, 'avatar', lit);
   Heroes.skinMat(mB, mL.color, mD.color);
   const none = NO_GEO, torso = part(body, none, mB, 0, 0, 0), hd = new THREE.Group(); hd.position.y = 1.5; body.add(hd);
   // в голове всегда пять постоянных детей: череп, глаза, рот с бровями, волосы и уши, шапка
@@ -2400,7 +2415,7 @@ function makeAvatar(p, preview = false) {
   hatG.position.y = .28; addHat(hatG, p.hat | 0, new THREE.Color(p.color));
   const roleG = new THREE.Group(), skinG = new THREE.Group(), handG = new THREE.Group(), accG = new THREE.Group(); body.add(roleG, skinG, accG); const elbows = arms.map(p => joint(p, -.25)), knees = legs.map(p => joint(p, -.2)); handG.position.y = -.5; elbows[1].hold.add(handG);
   const toolG = new THREE.Group(), toolBody = new THREE.Group(), feetG = new THREE.Group(), propG = new THREE.Group(); toolG.position.y = -.5; elbows[1].hold.add(toolG); body.add(toolBody); g.add(feetG, propG);
-  const a = { face, mouthG, hairG, smile, mouth, brows, browY: .155, glowM: glowMat, shineM: shineMat, turn: 0, id: p.id, name: p.name, color: p.color, g, body, torso, hd, tS: new THREE.Vector3(1, 1, 1), eyes, eyeM, arms, legs, elbows, knees, lh: !!p.lh, hatG, roleG, skinG, handG, accG, preview, worn: outfit(p.worn || [p.acc]), lvl: p.lvl || 1, toolG, toolBody, feetG, propG, hatK: p.hat | 0, propK: -1, hand: p.hand || '', mB, mL, mD, tag: null,
+  const a = { face, mouthG, hairG, smile, mouth, brows, browY: .155, glowM: glowMat, shineM: shineMat, turn: 0, id: p.id, name: p.name, color: p.color, g, body, torso, hd, tS: new THREE.Vector3(1, 1, 1), eyes, eyeM, arms, legs, elbows, knees, lh: !!p.lh, hatG, roleG, skinG, handG, accG, preview, lit, worn: outfit(p.worn || [p.acc]), lvl: p.lvl || 1, toolG, toolBody, feetG, propG, hatK: p.hat | 0, propK: -1, hand: p.hand || '', mB, mL, mD, tag: null,
     target: { x: p.x, y: p.y || 0, z: p.z, ry: p.ry || 0 }, mv: 0, spd: 0, bubble: null, bubbleT: 0, emote: 0, emoteT: 0, sit: false, phase: Math.random() * 6, seed: Math.random() * 100,
     role: p.role | 0, wanted: p.wanted | 0, gems: p.gems | 0, cuffedBy: p.cuffedBy | 0, jailed: !!p.jailed, riding: p.riding | 0, clan: p.clan || 0, skin: p.skin | 0,
     chain: null, fish: null, kx: 0, kz: 0, captive: 0, squash: 0, blinkT: 2, flash: 0, baseEm: 0 };
@@ -5057,8 +5072,8 @@ const handlers = {
     if (a === me) { rumble(150, .6, .4); me.kx += m.dx * 6 * m.k; me.kz += m.dz * 6 * m.k; if (m.k) me.vy = Math.max(me.vy, 2.5 * m.k); const h = $('hurtFx'); h.style.transition = 'none'; h.style.opacity = .8; requestAnimationFrame(() => { h.style.transition = 'opacity .8s'; h.style.opacity = 0; }); }
   },
   faint(m) { const a = avatarById(m.id); if (a) burst(a.g.position.x, a.g.position.y + 1.5, a.g.position.z, { kind: 'g', ch: '✶', colors: ['#ffffff', '#ffd166'], n: 10, sp: 1.5, up: 2, g: 2, life: 1.2 }); if (m.id === myId) { banner('Без сил…', m.infected ? 'Укус! Теперь ты зомби. Врач может вылечить' : 'ты приходишь в себя у костра'); closeMenu(); } },
-  mhit(m) { const o = mobs.get(m.id); if (o) { o.flash = .3; if (o.hpM) { o.hpN = Math.max(0, Math.round(m.hp * o.hpM)); mobHp(o); } else setHpBar(o, m.hp); } },
-  mdie(m) { const o = mobs.get(m.id); const y = o ? o.g.position.y : W.ground(m.x, m.z); if (m.hunt) burst(m.x, y + .6, m.z, { kind: 'g', ch: '🍖', colors: ['#ffffff'], n: 2, sp: .8, up: 2.5, g: 6, life: 1.1, size: .5 }); burst(m.x, y + 1.2, m.z, m.cured ? { kind: 'g', ch: '✚', colors: ['#7bd389', '#ffffff'], n: 14, sp: 2, up: 3, g: 3, life: 1.4 } : { kind: 'g', ch: '☁', colors: ['#c8d8b8', '#8fbf7a'], n: 10, sp: 2, up: 2, g: -1, life: 1.2, size: .8 }); if (o) removeMob(o); },
+  mhit(m) { const o = mobs.get(m.id); if (o && !m.dl && o === FT.tgt && hitWait(me) > 15) { m.dl = 1; return onHit(me, () => handlers.mhit(m)); } if (o) { o.flash = .3; if (o.hpM) { o.hpN = Math.max(0, Math.round(m.hp * o.hpM)); mobHp(o); } else setHpBar(o, m.hp); } },
+  mdie(m) { const o = mobs.get(m.id); if (o && !m.dl && o === FT.tgt && hitWait(me) > 15) { m.dl = 1; return onHit(me, () => handlers.mdie(m)); } if (o && o === FT.tgt) FT.tgt = null; const y = o ? o.g.position.y : W.ground(m.x, m.z); if (m.hunt) burst(m.x, y + .6, m.z, { kind: 'g', ch: '🍖', colors: ['#ffffff'], n: 2, sp: .8, up: 2.5, g: 6, life: 1.1, size: .5 }); burst(m.x, y + 1.2, m.z, m.cured ? { kind: 'g', ch: '✚', colors: ['#7bd389', '#ffffff'], n: 14, sp: 2, up: 3, g: 3, life: 1.4 } : { kind: 'g', ch: '☁', colors: ['#c8d8b8', '#8fbf7a'], n: 10, sp: 2, up: 2, g: -1, life: 1.2, size: .8 }); if (o) removeMob(o); },
   matk(m) { const o = mobs.get(m.id); if (o) o.atkT = .4; },
   say(m) { const o = mobs.get(m.m); if (!SET.bub && o && o.kind !== 11) return; if (o && !o.bubble) say(o, m.text, 2.2); },
   fx(m) {
@@ -6584,7 +6599,7 @@ function strike() {
 const WCD = { '': 450, knife: 300, wsword: 420, club: 620, ssword: 430, spear: 520, isword: 400, hammer: 950, gsword: 320, dsword: 380, dagg: 190, baxe: 820, fsword: 380, salmon: 420 }, WRE = { '': 2.8, knife: 2.6, spear: 4.2, dagg: 2.6 };
 const WCOL = { gsword: 0xffd23a, dsword: 0x7af0ff, fsword: 0xff8a3a, salmon: 0xff9a8a, dagg: 0xd8c8ff }, WCLS = { knife: 'dagger', dagg: 'dagger', spear: 'spear', hammer: 'heavy', baxe: 'heavy', club: 'heavy', '': 'fist' };
 const FK = new Set(['sta', 'dn', 'stn', 'wu', 'miss', 'pko', 'pup2', 'atk', 'blk', 'pry', 'bhit', 'brk', 'ddg']);
-const FT = { next: 0, want: 0, down: 0, chg: 0, blk: 0, dodge: 0, sta: 100, staT: 0, staOn: 0, tap: '', tapT: 0, near: null, nearT: 0, tipT: 0 };
+const FT = { next: 0, want: 0, down: 0, chg: 0, blk: 0, dodge: 0, sta: 100, staT: 0, staOn: 0, tap: '', tapT: 0, near: null, nearT: 0, tipT: 0, cb: 0, cbT: 0, pred: 0, tgt: null, tgtT: 0, face: null, faceT: 0, foeT: 0, btn: false };
 const wCls = h => WCLS[h] || (MELEE_C.has(h) ? 'sword' : 'fist'), staNow = now => Math.min(100, FT.sta + (now - FT.staT) / 1000 * 24 * (FT.blk ? .35 : 1));
 const isFoe = o => HOSTILE.has(o.kind) || o.kind === 40;
 const canBlock = () => !!me && !build.on && !inCar() && !me.riding && !me.sleep && !me.cuffedBy && me.role !== 8 && (MELEE_C.has(me.hand) || me.hand === 'shield' || (!me.hand && !!FT.near));
@@ -6593,17 +6608,23 @@ function fNear(now) { // ближайший враг: по нему понятн
   for (const o of mobs.values()) if (isFoe(o)) { const q = o.g.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 5) { bd = d; b = o; } } return FT.near = b;
 }
 function fAimAt(reach) { // мягкая наводка: доворачиваемся к врагу, который почти перед нами
-  const p = me.g.position, ry = fp ? camYaw + Math.PI : me.g.rotation.y; let b = null, bs = 1e9, D = 0;
-  for (const o of mobs.values()) { if (o.veh || o.owner || o.rider || o.kind === 11) continue; const q = o.g.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) - (o.kind === 40 && !o.minF ? .8 : 0), a = Math.abs(wrap(Math.atan2(dx, dz) - ry)); if (d > reach + 2 || Math.abs(q.y - p.y) > 2.4 || a > (isFoe(o) ? 1.35 : .7)) continue; const s = d + a * 1.6 + (isFoe(o) ? 0 : 3); if (s < bs) { bs = s; b = o; D = d; } }
-  if (b && !fp) me.g.rotation.y = Math.atan2(b.g.position.x - p.x, b.g.position.z - p.z); return [b, D];
+  const p = me.g.position, ry = fp ? wrap(camYaw + Math.PI) : me.g.rotation.y, old = performance.now() - FT.tgtT < 2500 ? FT.tgt : null; let b = null, bs = 1e9, D = 0; // прежнюю цель держим, чтобы удары серии не прыгали с одного на другого
+  const hot = performance.now() - FT.foeT < 1500; // только что бились с врагом: лишний удар серии не должен достаться корове рядом
+  for (const o of mobs.values()) { if (o.veh || o.owner || o.rider || o.kind === 11 || hot && !isFoe(o)) continue; const q = o.g.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) - (o.kind === 40 && !o.minF ? .8 : 0), a = Math.abs(wrap(Math.atan2(dx, dz) - ry)); if (d > reach + 2 || Math.abs(q.y - p.y) > 2.4 || a > (isFoe(o) ? (fp ? .75 : 1.35) : fp ? .45 : .7)) continue; const s = d + a * 1.6 + (isFoe(o) ? 0 : 3) - (o === old ? 1.5 : 0); if (s < bs) { bs = s; b = o; D = d; } }
+  if (b) { FT.tgt = b; FT.tgtT = performance.now(); if (isFoe(b)) FT.foeT = FT.tgtT; } if (b && !fp) { FT.face = b; FT.faceT = FT.tgtT + 200; return [b, D, Math.atan2(b.g.position.x - p.x, b.g.position.z - p.z)]; } return [b, D, ry]; // разворот к цели плавный, его доводит fStep
 }
 function fHit(heavy) {
   const now = performance.now(), h = MELEE_C.has(me.hand) ? me.hand : '', cd = WCD[h];
-  if (me.role === 8) { net({ t: 'hit' }); return emote(me, 8); }
+  if (me.riding) return; if (me.role === 8) { if (now < FT.next) return; FT.next = now + cd + 15; FT.pred = now; net({ t: 'hit' }); return emote(me, 8); }
   if (now < FT.next) { if (FT.next - now < 300) FT.want = heavy ? 2 : 1; return; } // нажали чуть раньше — удар выйдет сразу, как рука освободится
-  const re = WRE[h] || 3.1, [b, d] = fAimAt(re); if (FT.blk) fBlk(false);
-  const k = b && d > re * .62 ? Math.min(7.5, (d - re * .5) * 4.2) : heavy ? 3 : 1.2, ry = me.g.rotation.y; if (!me.riding) { me.kx += Math.sin(ry) * k; me.kz += Math.cos(ry) * k; }
-  net({ t: 'hit', h: heavy ? 1 : 0, ry: +(fp ? wrap(camYaw + Math.PI) : ry).toFixed(2) }); FT.next = now + cd + 15; FT.want = 0;
+  if (heavy && staNow(now) < 28) heavy = false; const n = heavy ? 4 : now - FT.cbT < cd + 700 ? FT.cb % 3 + 1 : 1; FT.cb = heavy ? 0 : n; FT.cbT = now; // тот же счёт серии, что на сервере
+  const re = WRE[h] || 3.1, [b, d, ry] = fAimAt(re); if (FT.blk) fBlk(false);
+  const k = b && d > re * .62 ? Math.min(7.5, (d - re * .5) * 4.2) : heavy ? 3 : 1.2; me.kx += Math.sin(ry) * k; me.kz += Math.cos(ry) * k;
+  net({ t: 'hit', h: heavy ? 1 : 0, ry: +ry.toFixed(2), tg: b ? b.id : now - FT.foeT < 1500 ? -1 : 0 }); FT.next = now + cd + 15 + (n === 3 ? 160 : n === 4 ? 220 : 0); FT.want = 0; FT.pred = now; fSwing(me, n, h);
+}
+function fSwing(a, n, h) { // взмах: свой начинается в миг нажатия, чужой — по сообщению сервера
+  const s = act(a, n === 4 ? 'heavyatk' : 'atk' + n, Math.max(.26, Math.min(.66, WCD[h] / 1000)) * (n > 2 ? 1.3 : 1.05)); if (s && a !== me) s.t = Math.max(0, s.m.hit - (n > 2 ? .24 : .18) * s.v); // у чужого замаха часть времени уже ушла в сети
+  if (h || n > 2) setTimeout(() => fSlash(a, n, h), Math.max(0, hitWait(a) - 70)); if (a === me || a.g.position.distanceTo(me.g.position) < 20) sfx(wCls(h) === 'heavy' ? 'thud' : 'swish', a.g.position);
 }
 function fDown() { FT.down = performance.now(); FT.chg = 0; }
 function fUp() { const c = FT.chg; FT.down = FT.chg = 0; if (!me) return; if (c) { if (me.mo?.m?.name.startsWith('charge')) stopMove(me); if (performance.now() - c > 260) fHit(true); } }
@@ -6637,6 +6658,8 @@ function fSlash(a, n, h) {
 function fStep(dt, now) { // раз в кадр
   for (const s of slashM) if (s.on) { s.t += dt; const u = s.t / s.d; if (u >= 1) { s.on = 0; scene.remove(s.m); continue; } const N = 28, e = Math.max(1, Math.ceil(N * Math.min(1, u * 2))), b = Math.min(e - 1, Math.floor(N * Math.max(0, u * 2 - 1))); if (s.dir > 0) { s.i0 = b; s.i1 = e; } else { s.i0 = N - e; s.i1 = N - b; } s.m.material.opacity = .85 * (1 - u * u); }
   if (!me) return; fNear(now);
+  if (FT.face && !fp && now < FT.faceT) { const p = me.g.position, q = FT.face.g.position; me.g.rotation.y = wrap(me.g.rotation.y + wrap(Math.atan2(q.x - p.x, q.z - p.z) - me.g.rotation.y) * (1 - Math.exp(-dt * 26))); } else FT.face = null;
+  if (FT.down && !(keys.KeyF || PAD.hit || FT.btn)) { FT.down = 0; if (FT.chg) { FT.chg = 0; if (me.mo?.m?.name.startsWith('charge')) stopMove(me); } } // кнопку уже отпустили — сильный удар не копим
   if (FT.near && now > FT.tipT && canBlock() && me.hand && FT.near.g.position.distanceTo(me.g.position) < 9) { // первые три боя подсказываем управление
     let k = 0; try { k = +localStorage.getItem('isle-fight') || 0; localStorage.setItem('isle-fight', k + 1); } catch (e) { k = 9; } FT.tipT = k < 3 ? now + 6e5 : 1e15;
     if (k < 3) toast(PAD.on ? 'Удержи удар — сильная атака. Левый курок — блок. Коротко «бег» — перекат' : touch ? 'Удержи «Удар» — сильная атака. «Блок» в самый момент удара оглушит врага' : 'Удержи F — сильная атака. ПКМ — блок, в самый момент удара он оглушит врага. Дважды A или D — перекат');
@@ -6688,8 +6711,7 @@ function fightMsg(m) {
   if (k === 'pko') { const o = mobs.get(m.id); if (o) { o.st = 7; sfx('dull', o.g.position); } return; }
   if (k === 'pup2') { const o = mobs.get(m.id); if (o) { burst(o.g.position.x, o.g.position.y + 1, o.g.position.z, { kind: 'g', ch: '♥', colors: ['#ff5d8f', '#ffd166'], n: 8, sp: 1, up: 2, g: 1, life: 1.2 }); sfx('gem', o.g.position); } return; }
   const a = avatarById(m.id); if (!a) return; const p = a.g.position;
-  if (k === 'atk') { const s = act(a, m.n === 4 ? 'heavyatk' : 'atk' + m.n, Math.max(.26, Math.min(.66, WCD[m.h] / 1000)) * (m.n > 2 ? 1.3 : 1.05)); if (s) s.t = Math.max(0, s.m.hit - (m.n > 2 ? .17 : .12) * s.v); // замах уже сыграла сеть — до удара остаётся чуть-чуть
-    if (m.h || m.n > 2) setTimeout(() => fSlash(a, m.n, m.h), Math.max(0, hitWait(a) - 70)); if (a === me || p.distanceTo(me.g.position) < 20) sfx(wCls(m.h) === 'heavy' ? 'thud' : 'swish', p); return; }
+  if (k === 'atk') { if (a === me && now - FT.pred < 1500) { FT.cb = m.n === 4 ? 0 : m.n; return; } fSwing(a, m.n, m.h); return; }
   if (k === 'blk') { if (a !== me) a.blk = !!m.v; else if (!m.v && FT.blk && now - FT.blk > 400) { FT.blk = 0; a.blk = false; } return; }
   if (k === 'pry') { const ry = a.g.rotation.y; act(a, 'parry', .34); sfx('hit', p); burst(p.x + Math.sin(ry) * .8, p.y + 1.2, p.z + Math.cos(ry) * .8, { kind: 'g', ch: '✦', colors: ['#fff', '#7af0ff', '#ffe08a'], n: 16, sp: 4.5, up: 2, g: 6, life: .45, size: .42 }); floatAt(p.x, p.y + 2.6, p.z, 'Отбив!', '#7af0ff'); if (a === me) rumble(90, .3, .9); return; }
   if (k === 'bhit') { const ry = a.g.rotation.y; sfx('dull', p); burst(p.x + Math.sin(ry) * .7, p.y + 1.1, p.z + Math.cos(ry) * .7, { kind: 'g', ch: '•', colors: ['#fff', '#cfd8ff'], n: 5, sp: 2, up: 1, g: 7, life: .35, size: .3 }); return; }
@@ -7039,8 +7061,8 @@ $('acts').onclick = e => { const a = e.target.closest('button')?.dataset.a; if (
 let holdT = null;
 const stopHold = () => { if (holdT) { clearInterval(holdT); holdT = null; } };
 for (const [id, fn, bfn] of [['actBtn', () => me && (me.cuffedBy ? net({ t: 'struggle' }) : openMenu()), () => buildAim(false)], ['hitBtn', strike, () => buildAim(true)], ['throwBtn', throwForward, openPalette], ['jumpBtn', jump]]) {
-  $(id).addEventListener('pointerdown', e => { e.preventDefault(); if (build.on && bfn) { bfn(); if (id !== 'throwBtn') { stopHold(); holdT = setInterval(() => { if (!build.on) return stopHold(); const [ax, ay] = aimNdc(); buildClick(ax, ay, id === 'hitBtn', true); }, 260); } } else fn(); });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, () => { stopHold(); if (id === 'hitBtn' && FT.down) fUp(); });
+  $(id).addEventListener('pointerdown', e => { e.preventDefault(); if (build.on && bfn) { bfn(); if (id !== 'throwBtn') { stopHold(); holdT = setInterval(() => { if (!build.on) return stopHold(); const [ax, ay] = aimNdc(); buildClick(ax, ay, id === 'hitBtn', true); }, 260); } } else { if (id === 'hitBtn') FT.btn = true; fn(); } });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, () => { stopHold(); if (id === 'hitBtn') { FT.btn = false; if (FT.down) fUp(); } });
 }
 
 // ================= ввод =================
@@ -7115,7 +7137,7 @@ addEventListener('keydown', e => {
   if (K[e.code]) K[e.code]();
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyF') fUp(); if (e.code === 'KeyQ' && FT.blk) fBlk(false); });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (FT.blk) fBlk(false); FT.down = FT.chg = 0; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (FT.blk) fBlk(false); FT.btn = false; FT.down = FT.chg = 0; if (me?.mo?.m?.name.startsWith('charge')) stopMove(me); });
 
 const stick = { id: null, x: 0, y: 0 }; let drag = null;
 const cv = renderer.domElement;
@@ -7127,7 +7149,7 @@ cv.addEventListener('pointerdown', e => {
   if (document.body.classList.contains('chatOpen')) document.body.classList.remove('chatOpen');
   if (!(touch && e.clientX < innerWidth / 2)) { if (menu) { closeMenu(); return; } if (performance.now() - menuOff < 220) return; } // клик мимо меню только закрывает его
   if (document.pointerLockElement === cv) { // мышь захвачена: клик — действие в центр экрана
-    if (e.button === 2 && canBlock()) fBlk(true); else useClick(0, 0, e.button === 2);
+    if (e.button === 2 && canBlock()) fBlk(true); else { FT.btn = e.button === 0; useClick(0, 0, e.button === 2); }
     return;
   }
   mouseNdc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
@@ -7161,7 +7183,7 @@ addEventListener('pointermove', e => {
 });
 document.addEventListener('mousemove', e => { if (document.pointerLockElement === cv) { camYaw -= e.movementX * .0025 * SET.sens; fpPitch = clamp(fpPitch - e.movementY * .0025 * SET.sens * (SET.inv ? -1 : 1), -1.4, 1.4); } });
 const endPtr = e => {
-  if (e.pointerType !== 'touch') { if (e.button === 2 && FT.blk) fBlk(false); if (e.button === 0 && FT.down) fUp(); }
+  if (e.pointerType !== 'touch') { if (e.button === 2 && FT.blk) fBlk(false); if (e.button === 0) { FT.btn = false; if (FT.down) fUp(); } }
   if (build.paint && build.paint.id === e.pointerId) build.paint = null;
   if (stick.id === e.pointerId) { stick.id = null; stick.x = stick.y = 0; $('stick').style.display = 'none'; $('knob').style.transform = ''; }
   if (drag && drag.id === e.pointerId) {
@@ -10164,7 +10186,7 @@ function frame(now) {
     { let n = 0; for (const k of blkSortQ) { blkSortQ.delete(k); rebuildBlocks(k, true); if (++n > 3) break; } }
     stepDoors(dt); stepHouseDoors(dt);
     blkDirty.clear(); stepEl(dt);
-    stepLights(dt);
+    stepLights(dt); stepLit(dt);
     for (const o of mobs.values()) { o.g.matrixWorldAutoUpdate = o.g.visible; if (o.g.visible) shadowLod(o.g, camera.position.distanceToSquared(o.g.position)); }
     for (const a of others.values()) if (a.g.visible) shadowLod(a.g, camera.position.distanceToSquared(a.g.position));
     cullGrass(); cullStill(); stepBend(); for (const [k, t] of bushRe) if (performance.now() > t) { bushRe.delete(k); if (chunks.has(k)) grassRe.add(k); } for (const k of grassRe) { grassRe.delete(k); rebuildTreeChunk(...k.split(',').map(Number)); break; }

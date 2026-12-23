@@ -1177,7 +1177,8 @@ class Room {
       }
       case 'hit': { // удар: зомби, игрок-зомби; зомби-игрок кусает
         const WP = WEAPON[this.hasTool(me, me.hand) && WEAPON[me.hand] ? me.hand : ''];
-        if (locked || me.riding || !cool('hit', WP[2])) return;
+        if (locked || me.riding || now - (me.cd.hit || 0) < WP[2] - 80) return; // сеть доставляет удары неровно: чуть раньше срока — не потеря
+        me.cd.hit = Math.max(now, (me.cd.hit || 0) + WP[2]);
         const C = this.fCombo(me, !!m.h, now, WP[2]); if (!C) return;
         if (num(m.ry, -10, 10) !== null) me.ry = wrap(m.ry);
         const fx = Math.sin(me.ry), fz = Math.cos(me.ry);
@@ -1195,14 +1196,18 @@ class Room {
           return;
         }
         let best = null, bp = null, bd = WP[1];
-        for (const mob of this.mobs.values()) { const rad = mob.rad || 0, d = front(mob.x, mob.z, bd + rad); if (d && Math.abs(mob.y - me.y) < 2 + rad && !mob.rider && !mob.car) { bd = Math.max(.01, d - rad); best = mob; } }
-        for (const p of this.players.values()) { if (p === me || p.role !== 8) continue; const d = front(p.x, p.z, bd); if (d) { bd = d; bp = p; best = null; } }
+        // Кого бьём: сначала того, в кого целится игрок, потом врага перед собой и только потом зверя прямо по курсу. Питомцев, машины и жителей не задеваем
+        const cosTo = q => { const x = q.x - me.x, z = q.z - me.z, d = Math.hypot(x, z); return d < .6 ? 1 : (x * fx + z * fz) / d; }, gap = q => Math.hypot(q.x - me.x, q.z - me.z) - (q.rad || 0);
+        const bad = q => HOST.has(q.kind) || q.kind === 40 || q.thief || q.rage > now, can = q => !q.owner && !q.rider && !q.car && !isVeh(q.kind) && (q.kind !== 11 || q.thief) && Math.abs(q.y - me.y) < 2 + (q.rad || 0);
+        const tg = m.tg ? this.mobs.get(m.tg | 0) : null; if (tg && can(tg) && gap(tg) < WP[1] + (bad(tg) ? 1.2 : .4) && cosTo(tg) > .1) { best = tg; bd = Math.max(.01, gap(tg)); }
+        for (const foe of m.tg === -1 ? [true] : [true, false]) if (!best) for (const q of this.mobs.values()) if (can(q) && bad(q) === foe && gap(q) < bd && cosTo(q) > (foe ? 0 : .6)) { best = q; bd = Math.max(.01, gap(q)); }
+        for (const p of this.players.values()) { if (p === me || p.role !== 8 || cosTo(p) < .2) continue; const d = front(p.x, p.z, bd); if (d) { bd = d; bp = p; best = null; } }
         const tx = bp ? bp.x : best ? best.x : 0, tz = bp ? bp.z : best ? best.z : 0, dx = tx - me.x, dz = tz - me.z, d = Math.hypot(dx, dz) || 1;
         const mul = me.role === 3 ? 1.6 : me.role === 18 ? 1.35 : 1, dmg = Math.round(WP[0] * mul);
         if (bp) this.hurt(bp, Math.round(dmg * .9 * C.mul), dx / d, dz / d, 'hit', 1.5 * WP[3] * C.kb);
         else if (best) { this.fStrike(me, best, dmg, C, dx / d * WP[3], dz / d * WP[3]); this.wpn(me, best, dmg, dx / d, dz / d); }
         if (bp || best) this.wear(me);
-        if (C.wide) for (const mob of [...this.mobs.values()]) if (mob !== best && (HOST.has(mob.kind) || mob.kind === 40) && Math.abs(mob.y - me.y) < 2.2) { const dd = front(mob.x, mob.z, WP[1] + (mob.rad || 0)); if (dd) { const ex = (mob.x - me.x) / dd, ez = (mob.z - me.z) / dd; this.fStrike(me, mob, dmg, C, ex * WP[3], ez * WP[3], C.wide); } }
+        if (C.wide) for (const mob of [...this.mobs.values()]) if (mob !== best && bad(mob) && can(mob) && cosTo(mob) > .1) { const dd = front(mob.x, mob.z, WP[1] + (mob.rad || 0)); if (dd) { const ex = (mob.x - me.x) / dd, ez = (mob.z - me.z) / dd; this.fStrike(me, mob, dmg, C, ex * WP[3], ez * WP[3], C.wide); } }
         if (me.hand === 'hammer') { // молот: ударная волна по всем рядом
           this.broadcast({ t: 'fx', k: 'dust', x: me.x + fx * 1.5, y: me.y + .2, z: me.z + fz * 1.5 });
           for (const mob of this.mobs.values()) if (mob !== best && (HOST.has(mob.kind) || mob.min)) { const dd = front(mob.x, mob.z, WP[1]); if (dd) { const ex = mob.x - me.x, ez = mob.z - me.z, el = Math.hypot(ex, ez) || 1; this.damageMob(mob, Math.round(dmg * .6), me, ex / el * 2, ez / el * 2); } }
