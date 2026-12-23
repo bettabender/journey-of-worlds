@@ -2428,7 +2428,6 @@ const ballPred = new THREE.Vector3(), spinAxis = new THREE.Vector3();
 // ================= аватары =================
 const AG = { torso: new THREE.CapsuleGeometry(.36, .5, 4, 10), belly: new THREE.SphereGeometry(.26, 10, 8), head: new THREE.SphereGeometry(.34, 14, 10), eye: new THREE.SphereGeometry(.055, 8, 6),
   cheek: new THREE.CircleGeometry(.05, 10), arm: new THREE.CapsuleGeometry(.1, .32, 3, 6), leg: new THREE.CapsuleGeometry(.12, .2, 3, 6) };
-const FACE = { smile: new THREE.TorusGeometry(.06, .011, 4, 10, Math.PI * .8).rotateZ(-Math.PI * .9).rotateX(-.28), open: new THREE.SphereGeometry(.05, 10, 8).scale(1, 1, .5), brow: new THREE.BoxGeometry(.085, .018, .02), dark: new THREE.MeshBasicMaterial({ color: 0x6a1c34 }) };
 const GM = { gold: lam(0xffc93c), pink: lam(0xff8fa3), yel: lam(0xffe08a), navy: lam(0x23336b), black: lam(0x1a1424), sack: lam(0x9a7a4a), white: lam(0xffffff), red: lam(0xe8343a),
   orange: lam(0xff8a2a), straw: lam(0xe8c46a), brown: lam(0x7a4a2a), gray: lam(0x8a8a9a), green: lam(0x4f9a4a), purple: lam(0x6a3aa8), carrot: lam(0xff8a2a), glass: new THREE.MeshPhongMaterial({ color: 0xc8f0ff, transparent: true, opacity: .25, shininess: 100 }) };
 function addHat(h, hat, col) {
@@ -2450,6 +2449,7 @@ function addHat(h, hat, col) {
 function joint(pivot, y) { const j = new THREE.Group(), hold = new THREE.Group(); j.position.y = y; hold.position.y = -y; j.add(hold); pivot.add(j); j.hold = hold; return j; }
 const halves = new WeakMap(); // геометрия → половинки по высоте сгиба
 function halfGeo(geo, y) {
+  if (geo.cut) return geo.cut; // руки и ноги героев уже разделены, с круглым суставом
   let m = halves.get(geo); if (!m) halves.set(geo, m = new Map()); const k = Math.round(y * 200); let h = m.get(k); if (h) return h;
   const src = geo.index ? geo.toNonIndexed() : geo, P = src.attributes.position, n = P.count;
   h = [1, -1].map(side => { // сторона: 1 — верх, -1 — низ; у сгиба половинки чуть заходят друг в друга
@@ -2465,32 +2465,32 @@ function bendLimbs(a) { // режем руки, ноги и одежду на н
         if (Math.abs(m.quaternion.x) > .01 || Math.abs(m.quaternion.z) > .01) { if (m.position.y < y) { dst.add(m); j.cut.push(m); } continue; } // наклонённая деталь целиком уходит вниз
         if (m.isMesh) { if (m.userData.full) m.geometry = m.userData.full; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); if (m.geometry.boundingBox.min.y >= q) continue;
           const [up, low] = halfGeo(m.geometry, q), c = m.clone(false); c.userData = { half: 1 }; c.geometry = low; m.userData.full = m.geometry; m.geometry = up; dst.add(c); j.cut.push(c); }
-        else if (m.children.length) { const g = m.clone(false); g.userData = { half: 1 }; dst.add(g); j.cut.push(g); each(m, g, q); } } };
+        else if (m.children.length) { const g = m.clone(false); g.userData = { half: 1 }; m.low = g; dst.add(g); j.cut.push(g); each(m, g, q); } } };
     each(pv, j.hold, j.position.y); });
 }
 function sideArms(a) { // с какой стороны рука с предметом: по умолчанию правая
-  const q = a.lh ? 1 : -1; a.hs = q; a.arms.forEach((p, i) => { p.position.x = Math.abs(p.position.x) * (i ? q : -q); }); a.toolG.scale.x = a.handG.scale.x = a.toolBody.scale.x = q;
+  const q = a.lh ? 1 : -1; if (a.H && a.hs !== q) return restyle(a); // рукава и перчатки левой и правой руки разные
+  a.hs = q; a.arms.forEach((p, i) => { p.position.x = Math.abs(p.position.x) * (i ? q : -q); }); a.toolG.scale.x = a.handG.scale.x = a.toolBody.scale.x = q;
 }
 function makeAvatar(p, preview = false) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const mB = lam(0xffffff), mL = lam(0xffffff), mD = lam(0xffffff);
-  if(!preview)for(const m of [mB,mL,mD])addLampFill(m,'avatar');
-  const torso = part(body, AG.torso, mB, 0, .78, 0);
-  const belly = part(body, AG.belly, mL, 0, .72, .22); belly.scale.set(1, 1.2, .5);
-  const hd = new THREE.Group(); hd.position.y = 1.5; body.add(hd);
-  part(hd, AG.head, mL, 0, 0, 0);
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0x2a1240 }), eyes = new THREE.Group(); eyes.position.set(0, .05, .315); hd.add(eyes);
-  const cheekM = new THREE.MeshLambertMaterial({ color: 0xff8fa3, emissive: 0x5a2030 });
-  for (const x of [-.12, .12]) { part(eyes, AG.eye, eyeM, x, 0, 0); const ch = new THREE.Mesh(AG.cheek, cheekM); ch.position.set(x * 1.6, -.05, .3); ch.lookAt(x * 4, -.05, 2); hd.add(ch); }
-  const arms = []; for (const x of [-.46, .46]) { const pv = new THREE.Group(); pv.position.set(x, 1.08, 0); part(pv, AG.arm, mB, 0, -.24, 0); body.add(pv); arms.push(pv); }
-  const legs = []; for (const x of [-.17, .17]) { const pv = new THREE.Group(); pv.position.set(x, .4, 0); part(pv, AG.leg, mD, 0, -.2, 0); body.add(pv); legs.push(pv); }
-  const face = new THREE.Group(); hd.children[0].add(face); // рот и брови — на самой голове, поворачиваются вместе с ней
-  const smile = part(face, FACE.smile, eyeM, 0, -.075, .322), mouth = part(face, FACE.open, FACE.dark, 0, -.115, .315), brows = [-1, 1].map(x => part(face, FACE.brow, eyeM, x * .12, .155, .3));
+  // mB красит всё тело сразу: mL и mD хранят второй и третий цвет героя
+  const mB = lam(0xffffff, { vertexColors: true }), mL = lam(0xffffff), mD = lam(0xffffff);
+  if (!preview) addLampFill(mB, 'avatar');
+  Heroes.skinMat(mB, mL.color, mD.color);
+  const none = NO_GEO, torso = part(body, none, mB, 0, 0, 0), hd = new THREE.Group(); hd.position.y = 1.5; body.add(hd);
+  // в голове всегда пять постоянных детей: череп, глаза, рот с бровями, волосы и уши, шапка
+  part(hd, none, mB, 0, 0, 0);
+  const eyeM = Heroes.eyeMat(new THREE.MeshBasicMaterial({ color: 0x2a1240, vertexColors: true })), eyes = new THREE.Group(); hd.add(eyes); part(eyes, none, eyeM, 0, 0, 0).castShadow = false;
+  const face = new THREE.Group(), mouthG = new THREE.Group(), hairG = new THREE.Group(), hatG = new THREE.Group(); face.add(mouthG); hd.add(face, hairG, hatG);
+  const arms = []; for (const x of [-.4, .4]) { const pv = new THREE.Group(); pv.position.set(x, 1.08, 0); part(pv, none, mB, 0, 0, 0); body.add(pv); arms.push(pv); }
+  const legs = []; for (const x of [-.17, .17]) { const pv = new THREE.Group(); pv.position.set(x, .4, 0); part(pv, none, mB, 0, 0, 0); body.add(pv); legs.push(pv); }
+  const smile = part(mouthG, Heroes.FACE.smile, eyeM, 0, -.075, 0), mouth = part(mouthG, Heroes.FACE.open, eyeM, 0, -.115, 0), brows = [-1, 1].map(x => part(face, none, mB, x * .14, .155, .3));
   for (const m of [smile, mouth, ...brows]) m.castShadow = false; mouth.visible = false;
-  const hatG = new THREE.Group(); hatG.position.y = .28; hd.add(hatG); addHat(hatG, p.hat | 0, new THREE.Color(p.color));
+  hatG.position.y = .28; addHat(hatG, p.hat | 0, new THREE.Color(p.color));
   const roleG = new THREE.Group(), skinG = new THREE.Group(), handG = new THREE.Group(), accG = new THREE.Group(); body.add(roleG, skinG, accG); const elbows = arms.map(p => joint(p, -.25)), knees = legs.map(p => joint(p, -.2)); handG.position.y = -.5; elbows[1].hold.add(handG);
   const toolG = new THREE.Group(), toolBody = new THREE.Group(), feetG = new THREE.Group(), propG = new THREE.Group(); toolG.position.y = -.5; elbows[1].hold.add(toolG); body.add(toolBody); g.add(feetG, propG);
-  const a = { face, smile, mouth, brows, turn: 0, id: p.id, name: p.name, color: p.color, g, body, torso, belly, hd, tS: new THREE.Vector3(1, 1, 1), eyes, eyeM, arms, legs, elbows, knees, lh: !!p.lh, hatG, roleG, skinG, handG, accG, preview, worn: outfit(p.worn || [p.acc]), lvl: p.lvl || 1, toolG, toolBody, feetG, propG, propK: -1, hand: p.hand || '', mB, mL, mD, tag: null,
+  const a = { face, mouthG, hairG, smile, mouth, brows, browY: .155, glowM: glowMat, shineM: shineMat, turn: 0, id: p.id, name: p.name, color: p.color, g, body, torso, hd, tS: new THREE.Vector3(1, 1, 1), eyes, eyeM, arms, legs, elbows, knees, lh: !!p.lh, hatG, roleG, skinG, handG, accG, preview, worn: outfit(p.worn || [p.acc]), lvl: p.lvl || 1, toolG, toolBody, feetG, propG, hatK: p.hat | 0, propK: -1, hand: p.hand || '', mB, mL, mD, tag: null,
     target: { x: p.x, y: p.y || 0, z: p.z, ry: p.ry || 0 }, mv: 0, spd: 0, bubble: null, bubbleT: 0, emote: 0, emoteT: 0, sit: false, phase: Math.random() * 6, seed: Math.random() * 100,
     role: p.role | 0, wanted: p.wanted | 0, gems: p.gems | 0, cuffedBy: p.cuffedBy | 0, jailed: !!p.jailed, riding: p.riding | 0, clan: p.clan || 0, skin: p.skin | 0,
     chain: null, fish: null, kx: 0, kz: 0, captive: 0, squash: 0, blinkT: 2, flash: 0, baseEm: 0 };
@@ -2499,176 +2499,59 @@ function makeAvatar(p, preview = false) {
   if (p.sleep) { restAvatar(a, true); a.sleepT = 1; }
   return a;
 }
-const SG = { boxT: new THREE.BoxGeometry(.74, 1.05, .58), boxH: new THREE.BoxGeometry(.62, .6, .6), boxA: new THREE.BoxGeometry(.2, .55, .2).translate(0, 0, 0), boxL: new THREE.BoxGeometry(.26, .42, .26),
-  blob: new THREE.SphereGeometry(.62, 18, 14), pump: new THREE.SphereGeometry(.38, 12, 8).scale(1.15, .9, 1.1) };
-// Радиусы головы по X/Y/Z, вынос морды и запас для спины.
-// У остальных скинов базовая голова, размеры туловища берутся из tS.
-const skinFit = {
-  1:[.32,.31,.31,.32], 2:[.36,.35,.36,.38], 3:[.36,.36,.36,.37],
-  4:[.5,.52,.5,.5,.56], 5:[.34,.34,.34,.34,.43], 9:[.34,.34,.34,.36],
-  10:[.34,.34,.34,.34,.5], 11:[.32,.31,.31,.32], 12:[.36,.35,.34,.38],
-  13:[.34,.34,.34,.36], 14:[.62,.42,.6,.6,.62], 16:[.35,.31,.44,.56,.48],
-  17:[.36,.35,.35,.35], 18:[.33,.32,.32,.36,.51], 19:[.36,.36,.36,.39],
-  20:[.44,.35,.42,.43], 21:[.4,.46,.38,.38], 23:[.36,.36,.35,.37],
-  24:[.35,.35,.43,.49,.5], 25:[.35,.35,.35,.35,.46], 26:[.38,.35,.36,.38],
-  27:[.36,.35,.36,.35,.48], 29:[.34,.34,.34,.34,.39], 30:[.35,.35,.36,.35,.46],
-  31:[.41,.3,.36,.37], 32:[.36,.35,.39,.36,.47], 33:[.34,.35,.34,.35,.47],
-  34:[.34,.34,.34,.39,.43], 35:[.35,.35,.34,.36], 36:[.34,.34,.34,.36,.43],
-  37:[.34,.34,.34,.35,.49], 39:[.34,.34,.34,.4,.49], 40:[.34,.34,.34,.4], 42:[.34,.34,.34,.4,.5], 43:[.415,.397,.415,.4], 45:[.39,.39,.39,.395]
-};
-function fitBody(a, roleHat, headSlot) {
-  const s = a.skin, blob = s === 14, cube = s === 1 || s === 11;
-  const [rx, ry, rz, face, back = 0] = skinFit[s] || [.34,.34,.34,.34];
-  const wide = blob ? .62 : cube ? .38 : Math.max(.36 * a.tS.x, s === 27 ? .54 : 0);
-  const deep = blob ? .62 : cube ? .3 : Math.max(.36 * a.tS.z, s === 27 ? .465 : 0);
-  a.belly.position.z = deep - .08;
-  if (s === 13) a.belly.scale.set(1.02, 1.53, .59);
-  const front = Math.max(deep, a.belly.visible ? a.belly.position.z + .26 * a.belly.scale.z : 0, [4,9,25,26,35].includes(s) ? .425 : 0);
-  const using = slot => a.worn.some(k => ACC[k].slot.split('+').includes(slot));
-  const covered = using('body');
-  a.chest = front + (covered ? .065 : 0);
-  a.fit = { rx, ry, rz, face, wide, deep, front, back: Math.max(back, deep), blob, cube };
-  a.eyeScaleY = a.eyes.scale.y;
-  a.eyes.children.forEach((e,i) => { e.position.x = (i ? 1 : -1) * (s === 16 ? .139 : .12); });
-  a.eyes.position.z = Math.max(a.eyes.position.z, ({2:.377,14:.565,16:.555,19:.345,21:.355,24:.466,31:.35})[s] || 0);
-  for (const cheek of a.hd.children.slice(2,4)) {
-    cheek.visible = ![1,4,11,14,16,18,20,22,23,24,31,53,55,61,64,65,68,69].includes(s);
-    cheek.position.z = rz * .85;
-  }
-  for (const [i, ar] of a.arms.entries()) {
-    ar.position.x = (i ? 1 : -1) * (wide + Math.min(.09, ar.children[0].scale.x * .075) + (covered ? .017 : 0));
-    const arm = ar.children[0]; arm.visible = !blob;
-    if ((a.hand || a.handG.children.length) && i === 1 && arm.scale.y < 1) arm.scale.y = 1;
-    if (covered && !blob) {
-      arm.scale.x = Math.max(arm.scale.x, 1.2); arm.scale.z = Math.max(arm.scale.z, 1.2);
-    }
-  }
-  // предмет в руке: у кисти; у скинов без рук — прижат к боку, а не висит в воздухе
-  a.toolG.position.set(blob ? -.16 : -.02, blob ? -.3 : -.5, blob ? .16 : .04);
-  a.hatG.position.set(0, ry - (cube || s === 16 ? .005 : .04), a.hd.children[0].position.z);
-  a.hatG.scale.set(rx / .34 * (cube || s === 16 ? 1.26 : 1), 1, rz / .34 * (cube || s === 16 ? 1.26 : 1));
-  // Натуральные уши и рога остаются на голове. Не прячем весь скин из-за шапки.
-  const fixedHead = headSlot && ![13,14,15,24].includes(s);
-  const hatsOn = !fixedHead && !(using('head') || a.worn.includes(8));
-  if (hatsOn && (roleHat || a.hatG.children.length)) {
-    if ([12,34,35,36,37].includes(s)) for (const p of a.hd.children.slice(5)) if (p.position.y >= .24) p.visible = false;
-    if ([5,10,16,19].includes(s)) for (const p of a.skinG.children) if (p.position.y > 1.65) p.visible = false;
-  }
-  a.hatG.visible = !roleHat && hatsOn;
-  a.skinG.visible = true;
-  const mount = a.roleHead = new THREE.Group(); a.hd.add(mount);
-  mount.position.set(0, ry - .34 + ((cube || s === 16) ? .084 : 0), a.hd.children[0].position.z);
-  mount.scale.set(rx / .34 * (cube ? 1.18 : 1), 1, rz / .34 * (cube ? 1.18 : 1));
-  mount.visible = hatsOn;
+const NO_GEO = new THREE.BufferGeometry(); NO_GEO.keep = true;
+// Мерки берутся из модели героя (Heroes): голова rx/ry/rz, лицо face, нос nose, туловище — сечение P по высоте.
+// Шапки, которые закрывают макушку: под ними прячутся чёлка, уши и рожки.
+const CAPS = new Set([26, 29, 30, 31, 32, 33, 34, 37, 38, 39, 42]), HATCAP = new Set([1, 4, 5, 6, 7, 8]);
+function fitBody(a, roleHat) {
+  const R = a.H, F = R.fit, { rx, ry, rz, blob, cube } = F, P = R.P, B = R.body, has = s => a.worn.some(k => ACC[k].slot.split('+').includes(s));
+  const covered = has('body'), hide = covered && !a.worn.includes(58), pants = has('legs'), feet = has('feet');
+  a.eyeScaleY = a.eyes.scale.y; a.restH = Math.max(.3, F.back + (covered ? .02 : -.015));
+  a.fit = { ...F, P, on: covered ? .04 : .016 }; a.chest = P.z(0, .88) + a.fit.on;
+  if (hide) { a.torso.geometry = R.bare.b; for (const o of a.skinG.children) if (o.userData.bd) o.visible = false; }
+  Heroes.limbs(a, hide || has('hands') && !(R.human && !(R.S.arm && R.S.arm.length > 1)), pants || feet); // под варежками свои рукава остаются, латы снимаются
+  a.arms.forEach((p, i) => { p.position.x = (i ? 1 : -1) * (F.hx + (covered ? .012 : 0)); }); a.legs.forEach((p, i) => { p.position.x = (i ? 1 : -1) * F.lx; });
+  a.toolG.position.set(blob ? -.16 : 0, blob ? -.3 : -.5, blob ? .16 : .04); // предмет в кисти; у скинов без рук — прижат к боку
+  const own = R.top || R.S.nohat, hatsOn = !own && !(has('head') || a.worn.includes(8)), cap = roleHat || HATCAP.has(a.hatK), k = cube ? 1.24 : 1;
+  a.hatG.position.set(0, ry - .04, 0); a.hatG.scale.set(rx / .34 * k, 1, rz / .34 * k); a.hatG.visible = !roleHat && hatsOn;
+  const capOn = a.worn.some(k => CAPS.has(k)) || (hatsOn && (roleHat || a.hatG.children.length > 0) && cap);
+  for (const o of a.hairG.children) o.visible = o.userData.hair ? !capOn : o.userData.top ? !has('head') : !(has('face') && R.S.mask);
+  const mount = a.roleHead = new THREE.Group(); a.hd.add(mount); mount.position.set(0, ry - .34 + (cube ? .05 : 0), 0); mount.scale.set(rx / .34 * k, 1, rz / .34 * k); mount.visible = hatsOn;
+  if (blob) for (const m of a.roleG.children) if (m.position.y <= 1.4) m.position.y *= .61;
   for (const m of [...a.roleG.children]) {
-    const p = m.position;
+    if (m.userData.fitted) continue;
+    const p = m.position, w = P.row(p.y)[1] + a.fit.on, z = P.z(0, p.y) + a.fit.on;
     if (p.y > 1.4) {
       p.y -= 1.5; mount.add(m);
-      if (a.role === 2) { p.y = .05 - mount.position.y; mount.visible = !using('face') && ![4,14,16,18,20].includes(s); }
-    } else if (p.z > .19) {
-      p.z += a.chest - .315 + (a.role === 17 && p.y > 1 ? .13 : 0);
-      if (using('neck') && p.y > 1) m.visible = false;
-      if ([5,17].includes(a.role) && a.worn.includes(6)) p.z -= .028;
-    } else if (p.z < -.2) {
-      p.z -= Math.max(0, a.fit.back - .34) + .05;
-      if (using('back')) m.visible = false;
-    } else {
-      m.scale.x *= wide / .36; m.scale.z *= (a.chest + .045) / .34;
-      if (a.role === 14 && p.x) p.x = wide + .22;
-    }
-    if (blob && m.parent === a.roleG) p.y *= .61;
-  }
-  if (covered) {
-    a.belly.visible = false;
-    if (!blob) a.torso.visible = false;
-    for (const p of a.skinG.children) if (p.position.y < 1.32 && p.position.z >= -.32 && Math.abs(p.position.x) < wide + .05) p.visible = false;
+      if (a.role === 2) { p.y = .05 - mount.position.y; mount.visible = !has('face') && a.eyes.visible && !blob; if (mount.visible) a.eyes.position.z = Math.max(a.eyes.position.z, .352 * rz / .34 * k + .006); }
+    } else if (p.z > .19) { p.z += z - .3; if (has('neck') && p.y > 1) m.visible = false; }
+    else if (p.z < -.2) { p.z -= P.row(p.y)[2] - .34 + a.fit.on; if (has('back')) m.visible = false; }
+    else { m.scale.x *= (w + .012) / .36; m.scale[Math.abs(m.rotation.x) > 1 ? 'y' : 'z'] *= (z + .012) / .36; if (a.role === 14 && p.x) p.x = w + .22; }
   }
 }
-function fitAccessory(a, ag, k) {
-  const { rx, ry, rz, face, wide, deep, front, back, blob, cube } = a.fit;
-  const parts = ag.children;
-  const xy = (wide + .025) / .385, zy = (front + .028) / .385;
-  if (k === 1 || k === 5 || k === 8) {
-    const group = new THREE.Group();
-    for (const m of a.hd.children.slice(a.accStart)) group.add(m);
-    a.hd.add(group);
-    if (k === 1) {
-      const fx = Math.max(rx / .34, a.eyes.scale.x), fy = Math.max(1, a.eyes.scale.y);
-      group.scale.set(fx, fy, rz / .34);
-      group.position.set(0, (a.skin === 31 ? .22 : a.eyes.position.y) - .05 * fy,
-        Math.max(face, a.eyes.position.z + .052) + .018 - .335 * group.scale.z);
-      for (const arm of group.children.slice(3)) {
-        const s = Math.sign(arm.position.x), reach = Math.max(.226, (rx + .02) / fx);
-        const length = (.335 * group.scale.z + group.position.z) / group.scale.z;
-        arm.rotation.y = 0; arm.position.set(s * reach,.05,.335 - length / 2);
-        arm.scale.z = length / .3;
-        part(group,new THREE.BoxGeometry(reach - .2,.019,.02),GM.black,s*(reach + .2)/2,.05,.335);
-      }
-    } else if (k === 5) {
-      group.scale.set((rx + .047) / .35, (ry + .045) / .38, Math.max(1, rz / .34));
-      group.position.z = a.hd.children[0].position.z;
-      if (cube || [1,4,6,9,17,18,21,25,28,32,33,37].includes(a.skin)) {
-        const band = group.children[0]; band.rotation.x = -.97; band.position.z -= .085;
-      }
-    } else {
-      const ring = group.children[0];
-      ring.scale.set((rx + .047) / .34, (rz + .047) / .34, 1.2);
-      ring.position.z = a.hd.children[0].position.z;
-      if (cube || a.skin === 16) {
-        ring.geometry = new THREE.BoxGeometry(.7,.7,.09);
-        ring.scale.set((rx+.015)/.35,(rz+.015)/.35,1.15);
-      }
-      for (const knot of group.children.slice(1)) knot.position.z = ring.position.z - rz - .066;
-      a.eyes.position.z = Math.max(a.eyes.position.z, ring.position.z + rz + .085);
-    }
-    return;
-  }
-  if ([2,3,4,15].includes(k)) {
-    ag.position.z = .34 - back - (a.chest - front) - ({2:.105,3:.23,4:.085,15:.035})[k];
-    ag.scale.x = xy;
-    if (k === 15 || [2,4].includes(k)) for (const p of a.skinG.children) if (p.position.z < -.32 && p.position.y < .8) p.visible = false;
-  } else if ([10,12,13].includes(k)) {
-    const shell = parts[0];
-    for (const ar of a.arms) ar.children[0].material = shell.material;
-    if (cube) shell.geometry = new THREE.BoxGeometry(.8, k === 13 ? 1.2 : 1.1, .8);
-    shell.scale.x = xy; shell.scale.z = zy;
-    if (blob) {
-      shell.geometry = new THREE.SphereGeometry(.665, 20, 12, 0, Math.PI * 2, 1.37, 1.61);
-      shell.scale.setScalar(1); shell.position.y = .62;
-    }
-    for (const m of parts.slice(1)) {
-      if (m.position.z > .1) {
-        m.position.z = (blob ? .67 : (k === 13 ? .41 : .39) * zy) + .019;
-        if (k === 10 && m.position.x) m.position.z -= .022;
-      } else if (m.position.x) m.position.x = Math.sign(m.position.x) * (wide + .105);
-      else m.scale.set(xy, zy, 1);
-      if (blob) { m.position.y *= .565; m.scale.y *= .5; }
-    }
-  } else if (k === 11) {
-    ag.scale.set(xy + .14, 1, (a.chest + .065) / .39);
-    if (blob) ag.position.y = -.12;
-  } else if ([6,7,9,14].includes(k)) {
-    for (const m of parts) {
-      if (m.position.z > .1) m.position.z += a.chest - .297 + ([5,17].includes(a.role) ? .078 : 0);
-      else {
-        const rad = k === 9 ? .27 : .3;
-        m.scale.set((wide + a.chest - front + .03) / rad, (a.chest + .022) / rad, 1);
-      }
-    }
-    if (blob) { ag.position.y = -.07; ag.scale.y = .61; }
-  }
-}
-function shapeReset(a) {
-  const hm = a.hd.children[0];
-  a.torso.geometry = AG.torso; a.torso.position.set(0, .78, 0); a.tS.set(1, 1, 1); a.torso.visible = true;
-  hm.geometry = AG.head; hm.material = a.mL; hm.scale.set(1, 1, 1); hm.position.set(0, 0, 0); hm.visible = true;
-  a.belly.visible = true; a.belly.scale.set(1, 1.2, .5); a.belly.material = a.mL;
-  for (const ar of a.arms) { ar.visible = true; ar.children[0].geometry = AG.arm; ar.children[0].scale.set(1, 1, 1); ar.children[0].material = a.mB; }
-  for (const l of a.legs) { l.visible = true; l.children[0].geometry = AG.leg; l.children[0].scale.set(1, 1, 1); l.children[0].material = a.mD; }
-  a.flames = null;
-  a.hd.position.y = 1.5; a.eyes.position.set(0, .05, .315); a.eyes.scale.set(1, 1, 1); a.eyes.visible = true; a.float = 0;
-  for (const m of [a.mB, a.mL, a.mD]) { m.transparent = false; m.opacity = 1; }
-  while (a.hd.children.length > 1 + 1 + 2 + 1) a.hd.remove(a.hd.children[a.hd.children.length - 1]);
+// Портной: выкройки по фигуре героя, общие для всей одежды
+function tailor(a, ag, id) {
+  const { wide, deep, back, rx, ry, rz, face, nose, blob, cube, P, on, as, ls } = a.fit, D = [-1, 1], ex = cube ? .7 : 1;
+  const headG = (dy = 0) => { const g = new THREE.Group(), k = cube ? 1.2 : 1; g.position.set(0, ry - .34 + dy + (cube ? .03 : 0), 0); g.scale.set(rx / .34 * k, 1, rz / .34 * k); a.hd.add(g); return g; };
+  const fs = Math.max(1, (a.H.eye.x || .14) / .122), faceG = () => { const g = new THREE.Group(); g.position.set(0, a.eyes.position.y - .05, 0); g.scale.x = fs; a.hd.add(g); return g; }, fz = Math.max(a.eyes.position.z + .03, face + .03), nz = Math.max(fz - .02, nose + .015);
+  // туловище: полуширина и полуглубина одежды на высоте y; su — то же для украшений поверх неё
+  const Y = y => blob ? .22 + (y - .44) * .55 : y, rad = (y, e = 0) => { const r = P.row(Y(y)); return [r[1] + .034 + e, r[2] + .032 + e]; }, su = (y, e = 0) => { const r = P.row(Y(y)); return [r[1] + on + e, r[2] + on + e]; };
+  const zz = ([w, d], x) => d * Math.pow(Math.max(.03, 1 - Math.pow(Math.min(1, Math.abs(x) / w), P.q)), 1 / P.q), at = (x, y, e = 0) => zz(rad(y, e), x), on1 = (x, y, e = 0) => zz(su(y, e), x);
+  const shell = (q, c, y0 = .46, y1 = 1.34, e = 0) => { // оболочка от y0 до y1; ворот закрыт, сверху не видно изнанку
+    const top = y1 === 1.34, L = P.rows.map(r => r[0]).filter(y => !blob && y > y0 + .03 && y < (top ? 1.2 : y1 - .03)), ys = blob ? Array.from({ length: 9 }, (_, i) => y0 + (y1 - y0) * i / 8) : [y0, ...L, ...(top ? [1.215, 1.24] : [y1])], n = 20;
+    const g = q.lathe(c, ys.map((y, i) => [top && i === ys.length - 1 ? .001 : 1, Y(y)]), n), v = g.geometry.attributes.position, m = ys.length;
+    for (let i = 0; i < v.count; i++) { const [w, d] = rad(ys[i % m], e), u = v.getX(i), h = v.getZ(i), f = 2 / P.q; v.setX(i, Math.sign(u) * Math.pow(Math.abs(u), f) * w); v.setZ(i, Math.sign(h) * Math.pow(Math.abs(h), f) * d); } return g; };
+  const hoop = (q, c, y, h, e = .008) => shell(q, c, y - h / 2, y + h / 2, e), dec = (q, c, x, y, w, h, t = .02, e = 0) => { const m = q.box(c, x, Y(y), at(x, y, e) + t / 2 - .004, w, h, t), s = .03, tilt = Math.atan2(at(x, y + s) - at(x, y - s), s * 2); m.rotation.order = 'YXZ'; if (!cube) m.rotation.y = Math.asin(clamp(x / rad(y)[0], -1, 1)) * .75; if (h > .06) m.rotation.x = -tilt; return m; };
+  const W = f => forge(ag, f), limb = (pv, f, d) => { a.limbs.push(forge(pv, (b, n, m) => f(b, n, m, d))); return a.limbs.at(-1); };
+  const arms = f => { if (!blob) a.arms.forEach((p, i) => limb(p, f, i ? a.hs : -a.hs).scale.set(Math.max(.92, as), 1, Math.max(.92, as))); }, legs = f => { if (!blob && !a.float) a.legs.forEach((p, i) => limb(p, f, i ? 1 : -1).scale.set(Math.max(1, ls), 1, Math.max(1, ls))); };
+  const sleeve = (q, c, len = .5, r = .122) => { const t = len > .3; q.lathe(c, [[.001, .1], [r * .5, .092], [r * .88, .062], [r, .005], [r * (t ? .97 : 1.05), -len * .55], [r * (t ? .92 : 1.12), .02 - len]], 12); }, cuff = (q, c, y = -.42) => q.cyl(c, 0, y, 0, .122, .12, .065, false, 12);
+  const pants = (c, len = .3, q1 = 'b') => { W((b, n, m) => { if (!blob) { const q = q1 === 'm' ? m : b, ys = P.rows.map(r => r[0]).filter(y => y < .57); const g = q.lathe(c, [...ys, .57].map(y => [1, y]), 20), v = g.geometry.attributes.position, k = ys.length + 1; for (let i = 0; i < v.count; i++) { const r = P.row(v.getY(i)), f = 2 / P.q, u = v.getX(i), h = v.getZ(i); v.setX(i, Math.sign(u) * Math.pow(Math.abs(u), f) * (r[1] + .027)); v.setZ(i, Math.sign(h) * Math.pow(Math.abs(h), f) * (r[2] + .027)); } } });
+    legs((b, n, m) => (q1 === 'm' ? m : b).lathe(c, [[.09, .06], [.136, .01], [.136, -.1], [.132, .02 - len]], 12)); if (a.wearBody && ACC[id].slot === 'legs') ag.children.at(-1).visible = false; };
+  const bz = -(P.row(Y(.9))[2] + on), backG = (y = 0) => { const g = new THREE.Group(); g.position.set(0, blob ? y - .3 : y, bz); ag.add(g); return g; }, wingsOn = (y, f) => { a.wings = wingPair(backG(), blob ? y - .25 : y, -.02, f); };
+  const neck = (q, c, r, y = 1.14, tilt = 0) => { const yy = blob ? .62 : y - .02, [w, d] = blob ? su(1.14) : su(Math.min(1.1, y - .03)), g = q.band(c, 0, yy, 0, .34, r); g.rotation.x = Math.PI / 2 + tilt; g.scale.set((w + .004) / .34, (d + .004) / .34, 1); return g; }, ny = blob ? -.42 : 0;
+  // плащ: садится на плечи и спину, на изнанке свой цвет
+  const cloak = (c, c2, y0, flare, arc = 1.0) => { const R0 = Math.max(.3, P.row(Y(1.0))[1] + .03), z = R0 - (P.row(Y(.95))[2] + on) - .015; W(b => { b.cape(c, (1.16 + y0) / 2 + ny, 1.16 - y0, R0 - .03, R0 + flare, arc, z); b.cape(c2, (1.15 + y0) / 2 + ny, 1.14 - y0, R0 - .045, R0 + flare - .02, arc * .98, z); }); ag.children.at(-1).userData.back = true; return { R0, z }; };
+  return { D, ex, headG, fs, faceG, fz, nz, Y, rad, su, at, on1, shell, hoop, dec, W, limb, arms, legs, sleeve, cuff, pants, bz, backG, wingsOn, neck, ny, cloak, wide, deep, back, rx, ry, rz, face, blob, cube, as, ls };
 }
 // Неподвижные детали каждой модели объединяются один раз для всех игроков.
 const gearCache = new Map(), gearMat = lam(0xffffff, { vertexColors: true, side: THREE.DoubleSide });
@@ -2784,161 +2667,19 @@ function sculpt(g) {
     gem(c,x,y,z,r) { return put(new THREE.OctahedronGeometry(r),c,x,y,z); }
   };
 }
-function specialSkin(a, s, S) {
-  const {ball,box,cone,band,gem} = sculpt(a.hd), b = sculpt(a.skinG);
-  const dark = 0x332336, cream = 0xffefd6;
-  if (s === 38) {
-    S(0xff83ac,0xffc7cf,0xbd537f);
-    for (const d of [-1,1]) for (let j=-1;j<=1;j++) {
-      const x = d*(j ? .4 : .445), y = .05+j*.15;
-      ball(0xeb477f,x,y,0,.175,.057,.058).rotation.z = d*j*.68;
-      for (let i=0;i<3;i++) ball(0xff7196,x+d*(i*.04+.04),y+.065+(j*d*(d*i)*.032),0,.021,.055,.022).rotation.z=-d*.35;
-    }
-    for (const x of [-.14,0,.14]) b.ball(cream,x,.79+Math.abs(x),.41-Math.abs(x)*.25,.04);
-  } else if ([39,40,41,42].includes(s)) {
-    const [coat,face,feet] = {39:[0x65738a,0xaab5c2,0x353048],40:[0xa95d37,0xc58249,0x573628],41:[0x788da5,0xa9bbc9,0x394659],42:[0xb13923,0xe96532,0x452633]}[s];
-    S(coat,face,feet); a.belly.material = mat(s===40 ? 0xf6b377 : cream);
-    for (const d of [-1,1]) {
-      const ear = s===41 ? .172 : s===40 ? .069 : .11;
-      ball(coat,d*.253,.246,-.018,ear,ear,.095);
-      ball(s===40 ? feet : cream,d*.26,.25,.04,ear*.71,ear*.71,.052);
-      if (s===39 || s===42) {
-        ball(s===39 ? dark : cream,d*.146,.053,.272,.146,.094,.048).rotation.z=d*-.28;
-        ball(cream,d*.16,.169,.247,.091,.032,.031).rotation.z=d*-.29;
-        a.eyes.position.z=.337;
-        if(s===39) a.eyeM.color.set(0xffdb77);
-      }
-    }
-    if(s===41) ball(dark,0,-.045,.332,.076,.114,.064);
-    else {
-      ball(s===40?0x814031:cream,0,-.092,.317,s===40?.168:.122,.091,.088);
-      ball(dark,0,-.06,.4,.054,.037,.03);
-    }
-    if(s===39 || s===42) for(let j=0;j<6;j++)
-      b.ball(j%2?(s===39?feet:cream):coat,.055*j,.48+j*j*.012,-.366-.083*j,.137);
-  } else if (s === 43) {
-    S(0x6773d3,0x97e2fa,0xb7baff);
-    const cap = part(a.hd,new THREE.SphereGeometry(.418,16,10,0,Math.PI*2,0,Math.PI/2),lam(0x75eeff,{transparent:true,opacity:.8}),0,.081,0);
-    cap.scale.y=.74;
-    band(0xd3faff,0,.089,0,.41,.023).rotation.x=Math.PI/2;
-    for(let i=0;i<12;i++){
-      const t=i*Math.PI/6;
-      ball(i%2?0xa489ed:0x5ed6ec,Math.cos(t)*.373,-.04,Math.sin(t)*.373,.042,i%2?.13:.18,.046);
-      b.ball(i%2?0x6a8ce9:0xad91fc,Math.cos(t)*.3,.32,Math.sin(t)*.3,.057,.24,.062);
-    }
-    a.eyeM.color.set(0x26254d); a.eyes.position.z=.39;
-  } else if (s === 44) {
-    S(0x267869,0xb2e391,0x6d432e);
-    for (const d of [-1,1]) {
-      cone(0x865030,d*.208,.36,0,.055,.39,.021).rotation.z=-d*.36;
-      cone(0x865030,d*.322,.383,0,.035,.18,.012).rotation.z=-d*.93;
-      ball(0x76ce65,d*.338,.52,0,.118,.049,.043).rotation.z=d*.66;
-      ball(0x41a858,d*.34,.132,0,.145,.082,.063).rotation.z=d*.39;
-    }
-    gem(0xffd564,0,.2,.274,.063);
-    b.ball(0x137761,0,.78,.39,.139,.166,.026);
-    b.gem(0xffd15e,0,.78,.417,.093);
-  } else {
-    S(0x392863,0x211c4a,0x261645); a.eyeM.color.set(0x97fbff);
-    ball(0x443576,0,0,-.066,.389,.39,.36);
-    band(0x998fff,0,.008,.155,.323,.039).scale.y=.96;
-    for(let i=0;i<9;i++){
-      const t=i*.72;
-      gem(i%2?0xffdb77:0x83eeee,.269*Math.cos(t),.27*Math.sin(t),.208,i%3?.016:.035);
-    }
-    band(0xffc062,0,.31,0,.415,.018).rotation.set(1.38,.21,.45);
-    ball(0xf49777,-.394,.32,.115,.068);
-    b.gem(0x94f8ff,0,.84,.39,.105);
-  }
-}
 function extraDress(a, ag, id) {
-  const {wide,deep,back,front,rx,ry,rz,face,blob,cube} = a.fit;
-  const gold = 0xffbf47, ink = 0x342543, cream = 0xfff1d4;
-  if ([16,17,22].includes(id)) {
-    const group = new THREE.Group(); a.hd.add(group);
-    const h = sculpt(group);
-    if (id===16) {
-      const z = Math.max(a.eyes.position.z+.074,face+.046);
-      group.position.set(0,a.skin===31?.22:a.eyes.position.y,z);
-      group.scale.x=Math.max(1,rx/.34);
-      for(const d of [-1,1]) {
-        h.band(0xad6032,d*.131,0,0,.107,.026);
-        h.band(gold,d*.131,0,.016,.093,.012);
-        h.ball(0x214569,d*.131,0,0,.095,.095,.022);
-        h.ball(0x8beef5,d*.13-.022,.033,.024,.044,.013,.008).rotation.z=.62;
-        h.box(0x644032,d*.313,0,-z/2,.055,.07,z);
-        h.box(0x644032,d*.274,0,0,.116,.061,.041);
-      }
-      h.box(gold,0,0,0,.069,.032,.028);
-    } else if (id===17) {
-      group.position.y = Math.max(.58,ry+.19,[6,9,17,21,28,32,33,37,44].includes(a.skin)?1.05:0);
-      h.band(gold,0,0,0,.362,.024).rotation.x=1.44;
-      for(let j=0;j<5;j++)h.gem(j%2?cream:gold,.36*Math.sin(j*1.257),.048,.36*Math.cos(j*1.257),.058);
-    } else {
-      group.position.set(-rx*.48,ry*.87,rz*.62);group.rotation.z=.34;
-      for(const d of [-1,1]){
-        h.ball(0xe4366f,d*.108,0,0,.105,.094,.049);
-        for(const y of [-.038,.037])h.ball(cream,d*.125,y,.045,.014);
-        h.box(0xc42256,d*.055,-.093,-.012,.07,.155,.022).rotation.z=d*.28;
-      }
-      h.ball(0xff7897,0,0,.034,.054);
-    }
-    return;
-  }
-  const b = sculpt(ag), reach = a.chest + .062;
-  if (id===18 || id===24) {
-    ag.position.y=blob ? .66 : 1.17;
-    const loop = b.band(id===18?gold:0x1289a4,0,0,.018,.34,id===18?.016:.068);
-    loop.rotation.x=Math.PI/2+(id===18?.32:0);
-    loop.scale.set((wide+.06)/.34,(a.chest+.05)/.34,1);
-    if (id===18) {
-      b.band(gold,0,-.215,reach,.076,.017); b.gem(0x91f6ff,0,-.215,reach,.052);
-    } else {
-      for(let i=0;i<6;i++)b.box(i%2?cream:0x1387a6,.115,-.04-i*.057,reach,.137,.057,.042);
-      if (blob) ag.scale.y=.68;
-    }
-  } else if (id===19 || id===23) {
-    ag.position.set(0,blob?.68:.88,-back-(a.chest-front)-.105);
-    if(id===19) {
-      b.box(ink,0,0,0,.37,.45,.21);
-      for(const x of [-.177,.177]){
-        b.cone(0xc6d8ed,x,0,-.102,.124,.485,.124);
-        b.cone(0xed593e,x,.319,-.102,.129,.155,.024);
-        b.cone(ink,x,-.277,-.102,.127,.1,.085);
-        b.cone(0x55effa,x,-.379,-.102,.012,.143,.082);
-        b.cone(gold,x,0,-.102,.13,.087,.13);
-      }
-    } else {
-      a.wings=[];
-      for(const d of [-1,1]) {
-        const w = new THREE.Group(); ag.add(w);a.wings.push(w);
-        const q = sculpt(w);
-        for(const j of [-1,1]) {
-          q.ball(j===1?0x68e4e6:0x9b92f4,.46*d,.2+j*.24,0,.51,.133,.035).rotation.z=d*j*.54;
-          q.ball(0xe7fbff,.62*d,.206+j*.345,-.033,.22,.022,.01).rotation.z=d*j*.54;
-        }
-      }
-      b.gem(gold,0,.19,-.055,.128);
-    }
-  } else if (id===20) {
-    const shell = part(ag,cube ? new THREE.BoxGeometry(.8,1.1,.8) : blob ? new THREE.SphereGeometry(.665,20,12,0,Math.PI*2,1.37,1.61) : new THREE.CapsuleGeometry(.393,.438,4,14),mat(0x184977),0,blob?.62:.807,0);
-    if(!blob) shell.scale.set((wide+.034)/.39,1,(front+.028)/.39);
-    for(const d of [-1,1]) b.box(cream,d*.11,blob?.57:1.04,front+.066,.067,.31,.037).rotation.z=-d*.79;
-    for(const y of [.7,.828]) b.ball(gold,0,blob?y*.57:y,front+.07,.033);
-  } else {
-    ag.position.y=blob?.425:.566;
-    const belt = part(ag,new THREE.CylinderGeometry(1,1,.105,18,1,true),lam(0x743c30,{side:THREE.DoubleSide}),0,0,0);
-    belt.scale.set(wide+.044,1,Math.max(deep+.05,a.chest+.04));
-    if(id===21) {
-      b.box(gold,0,0,a.chest+.047,.172,.122,.041);
-      b.box(ink,0,0,a.chest+.073,.097,.072,.016);
-      for (const d of [-1,1]) b.ball(gold,.162*d,0,a.chest+.014,.022);
-    } else {
-      b.box(0xdf8639,.075,0,a.chest+.112,.322,.232,.124);
-      b.box(0x9f4f29,.075,.05,a.chest+.18,.345,.115,.042);
-      b.box(gold,.075,0,a.chest+.211,.064,.06,.026);
-    }
-  }
+  const { D, headG, fs, faceG, fz, nz, W, su, on1, neck, ny, Y, backG, shell, hoop, dec, at, rx, ry, blob } = tailor(a, ag, id), gold = 0xffbf47, ink = 0x342543, cream = 0xfff1d4;
+  if (id === 16) forge(faceG(), b => { for (const d of D) { b.band(0xad6032, d * .124, .05, fz, .1, .026); b.band(gold, d * .124, .05, fz + .016, .088, .012); b.ball(0x8beef5, d * .124 - .022, .083, fz + .012, .04, .013, .008).rotation.z = .62; const w = b.box(0x644032, d * (rx / fs + .004), .05, fz / 2 - .02, .03, .07, fz); w.rotation.y = 0; b.box(0x644032, d * (.21 + rx / fs) / 2, .05, fz - .02, Math.max(.03, rx / fs - .19), .06, .035); } b.box(gold, 0, .05, fz, .06, .032, .028); });
+  if (id === 17) { const g = new THREE.Group(); g.position.y = Math.max(.56, a.fit.top + .22); a.hd.add(g); forge(g, (b, n) => { n.band(0xffd75a, 0, 0, 0, .33, .022).rotation.x = 1.44; for (let j = 0; j < 5; j++) n.gem(j % 2 ? cream : gold, .33 * Math.sin(j * 1.257), .04, .33 * Math.cos(j * 1.257), .055); }); }
+  if (id === 22) { const g = new THREE.Group(); g.position.set(-rx * .55, ry * .86, a.fit.rz * .42); g.rotation.z = .42; a.hd.add(g); forge(g, b => { for (const d of D) { b.ball(0xe4366f, d * .108, 0, 0, .105, .094, .049); for (const y of [-.038, .037]) b.ball(cream, d * .125, y, .045, .014); b.box(0xc42256, d * .055, -.093, -.012, .07, .155, .022).rotation.z = d * .28; } b.ball(0xff7897, 0, 0, .034, .054); }); }
+  if (id === 18) W((b, n, m) => { neck(m, gold, .016, 1.14, .25); const y = .95 + ny, z = on1(0, .95) + .03; m.band(gold, 0, y, z, .076, .017); n.gem(0x91f6ff, 0, y, z, .05); });
+  if (id === 24) W(b => { neck(b, 0x1289a4, .07, 1.15); const z = on1(.13, .9) + .03; for (let i = 0; i < 7; i++) b.box(i % 2 ? cream : 0x1387a6, .13, 1.07 - i * .056 + ny, z, .14, .056, .045); });
+  if (id === 19) forge(backG(), (b, n) => { const y0 = .88; b.box(ink, 0, y0, -.12, .34, .43, .2); for (const x of [-.165, .165]) { b.cone(0xc6d8ed, x, y0, -.21, .115, .46, .115); b.cone(0xed593e, x, y0 + .3, -.21, .12, .15, .024); b.cone(ink, x, y0 - .265, -.21, .118, .09, .08); n.cone(0x55effa, x, y0 - .36, -.21, .012, .13, .076); b.cone(gold, x, y0, -.21, .121, .08, .121); } });
+  if (id === 23) { const g = backG(); a.wings = wingPair(g, blob ? .8 : 1.0, -.03, (b, n, m, d) => { for (const j of [-1, 1]) { b.ball(j === 1 ? 0x68e4e6 : 0x9b92f4, .46 * d, .02 + j * .2, 0, .51, .133, .025).rotation.z = d * j * .5; b.ball(0xe7fbff, .6 * d, .026 + j * .29, -.024, .22, .022, .01).rotation.z = d * j * .5; } }); forge(g, b => b.gem(gold, 0, blob ? .8 : 1.0, -.05, .1)); }
+  if (id === 20) W(b => { shell(b, 0x184977); hoop(b, 0x123a60, .485, .06, .012); for (const d of D) dec(b, cream, d * .1, 1.02, .065, .28, .03).rotation.z = -d * .6; for (const y of [.62, .76]) for (const d of D) b.ball(gold, d * .09, Y(y), at(.09, y) + .01, .026); });
+  if (id === 21 || id === 25) W(b => { const by = blob ? .42 : .56, [w, d] = su(.56), z = d + .03; b.cyl(0x743c30, 0, by, 0, 1, 1, .1, true, 20).scale.set(w + .03, 1, z);
+    if (id === 21) { b.box(gold, 0, by, z + .005, .16, .12, .035); b.box(ink, 0, by, z + .026, .09, .07, .012); for (const q of D) { b.box(0x5a2c24, q * w * .72, by - .04, z * .74, .12, .13, .08).rotation.y = q * .7; b.ball(gold, q * w * .8, by - .03, z * .84, .02); } }
+    else { b.box(0xdf8639, .06, by - .01, z + .06, .3, .21, .12); b.box(0x9f4f29, .06, by + .045, z + .115, .32, .1, .035); b.box(gold, .06, by, z + .135, .06, .055, .022); } });
 }
 // ================= большая коллекция: скины с 46-го, одежда с 29-й =================
 // Все детали одной вещи склеиваются в 1–3 сетки: матовую, светящуюся и блестящую
@@ -2974,157 +2715,9 @@ const batWing = (skin, bone, k = 1, glow = 0) => (b, n, m, d) => {
   const q = glow ? n : b, bar = (x, y, x1, y1, r) => { const L = Math.hypot(x1 - x, y1 - y) * k; q.cyl(bone, d * (x + x1) / 2 * k, (y + y1) / 2 * k, 0, r * .6, r, L, false, 6).rotation.z = -d * Math.atan2(x1 - x, y1 - y); };
   bar(0, .1, .28, .55, .035); bar(.28, .55, .95, .62, .028); bar(.28, .55, .72, .02, .02); bar(.28, .55, .44, -.2, .02); q.cone(bone, d * .28 * k, .62 * k, 0, .03, .14); };
 
-function newSkin(a, s, S) {
-  const D = [-1, 1];
-  const H = f => forge(a.hd, f), T = f => { const g = forge(a.hd, f, .3); g.userData.top = 1; return g; }, F = f => { const g = forge(a.hd, f); g.userData.fc = 1; return g; };
-  const B = f => forge(a.skinG, f), K = f => { const g = forge(a.skinG, f, 0, -.4); g.userData.bk = 1; return g; };
-  const limbs = (L, f) => L.forEach((pv, i) => a.limbs.push(forge(pv, (b, n, m) => f(b, n, m, i ? 1 : -1))));
-  const wings = f => { const g = new THREE.Group(); g.position.z = -.4; g.userData.bk = 1; a.skinG.add(g); a.skinWings = wingPair(g, 1.05, .02, f); };
-  const orbit = (g, ax, v) => a.spins.push({ o: g, ax, v });
-  const ears = (b, c, c2, x, y, r, z = -.02) => D.forEach(d => { b.ball(c, d * x, y, z, r, r, r * .5); b.ball(c2, d * x, y, z + r * .35, r * .65, r * .65, r * .28); });
-  if (s === 46) { S(0xff9fb5, 0xffb9c8, 0xe0788f); // поросёнок
-    F(b => { b.cyl(0xff8ba6, 0, -.05, .36, .105, .115, .1).rotation.x = Math.PI / 2; for (const d of D) b.ball(0xb04a66, d * .04, -.05, .413, .018, .028, .01); });
-    T(b => { for (const d of D) { const e = b.cone(0xff8ba6, d * .2, .33, .02, .11, .2, .02); e.rotation.set(.5, 0, -d * .5); } });
-    K(b => { b.band(0xff8ba6, 0, .52, -.42, .06, .022).rotation.y = .7; b.band(0xff8ba6, .03, .6, -.47, .045, .02).rotation.y = -.6; }); }
-  if (s === 47) { S(0xfafafa, 0xfafafa, 0x2a2228); // коровка
-    B(b => { for (const [x, y, z, r] of [[.22, 1, .25, .15], [-.3, .7, .16, .14], [.12, .62, -.32, .17], [-.2, 1.02, -.24, .13], [.33, .78, -.08, .12]]) b.ball(0x2a2228, x, y, z, r, r * 1.15, r * .8); b.ring(0xd8343a, 1.15, .3, .03); b.cone(0xffc93c, 0, 1.03, .39, .07, .1, .03); b.dot(0x6a4a1a, 0, .97, .39, .025); });
-    F(b => { b.ball(0xffb3c0, 0, -.1, .27, .19, .12, .13); for (const d of D) b.ball(0xa04a5a, d * .07, -.08, .395, .02, .028, .01); });
-    H(b => b.ball(0x2a2228, .15, .08, .2, .13, .15, .13)); T(b => { for (const d of D) { b.cone(0xe8d8b0, d * .16, .39, 0, .045, .17).rotation.z = -d * .35; b.ball(d > 0 ? 0x2a2228 : 0xf0f0f0, d * .37, .24, 0, .12, .06, .05).rotation.z = -d * .3; } });
-    K(b => { b.cyl(0xf0f0f0, 0, .58, -.42, .022, .022, .4).rotation.x = .3; b.ball(0x2a2228, 0, .37, -.49, .05, .09, .05); }); }
-  if (s === 48) { S(0x3fae4a, 0xff5a62, 0x2a7a38); a.tS.set(1.12, .98, 1.12); a.belly.visible = false; a.eyeM.color.set(0x1a1018); // арбуз
-    B(b => { for (let i = 0; i < 9; i++) { const t = i * .698; for (let j = 0; j < 4; j++) b.ball(0x1f6a30, Math.sin(t + (j & 1 ? .07 : -.07)) * .385, .5 + j * .18, Math.cos(t + (j & 1 ? .07 : -.07)) * .385, .042, .11, .035).rotation.y = t; } });
-    H(b => { b.ring(0xe8ffe0, -.17, .3, .045); b.ring(0x3fae4a, -.23, .28, .05); for (let i = 0; i < 16; i++) { const t = i * 2.4, y = .22 - (i % 4) * .1, r = Math.sqrt(.345 ** 2 - y * y); if (Math.cos(t) > .72 && y < .13) continue; b.ball(0x2a1018, Math.sin(t) * r, y, Math.cos(t) * r, .018, .03, .018); } });
-    T(b => { b.cyl(0x4a8a3a, 0, .38, 0, .02, .035, .12, false, 6); b.ball(0x5fce5a, .09, .42, 0, .1, .02, .05).rotation.z = .4; }); }
-  if (s === 49) { S(0xa8a4b4, 0xc4c0ce, 0xe898a8); // мышонок
-    T(b => ears(b, 0xa8a4b4, 0xffb3c4, .27, .3, .18)); F(b => { b.cone(0xc4c0ce, 0, -.08, .36, .12, .14, .03).rotation.x = Math.PI / 2; b.dot(0xff7a94, 0, -.075, .44, .035); for (const d of D) for (const k of [-1, 0, 1]) b.box(0x5a5464, d * .19, -.08 + k * .035, .36, .16, .006, .006).rotation.z = d * k * .2; b.box(0xffffff, 0, -.17, .32, .06, .06, .02); });
-    K(b => { for (let i = 0; i < 9; i++) b.ball(0xe898a8, Math.sin(i * .6) * .07, .4 + i * i * .008, -.38 - i * .065, .03, .03, .045); }); }
-  if (s === 50) { S(0x7a5238, 0xf0d0a4, 0x5a3a28); a.belly.material = mat(0xf0d0a4); // ёжик
-    F(b => { b.cone(0xf0d0a4, 0, -.06, .37, .13, .2, .03).rotation.x = Math.PI / 2; b.dot(0x231820, 0, -.055, .48, .045); });
-    H(b => b.ball(0x7a5238, 0, .03, -.05, .355, .345, .33)); T(b => { for (let i = 0; i < 34; i++) { const t = i * 2.4, u = i / 34, y = .34 - u * .46, r = Math.sqrt(Math.max(.01, .36 ** 2 - y * y)); if (Math.cos(t) > .25 && y < .2) continue; const c = b.cone(i % 3 ? 0x4a3024 : 0x8a6244, Math.sin(t) * r, y, Math.cos(t) * r, .045, .2); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(t) * r, y + .06, Math.cos(t) * r - .12).normalize()); } for (const d of D) b.ball(0xc89a70, d * .24, .23, .12, .07, .07, .04); });
-    K(b => { for (let i = 0; i < 40; i++) { const t = Math.PI + ((i * .618) % 1 - .5) * 2.5, y = .42 + (i / 40) * .75; const c = b.cone(i % 3 ? 0x4a3024 : 0x8a6244, Math.sin(t) * .37, y, Math.cos(t) * .37, .05, .24); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(t), -.25, Math.cos(t)).normalize()); } }); }
-  if (s === 51) { S(0xc99c5e, 0xd6ac70, 0xa87c44); a.tS.set(1.22, 1.02, 1.12); a.belly.visible = false; // картошка
-    B(b => { for (let i = 0; i < 13; i++) { const t = i * 2.4; b.ball(i % 3 ? 0x9a7040 : 0xe0bc84, Math.sin(t) * .42, .5 + (i % 5) * .13, Math.cos(t) * .385, .04, .028, .025).rotation.y = t; } });
-    H(b => { for (let i = 0; i < 7; i++) { const t = i * 2.4 + 1.2, y = -.1 + i * .05; b.ball(0x9a7040, Math.sin(t) * .33, y, Math.cos(t) * .33, .035, .025, .025); } }); T(b => { for (const d of D) { b.cyl(0x7fce5a, d * .03, .39, 0, .014, .018, .14, false, 5).rotation.z = -d * .3; b.ball(0x8fe06a, d * .1, .46, 0, .075, .022, .045).rotation.z = d * .5; } }); }
-  if (s === 52) { S(0xf0304a, 0xf5435c, 0x4aae4a); a.belly.visible = false; a.tS.set(1.08, 1, 1.08); // клубничка
-    B(b => { for (let i = 0; i < 26; i++) { const t = i * 2.4, y = .42 + (i % 6) * .13; b.ball(0xffe27a, Math.sin(t) * .39, y, Math.cos(t) * .39, .016, .03, .016); } });
-    H(b => { for (let i = 0; i < 15; i++) { const t = i * 2.4, y = -.2 + (i % 5) * .09, r = Math.sqrt(.345 ** 2 - y * y); if (Math.cos(t) > .7 && y > -.12) continue; b.ball(0xffe27a, Math.sin(t) * r, y, Math.cos(t) * r, .014, .026, .014); } });
-    T(b => { for (let i = 0; i < 8; i++) { const t = i * .785, l = b.ball(0x4fbe4e, Math.sin(t) * .2, .29, Math.cos(t) * .2, .06, .02, .17); l.rotation.set(.45, t, 0, 'YXZ'); } b.cyl(0x3f9a3e, 0, .38, 0, .02, .03, .14, false, 6); }); }
-  if (s === 53) { S(0x2a2430, 0x2a2430, 0x1c1822); a.eyeM.color.set(0xffffff); // божья коровка
-    H(b => { for (const d of D) b.ball(0xfff4e8, d * .2, .17, .2, .085, .07, .07); }); T(b => { for (const d of D) { b.cyl(0x2a2430, d * .12, .43, .06, .014, .018, .26, false, 5).rotation.z = -d * .5; b.dot(0xe8243c, d * .19, .55, .06, .05); } });
-    K(b => { for (const d of D) { b.ball(0xe8243c, d * .15, .8, -.24, .29, .47, .23).rotation.y = -d * .28; for (const [x, y, z] of [[.2, 1.02, -.42], [.31, .78, -.39], [.16, .66, -.475], [.22, .5, -.39]]) b.ball(0x1c1822, d * x, y, z, .065, .07, .04); } b.box(0x1c1822, 0, .8, -.465, .025, .78, .03); }); }
-  if (s === 54) { S(0xc4ccd8, 0xe8b878, 0x6a7280); a.torso.geometry = SG.boxT; a.hd.children[0].geometry = SG.boxH; a.belly.visible = false; // тостер
-    a.hd.children[0].scale.set(1.02, 1, .62); a.hd.children[0].position.z = .09; for (const ar of a.arms) ar.children[0].geometry = SG.boxA; for (const l of a.legs) l.children[0].geometry = SG.boxL;
-    H(b => { b.box(0xa86a34, 0, .3, .09, .68, .09, .39); for (const d of D) { b.box(0xa86a34, d * .325, 0, .09, .05, .62, .385); b.ball(0xa86a34, d * .2, .32, .09, .16, .08, .19); } b.box(0xffe27a, .02, .2, .285, .16, .14, .02).rotation.z = .2; });
-    B((b, n, m) => { m.box(0xe4ecf6, 0, 1.28, 0, .78, .07, .64); m.box(0x9aa4b4, 0, .3, 0, .78, .07, .62); b.box(0x2a2a34, 0, 1.318, .09, .66, .015, .44); b.box(0x2a2a34, .18, .55, .3, .2, .2, .03); b.ball(0xe8343a, .18, .55, .325, .06, .06, .03); n.box(0xff7a2a, -.16, .55, .295, .22, .03, .02); n.box(0xff7a2a, -.16, .62, .295, .22, .03, .02); }); K(b => { for (let i = 0; i < 8; i++) b.ball(0x2a2a34, Math.sin(i) * .05, .4 - i * .035, -.33 - i * .05, .025, .025, .04); }); }
-  if (s === 55) { S(0xe4dcc0, 0xe4dcc0, 0xd0c6a6); a.eyeM.color.set(0x5aff8a); // мумия
-    B(b => { for (let i = 0; i < 7; i++) { const r = b.ring(i & 1 ? 0xfaf4de : 0xc4b890, .42 + i * .115, .355, .034); r.rotation.y = (i % 3 - 1) * .16; } });
-    H(b => { b.box(0x3a3440, 0, .05, .24, .42, .13, .14); for (const y of [-.2, -.1, .17, .25]) { const q = Math.sqrt(.36 ** 2 - y * y); b.ring(y > 0 ? 0xfaf4de : 0xc4b890, y, q - .01, .034).rotation.y = y; } }); a.eyes.position.z = .33; a.eyes.scale.set(1.25, 1.25, 1);
-    K(b => { b.box(0xfaf4de, .13, .55, -.42, .09, .5, .02).rotation.set(.25, 0, .15); b.box(0xc4b890, -.1, .66, -.41, .08, .38, .02).rotation.set(.2, 0, -.2); }); limbs(a.arms, b => { for (const y of [-.12, -.25, -.38]) b.ring(0xfaf4de, y, .1, .02).rotation.y = .2; }); }
-  if (s === 56) { S(0xf0b050, 0xf8cc80, 0xd08a34); a.belly.material = mat(0xffe4b4); // львёнок
-    H(b => { b.ball(0xa85424, 0, 0, -.08, .36, .36, .32); for (let i = 0; i < 15; i++) { const t = i * Math.PI * 2 / 15; b.ball(i & 1 ? 0xa85424 : 0xc86a2a, Math.sin(t) * .35, Math.cos(t) * .35, .03, .125, .125, .13); b.ball(0x9a4a20, Math.sin(t + .2) * .3, Math.cos(t + .2) * .3, -.16, .15, .15, .14); } });
-    T(b => ears(b, 0xf0b050, 0xffd8b0, .25, .36, .09, .1)); F(b => { b.ball(0xffe4b4, 0, -.1, .3, .13, .09, .09); b.ball(0x6a2a20, 0, -.05, .39, .045, .032, .03); });
-    K(b => { b.cyl(0xf0b050, 0, .62, -.52, .035, .045, .55, false, 8).rotation.x = -.9; b.ball(0xa85424, 0, .83, -.76, .1, .13, .1); }); }
-  if (s === 57) { S(0x6abf5a, 0x86d672, 0x4f9a48); a.belly.material = mat(0xf4e0a0); // черепашка
-    K(b => { b.ball(0x7a5a34, 0, .78, -.26, .43, .5, .3); b.ring(0xf0d88c, .78, .43, .045, 0, -.24).rotation.set(0, 0, 0); for (const [x, y] of [[0, .8], [.2, .98], [-.2, .98], [.2, .62], [-.2, .62], [0, 1.14], [0, .46]]) { const z = -.26 - .3 * Math.sqrt(Math.max(.08, 1 - (x / .43) ** 2 - ((y - .78) / .5) ** 2)); const h = b.cyl(0xb08a4a, x, y, z + .02, .085, .105, .07, false, 6); h.rotation.set(-Math.PI / 2 + (y - .78) * .9, 0, x * -1.4); } b.cone(0x6abf5a, 0, .33, -.48, .06, .2).rotation.x = -2; });
-    H(b => { for (const d of D) b.ball(0x4f9a48, d * .2, .2, .2, .05, .035, .04); for (const d of D) b.dot(0x3a7a3a, d * .03, -.03, .335, .013); }); }
-  if (s === 58) { S(0xa050d8, 0xb468e8, 0x8038b0); a.hd.children[0].scale.set(1.12, 1.2, 1.1); a.eyes.scale.set(1.35, 1.35, 1); a.eyes.position.z = .34; // осьминог
-    H(b => { for (let i = 0; i < 7; i++) { const t = 2 + i * .7; b.ball(0xd088ff, Math.sin(t) * .33, .16 + (i % 3) * .06, Math.cos(t) * .31, .05, .04, .04); } });
-    B(b => { for (let i = 0; i < 8; i++) { const t = i * .785 + .39; for (let j = 0; j < 6; j++) { const r = .28 + j * .062, y = .46 - j * .065 + (j > 3 ? (j - 3) * .055 : 0); b.ball(i & 1 ? 0xa050d8 : 0xb468e8, Math.sin(t) * r, y, Math.cos(t) * r, .095 - j * .011, .08 - j * .008, .095 - j * .011); if (j > 1) b.dot(0xffc4f0, Math.sin(t) * r, y - .055 + j * .003, Math.cos(t) * r, .024); } } }); }
-  if (s === 59) { S(0xfff4f0, 0xfff4f0, 0xe83a5a); a.belly.visible = false; // клоун
-    F(b => b.ball(0xff2a44, 0, -.02, .37, .085, .085, .085)); H(b => { for (const d of D) { b.gem(0x4a8aff, d * .125, .155, .29, .045).scale.set(.6, 1.3, .4); } });
-    T(b => { for (const d of D) for (const [x, y, z, r] of [[.34, .15, -.02, .16], [.4, .02, -.06, .13], [.27, .27, -.06, .14], [.33, .1, -.17, .14]]) b.ball(d > 0 ? 0xff8a2a : 0xff8a2a, d * x, y, z, r); });
-    B(b => { for (let i = 0; i < 12; i++) { const t = i * .5236; b.ball(i & 1 ? 0xffd23a : 0x4a8aff, Math.sin(t) * .33, 1.17, Math.cos(t) * .33, .1, .045, .1); } for (let i = 0; i < 14; i++) { const t = i * 2.4; b.ball(RAINB[i % 7], Math.sin(t) * .365, .5 + (i % 4) * .15, Math.cos(t) * .365, .055, .055, .03).rotation.y = t; } for (const y of [.95, .75, .55]) b.ball(0xe83a5a, 0, y, .37, .06, .06, .05); });
-    limbs(a.legs, (b, n, m, d) => b.ball(d > 0 ? 0x4a8aff : 0xffd23a, 0, -.34, .1, .15, .085, .24)); }
-  if (s === 60) { S(0x6a4a34, 0xf0c49a, 0x4a3226); a.belly.visible = false; // викинг
-    T((b, n, m) => { m.dome(0xa4aebe, 0, .06, -.01, .385, .46); m.ring(0xd8a23a, .12, .37, .035); m.box(0xd8a23a, 0, .1, .37, .06, .2, .04); for (const d of D) for (let i = 0; i < 6; i++) b.ball(i > 3 ? 0x8a7a60 : 0xf4ead0, d * (.36 + Math.sin(i * .35) * .16), .22 + i * .062, 0, .068 - i * .009, .05, .068 - i * .009); });
-    F(b => { b.ball(0xd87a2a, 0, -.23, .2, .25, .19, .17); for (const d of D) { b.ball(0xd87a2a, d * .1, -.1, .32, .11, .04, .04).rotation.z = -d * .25; for (let j = 0; j < 4; j++) b.ball(0xc8661e, d * .1, -.35 - j * .07, .3 + j * .02, .05 - j * .006); b.ring(0xffc93c, -.5, .035, .012, d * .1, .34); } b.ball(0xf0b080, 0, -.03, .34, .05); });
-    B((b, n, m) => { for (let i = 0; i < 14; i++) { const t = i * .4488; b.ball(i & 1 ? 0xb89a74 : 0x9a7c58, Math.sin(t) * .34, 1.13, Math.cos(t) * .34, .12, .1, .12); } b.cyl(0x3a241a, 0, .56, 0, .385, .385, .1, true); m.cyl(0xd8a23a, 0, .56, .385, .075, .075, .05).rotation.x = Math.PI / 2; b.box(0x4a3226, .1, .85, .37, .07, .5, .03).rotation.z = .5; });
-    limbs(a.legs, b => b.cyl(0xb89a74, 0, -.24, 0, .15, .14, .12)); limbs(a.arms, (b, n, m) => m.cyl(0xd8a23a, 0, -.34, 0, .115, .11, .12)); }
-  if (s === 61) { S(0x8a1a24, 0xf0c49a, 0x2a2028); a.belly.visible = false; // самурай
-    T((b, n, m) => { b.dome(0x2a2028, 0, .07, -.01, .39, .48); for (let i = 0; i < 3; i++) b.cape(i & 1 ? 0xb8242e : 0x2a2028, .015 - i * .09, .1, .37 + i * .05, .43 + i * .05, 2.05); m.ring(0xffc93c, .09, .385, .022); for (const d of D) m.flat(0xffc93c, [[.02, .2], [.1, .3], [.24, .62], [.3, .66], [.3, .5], [.2, .24], [.08, .14]].map(([x, y]) => [d * x, y]), .37, .025); m.gem(0xff3a4a, 0, .2, .4, .06); });
-    H(b => { b.box(0xf0c49a, 0, .02, .3, .36, .16, .06); b.box(0x2a2028, 0, .155, .32, .28, .025, .03); }); a.eyes.position.z = .35;
-    F(b => { b.box(0x1c161e, 0, -.15, .31, .36, .16, .08); for (let i = 0; i < 5; i++) b.box(0xf0e0c0, -.1 + i * .05, -.13, .353, .02, .05, .01); });
-    B((b, n, m) => { for (let i = 0; i < 5; i++) { b.cyl(i & 1 ? 0xb8242e : 0x2a2028, 0, 1.03 - i * .115, 0, .385 + i * .006, .4 + i * .006, .095, true); m.ring(0xffc93c, .985 - i * .115, .395 + i * .006, .009); } for (let i = 0; i < 8; i++) { const t = i * .785 + .39, p = b.box(i & 1 ? 0xb8242e : 0x2a2028, Math.sin(t) * .44, .37, Math.cos(t) * .44, .28, .26, .035); p.rotation.set(-.2, t, 0, 'YXZ'); } });
-    limbs(a.arms, (b, n, m, d) => { for (let i = 0; i < 3; i++) b.box(i & 1 ? 0xb8242e : 0x2a2028, d * .05, .02 - i * .1, 0, .24 + i * .015, .095, .3).rotation.z = d * .12; m.box(0xffc93c, d * .055, .075, 0, .25, .02, .31); }); K(b => { b.cyl(0x1c161e, .12, .95, -.42, .025, .025, .95, false, 6).rotation.z = .7; b.cyl(0xb8242e, -.24, 1.29, -.42, .032, .032, .24, false, 6).rotation.z = .7; }); }
-  if (s === 62) { S(0x3a8ae8, 0x5aa8ff, 0x3a8ae8); a.float = 1; for (const l of a.legs) l.visible = false; // джинн
-    forge(a.skinG, b => { for (let i = 0; i < 9; i++) b.ball(i & 1 ? 0x7ac0ff : 0x3a8ae8, Math.sin(i * .9) * .07 * i * .4, .42 - i * .07, Math.cos(i * .9) * .03 * i, .34 - i * .035, .09, .34 - i * .035); }, 0, -.4); B((b, n, m) => { b.cyl(0xe83a7a, 0, .56, 0, .385, .385, .12, true); m.gem(0xffd23a, 0, .56, .41, .08); m.ring(0xffc93c, 1.13, .29, .035); for (const d of D) b.ball(0x7a3ae0, d * .25, .9, .24, .1, .27, .07).rotation.z = d * .3; });
-    F(b => { b.cone(0x1c1830, 0, -.34, .29, .05, .2).rotation.x = Math.PI - .2; for (const d of D) b.ball(0x1c1830, d * .08, -.075, .325, .08, .02, .02).rotation.z = d * .35; }); H((b, n, m) => { for (const d of D) m.band(0xffc93c, d * .35, -.12, 0, .055, .016).rotation.y = 1.57; });
-    T((b, n, m) => { for (let i = 0; i < 4; i++) b.ring(i & 1 ? 0xffffff : 0x7a3ae0, .17 + i * .075, .3 - i * .045, .07); b.ball(0x7a3ae0, 0, .42, 0, .2, .14, .2); m.gem(0xff3a6a, 0, .26, .38, .075); b.ball(0xffd23a, 0, .55, .28, .04, .2, .02).rotation.x = -.15; });
-    limbs(a.arms, (b, n, m) => { m.cyl(0xffc93c, 0, -.38, 0, .12, .12, .1); m.cyl(0xffc93c, 0, -.06, 0, .125, .125, .05); }); }
-  if (s === 63) { S(0xc88a54, 0xd89a62, 0xc88a54); a.belly.visible = false; // фараон
-    T((b, n, m) => { b.dome(0x1f4ab0, 0, .1, -.03, .385, .5); for (let i = 0; i < 4; i++) m.ring(0xffc93c, .19 + i * .075, Math.sqrt(.39 ** 2 - (.09 + i * .075) ** 2), .016, 0, -.03); m.ring(0xffc93c, .145, .36, .032); b.cape(0x1f4ab0, -.02, .3, .385, .4, 1.5, -.03); m.ball(0xffc93c, 0, .24, .37, .045, .1, .04); m.dot(0xffc93c, 0, .34, .4, .045); });
-    H((b, n, m) => { for (const d of D) { for (let i = 0; i < 6; i++) (i & 1 ? m : b).box(i & 1 ? 0xffc93c : 0x1f4ab0, d * (.35 + i * .008), .02 - i * .085, .05, .11, .085, .3 - i * .012); b.box(0x1c1420, d * .2, .06, .285, .1, .02, .03).rotation.y = d * .6; } }); F((b, n, m) => m.cone(0xffc93c, 0, -.38, .28, .035, .22, .05));
-    B((b, n, m) => { for (let i = 0; i < 4; i++) (i & 1 ? b : m).lathe([0xffc93c, 0x1fb0a8, 0xffc93c, 0xd8343a][i], [[.24 + i * .055, 1.2 - i * .035], [.3 + i * .05, 1.155 - i * .045]], 20); b.lathe(0xf8f4e8, [[.385, .58], [.43, .3], [.44, .2]], 18); m.ring(0xffc93c, .58, .385, .035); m.box(0x1f4ab0, 0, .4, .43, .13, .36, .025); m.box(0xffc93c, 0, .4, .425, .17, .4, .02); });
-    limbs(a.arms, (b, n, m) => { m.cyl(0xffc93c, 0, -.4, 0, .115, .115, .1); m.cyl(0xffc93c, 0, -.1, 0, .12, .12, .06); }); }
-  if (s === 64) { S(0x1a1c2e, 0x23263c, 0x121420); a.eyeM.color.set(0x23263c); a.belly.visible = false; // киберпанк
-    F((b, n) => { b.box(0x0e1018, 0, .05, .25, .6, .19, .22); n.box(0x2af0ff, 0, .06, .365, .5, .07, .01); n.box(0xff2aa0, 0, .005, .365, .3, .014, .01); });
-    T((b, n) => { for (let i = 0; i < 8; i++) { const t = -.75 + i * .27; n.cone(i & 1 ? 0xff2aa0 : 0xff6ad0, 0, Math.cos(t) * .38, -Math.sin(t) * .36, .06, .26 + (i % 3) * .04).rotation.x = -t; } }); H((b, n) => { for (const d of D) { b.cyl(0x3a3e58, d * .34, -.02, 0, .1, .1, .08).rotation.z = 1.57; n.band(0x2af0ff, d * .388, -.02, 0, .06, .012).rotation.y = 1.57; } });
-    B((b, n) => { for (const d of D) { n.box(0x2af0ff, d * .14, .86, .362, .018, .36, .03); n.box(0x2af0ff, d * .21, .66, .335, .16, .018, .03).rotation.y = d * .55; n.box(0xff2aa0, d * .39, .8, 0, .02, .4, .02); } n.ring(0xff2aa0, .55, .368, .013); n.gem(0x2af0ff, 0, .98, .385, .07); b.cyl(0x3a3e58, 0, 1.16, 0, .26, .33, .12, true); });
-    limbs(a.arms, (b, n) => { n.ring(0x2af0ff, -.3, .103, .014); n.ring(0xff2aa0, -.36, .1, .01); }); limbs(a.legs, (b, n) => { b.box(0x3a3e58, 0, -.35, .04, .28, .12, .36); n.box(0x2af0ff, 0, -.39, .04, .29, .025, .37); }); K((b, n) => { b.box(0x3a3e58, 0, .92, -.38, .4, .4, .12); for (const x of [-.1, 0, .1]) n.box(x ? 0x2af0ff : 0xff2aa0, x, .92, -.445, .03, .28, .01); }); }
-  if (s === 65) { S(0x3a2e34, 0x463a40, 0x2a2026); a.eyeM.color.set(0xffd23a); a.tS.set(1.25, 1, 1.15); a.belly.visible = false; // лавовый голем
-    const crack = (n, r, y0, h, c, sy = 1) => { for (let i = 0; i < c; i++) { const t = i * 2.4, y = y0 + (i * .618 % 1) * h; n.box(i & 1 ? 0xff7a1a : 0xffb42a, Math.sin(t) * r(y), y, Math.cos(t) * r(y), .03, .17, .03).rotation.set(0, t, (i % 3 - 1) * .8, 'YXZ'); } };
-    B((b, n) => { for (let i = 0; i < 9; i++) { const t = i * 2.4; b.gem(0x2a2026, Math.sin(t) * .43, .5 + (i % 4) * .17, Math.cos(t) * .385, .13); } crack(n, () => .44, .45, .6, 16); n.gem(0xffd23a, 0, .82, .46, .11); });
-    H((b, n) => { crack(n, y => Math.sqrt(.35 ** 2 - y * y), -.18, .4, 9); b.box(0x2a2026, 0, .14, .3, .42, .07, .1); }); T((b, n) => { for (const [x, z, r] of [[-.15, 0, .15], [.12, -.08, .17], [.02, .12, .11]]) b.gem(0x2a2026, x, .32, z, r); n.cone(0xff7a1a, -.02, .47, .02, .07, .2); n.cone(0xffd23a, .06, .43, -.03, .05, .16); });
-    limbs(a.arms, (b, n, m, d) => { b.gem(0x3a2e34, d * .06, .04, 0, .23); b.gem(0x2a2026, 0, -.44, .02, .18); n.ring(0xff7a1a, -.28, .1, .025); }); limbs(a.legs, (b, n) => { b.gem(0x2a2026, 0, -.3, .02, .19); n.ring(0xff7a1a, -.14, .12, .02); }); }
-  if (s === 66) { S(0xa8dcff, 0xf0faff, 0x7ab8e8); a.belly.visible = false; a.eyeM.color.set(0x2a6ac8); // ледяная королева
-    T((b, n, m) => { for (let i = 0; i < 9; i++) { const t = (i - 4) * .33, h = i === 4 ? .52 : .3 - Math.abs(i - 4) * .02 + (i & 1 ? 0 : .08); m.cone(i & 1 ? 0xc8f0ff : 0x7ad8ff, Math.sin(t) * .3, .2 + h / 2, Math.cos(t) * .28, .05, h).rotation.z = -Math.sin(t) * .25; } n.gem(0xe8ffff, 0, .28, .33, .05); });
-    H(b => { b.ball(0xe8f4ff, 0, .06, -.07, .37, .34, .33); for (const d of D) for (let i = 0; i < 6; i++) b.ball(i & 1 ? 0xe8f4ff : 0xc8e4ff, d * .32, -.08 - i * .1, .02 + i * .01, .09 - i * .007, .075, .09 - i * .007); b.ball(0xf0faff, 0, 0, .03, .335, .32, .31); });
-    B((b, n, m) => { m.lathe(0x7ac8f8, [[.36, .66], [.44, .45], [.56, .2], [.6, .06]], 20); m.lathe(0xe0f6ff, [[.6, .1], [.63, .04]], 20); for (let i = 0; i < 12; i++) { const t = i * .5236; n.gem(0xffffff, Math.sin(t) * .51, .3 + (i % 3) * .08, Math.cos(t) * .51, .025); } m.ring(0xffffff, .67, .365, .03); m.gem(0x4ac8ff, 0, .95, .38, .09); for (const d of D) for (let i = 0; i < 3; i++) m.cone(0xc8f0ff, d * (.36 + i * .05), 1.16 + i * .02, -.05 - i * .04, .05, .28 - i * .04).rotation.z = -d * (.35 + i * .35); });
-    K((b, n, m) => { b.cape(0xc8ecff, .66, 1.1, .36, .62, .95); m.cape(0xffffff, .14, .08, .61, .64, .95); }); const g = forge(a.skinG, (b, n) => { for (let i = 0; i < 6; i++) { const t = i * 1.047; n.gem(i & 1 ? 0xffffff : 0x9ae8ff, Math.sin(t) * .8, .7 + (i % 3) * .3, Math.cos(t) * .8, .045); } }, 1.4); orbit(g, 'y', .6); }
-  if (s === 67) { S(0xfffaf0, 0xffe8d0, 0xf4e4c4); a.belly.visible = false; a.eyeM.color.set(0x3a7ad8); // ангел
-    T((b, n) => { n.ring(0xffe27a, .56, .25, .03); }); H(b => { b.ball(0xffd86a, 0, .07, -.07, .37, .33, .33); for (let i = 0; i < 9; i++) { const t = i * .7; b.ball(i & 1 ? 0xffe08a : 0xf4c850, Math.sin(t) * .22, .27, Math.cos(t) * .18, .11); } });
-    B((b, n, m) => { b.lathe(0xffffff, [[.375, .75], [.42, .45], [.52, .1]], 20); m.ring(0xffc93c, .62, .385, .03); m.ring(0xffc93c, .1, .52, .025); m.box(0xffc93c, .02, .92, .365, .09, .55, .03).rotation.z = .5; m.gem(0x7ad8ff, 0, .62, .42, .06); }); wings(featherWing([0xffffff, 0xf4f0ff, 0xffe8b0], 1.05)); limbs(a.arms, (b, n, m) => m.cyl(0xffc93c, 0, -.38, 0, .112, .112, .07)); }
-  if (s === 68) { S(0x1a1620, 0x241e2c, 0x100e16); a.eyeM.color.set(0xff2030); a.belly.visible = false; a.eyes.scale.set(1.5, .8, 1); // тёмный властелин
-    H((b, n, m) => { m.dome(0x2e2838, 0, -.01, -.01, .375, .5); for (const d of D) { m.box(0x2e2838, d * .27, -.12, .17, .14, .3, .22).rotation.y = d * .5; m.box(0x4a4058, d * .1, .16, .325, .2, .05, .05).rotation.z = d * -.25; } for (let i = 0; i < 4; i++) m.box(0x2e2838, -.09 + i * .06, -.17, .33, .025, .16, .03); }); a.eyes.position.z = .35;
-    T((b, n, m) => { for (const d of D) for (let i = 0; i < 7; i++) (i > 4 ? n : m).ball(i > 4 ? 0xff2030 : 0x3a3244, d * (.24 + Math.sin(i * .42) * .2), .26 + i * .085, -.02 - i * .015, .075 - i * .009, .062, .075 - i * .009); for (let i = 0; i < 3; i++) m.cone(0x3a3244, 0, .42 + (i === 1 ? .05 : 0), .16 - i * .16, .045, .22); });
-    B((b, n, m) => { m.cyl(0x2e2838, 0, .88, 0, .37, .39, .46, true); n.gem(0xff2030, 0, .9, .4, .1); for (const d of D) { n.box(0xff2030, d * .13, .99, .375, .16, .016, .03).rotation.z = d * .5; n.box(0xff2030, d * .12, .78, .39, .14, .016, .02).rotation.z = -d * .5; } m.cyl(0x4a4058, 0, .6, 0, .395, .395, .08, true); for (let i = 0; i < 6; i++) { const t = i * 1.047; m.box(0x2e2838, Math.sin(t) * .41, .42, Math.cos(t) * .41, .3, .28, .03).rotation.set(-.2, t, 0, 'YXZ'); } });
-    limbs(a.arms, (b, n, m, d) => { m.ball(0x3a3244, d * .05, .03, 0, .19, .15, .2); for (let i = 0; i < 3; i++) m.cone(0x4a4058, d * (.1 + i * .05), .15 - i * .05, 0, .045, .2).rotation.z = -d * (.3 + i * .4); m.cyl(0x3a3244, 0, -.36, 0, .13, .115, .18); }); limbs(a.legs, (b, n, m) => { m.cyl(0x3a3244, 0, -.24, 0, .15, .14, .2); m.ball(0x2e2838, 0, -.35, .06, .14, .075, .2); });
-    K(b => { b.cape(0x3a0a14, .68, 1.12, .37, .62, 1.05); b.cape(0x8a1020, .68, 1.1, .355, .6, 1.03); }); }
-  if (s === 69) { S(0x6a7688, 0x8a96aa, 0x4a5464); a.eyeM.color.set(0xff5a1a); a.belly.visible = false; // стальной дракон
-    F((b, n, m) => { m.box(0x8a96aa, 0, -.07, .37, .3, .16, .24); m.box(0x5a6474, 0, -.17, .34, .26, .06, .22); for (const d of D) { n.box(0xff7a1a, d * .08, -.03, .492, .05, .03, .01); for (let i = 0; i < 3; i++) m.cone(0xf4f8ff, d * .13, -.155, .3 + i * .075, .018, .05).rotation.x = Math.PI; } });
-    T((b, n, m) => { for (const d of D) { m.cone(0xffc93c, d * .19, .4, -.12, .06, .4).rotation.set(-.6, 0, -d * .3); m.cone(0xb8c4d6, d * .33, .14, -.12, .05, .24).rotation.set(-.9, 0, -d * .9); } for (let i = 0; i < 3; i++) m.cone(0xffc93c, 0, .37 - i * .08, .02 - i * .15, .045, .16).rotation.x = -.4 - i * .4; });
-    B((b, n, m) => { for (let i = 0; i < 6; i++) m.cyl(i & 1 ? 0xb8c4d6 : 0x8a96aa, 0, .5 + i * .115, 0, .375, .39, .1, true); n.ball(0xff7a1a, 0, .85, .37, .1, .1, .05); m.band(0xffc93c, 0, .85, .385, .115, .025); });
-    K((b, n, m) => { for (let i = 0; i < 9; i++) { m.ball(i & 1 ? 0xb8c4d6 : 0x6a7688, 0, .42 - Math.sin(i * .35) * .16, -.36 - i * .1, .13 - i * .011, .12 - i * .01, .08); if (i < 8) m.cone(0xffc93c, 0, .56 - Math.sin(i * .35) * .16 - i * .01, -.36 - i * .1, .03, .12); } m.cone(0xffc93c, 0, .37, -1.3, .1, .22).rotation.x = -1.6; });
-    wings((b, n, m, d) => { batWing(0x4a5464, 0xffc93c, 1.15)(m, n, m, d); for (const [x, y] of [[.72, .4], [.52, .28], [.3, .2]]) n.box(0xff7a1a, d * x, y, .016, .11, .018, .004).rotation.z = d * .6; }); limbs(a.arms, (b, n, m, d) => { m.ball(0xb8c4d6, d * .04, .02, 0, .17, .13, .17); for (const z of [-.05, .02, .09]) m.cone(0xffc93c, 0, -.55, z, .022, .1).rotation.x = Math.PI; }); }
-  if (s === 70) { S(0xff6a1a, 0xffa030, 0xffc93c); a.baseEm = 0x5a1a00; a.eyeM.color.set(0x6a1000); a.belly.material = mat(0xffd86a); // феникс
-    F((b, n, m) => { m.cone(0xffd23a, 0, -.07, .4, .09, .2).rotation.x = Math.PI / 2 + .25; }); T((b, n) => { for (let i = 0; i < 5; i++) { const t = -.2 - i * .3; n.ball(RAINB[i % 3], 0, Math.cos(t) * .45, Math.sin(t) * .42, .045, .2 - i * .015, .03).rotation.x = t; } });
-    B((b, n) => { for (let i = 0; i < 18; i++) { const t = i * 2.4; b.ball(i % 3 ? 0xffb43a : 0xffe27a, Math.sin(t) * .36, .6 + (i % 5) * .11, Math.cos(t) * .36, .06, .09, .03).rotation.set(.3, t, 0, 'YXZ'); } }); wings(featherWing([0xff4a1a, 0xff9a2a, 0xffe27a], 1.25, 1));
-    K((b, n) => { for (let i = -2; i <= 2; i++) { const f = n.ball(i & 1 ? 0xff9a2a : 0xff4a1a, i * .15, .28, -.62, .055, .4, .02); f.rotation.set(.85, 0, i * .22); n.ball(0xffe27a, i * .24, .03, -.88 + Math.abs(i) * .03, .06, .075, .03); } }); const g = forge(a.skinG, (b, n) => { for (let i = 0; i < 8; i++) { const t = i * .785; n.gem(i & 1 ? 0xffe27a : 0xff7a1a, Math.sin(t) * (.6 + (i % 3) * .1), .3 + (i * .37 % 1) * 1.3, Math.cos(t) * .65, .035); } }, 1.4); orbit(g, 'y', 1.4); }
-  if (s === 71) { S(0x2a1a5a, 0x1c1448, 0x3a2478); a.baseEm = 0x140830; a.eyeM.color.set(0xffffff); a.belly.visible = false; // галактика
-    B((b, n) => { for (let i = 0; i < 80; i++) { const t = i * 2.4, y = .33 + (i * .7549 % 1) * .74; n.gem([0xffffff, 0x9ae8ff, 0xffc8f8, 0xffe8a0][i & 3], Math.sin(t) * .368, y, Math.cos(t) * .368, i % 6 ? .014 : .034); } for (let i = 0; i < 16; i++) { const t = i * 2.4, k = i * .7549 % 1; b.ball([0x6a2ab0, 0xb03a9a, 0x2a5ac0, 0x4a2a9a][i & 3], Math.sin(t) * .325, .5 + k * .5, Math.cos(t) * .325, .13, .09, .05).rotation.set(0, t, k, 'YXZ'); } n.cape(0xb060ff, .16, .03, .5, .5, 3.14); for (let i = 0; i < 26; i++) { const r = .02 + i * .006, t = i * .52; n.dot(i & 1 ? 0xff8af0 : 0x8ac8ff, Math.sin(t) * r * 1.4, .84 + Math.cos(t) * r * 1.4, .39 - r * r * 1.4, .016); } });
-    H((b, n) => { b.ball(0x6a2ab0, -.17, .15, -.12, .13, .11, .13); b.ball(0xb03a9a, .17, .1, -.15, .12, .12, .12); b.ball(0x2a5ac0, 0, -.05, -.2, .17, .14, .16); for (let i = 0; i < 44; i++) { const t = i * 2.4, y = -.25 + (i * .7549 % 1) * .56, r = Math.sqrt(.348 ** 2 - y * y); if (Math.cos(t) > .75 && Math.abs(y - .03) < .13) continue; n.gem([0xffffff, 0x9ae8ff, 0xffc8f8][i % 3], Math.sin(t) * r, y, Math.cos(t) * r, i % 4 ? .012 : .026); } });
-    const pl = (v, list, tilt) => { const w = new THREE.Group(); w.position.y = 1.02; w.rotation.set(tilt, 0, tilt * .8); a.skinG.add(w); const g = forge(w, (b, n) => { n.ring(0x8a7aff, 0, list[0][3], .007); for (const [c, t, r, R2, ringed] of list) { b.ball(c, Math.sin(t) * R2, 0, Math.cos(t) * R2, r); if (ringed) n.ring(0xffe8a0, 0, r * 1.6, .012, Math.sin(t) * R2, Math.cos(t) * R2).rotation.x = 1.2; } }); w.position.z = -.001; orbit(g, 'y', v); };
-    T((b, n) => { for (let i = 0; i < 7; i++) { const t = (i - 3) * .5; n.gem([0xffe8a0, 0x9ae8ff, 0xffc8f8][i % 3], Math.sin(t) * .33, .36 + Math.cos(t) * .1, Math.cos(t) * .2, i === 3 ? .085 : .05).scale.y = 1.7; } }); K((b, n) => { b.cape(0x3a1f86, .66, 1.12, .37, .64, .95); b.cape(0x8a4ae8, .66, 1.1, .358, .63, .93); for (let i = 0; i < 40; i++) { const y = .16 + (i * .7549 % 1) * .95, t = Math.PI + (i * .618 % 1 - .5) * 1.75, q = .643 - (y - .1) * .24; n.gem([0xffffff, 0x9ae8ff, 0xffc8f8, 0xffe8a0][i & 3], Math.sin(t) * q, y, Math.cos(t) * q, i % 5 ? .015 : .035); } });
-    pl(.9, [[0xffa050, 0, .1, .78, 1], [0x5ad8ff, 2.2, .065, .78], [0xff6a9a, 4.1, .05, .78]], .25); pl(-.6, [[0x7ae08a, 1, .075, .98], [0xe8c8ff, 4, .055, .98]], -.3); }
-  if (s === 72) { S(0xf8f4ff, 0xffe4c8, 0x6a4ac8); a.belly.visible = false; a.eyeM.color.set(0x6a2ad8); // повелитель миров
-    T((b, n, m) => { m.cyl(0xffc93c, 0, .24, 0, .37, .34, .13, true); for (let i = 0; i < 7; i++) { const t = i * .8976; m.cone(0xffc93c, Math.sin(t) * .36, .4, Math.cos(t) * .36, .06, .24); n.gem(RAINB[i], Math.sin(t) * .37, .56, Math.cos(t) * .37, .045); n.gem(RAINB[i], Math.sin(t) * .37, .245, Math.cos(t) * .37, .035); } }); H(b => { b.ball(0xe8e0ff, 0, .06, -.07, .37, .34, .33); for (const d of D) b.ball(0xe8e0ff, d * .28, -.14, -.02, .1, .2, .12); b.ball(0xffe4c8, 0, 0, .025, .335, .32, .31); });
-    B((b, n, m) => { m.cyl(0xffd86a, 0, .87, 0, .37, .39, .44, true); b.lathe(0x5a3ab8, [[.39, .64], [.46, .4], [.54, .12]], 20); m.ring(0xffc93c, .64, .395, .035); m.ring(0xffc93c, .12, .54, .03); for (let i = 0; i < 7; i++) { const t = (i - 3) * .2; n.gem(RAINB[i], Math.sin(t) * .4, .82 + Math.cos(t * 3.2) * .1, Math.cos(t) * .405, .036); } n.gem(0xffffff, 0, .8, .415, .07); for (let i = 0; i < 14; i++) { const t = i * .4488; b.ball(i & 1 ? 0xffffff : 0xf0eaff, Math.sin(t) * .33, 1.14, Math.cos(t) * .33, .1, .08, .1); } });
-    limbs(a.arms, (b, n, m, d) => { m.ball(0xffc93c, d * .05, .03, 0, .19, .14, .19); n.gem(RAINB[d > 0 ? 4 : 0], d * .13, .1, 0, .06); m.cyl(0xffc93c, 0, -.36, 0, .125, .112, .15); }); limbs(a.legs, (b, n, m) => m.ball(0xffc93c, 0, -.35, .05, .135, .07, .19));
-    K((b, n, m) => { b.cape(0x4a2aa8, .66, 1.14, .38, .7, 1); b.cape(0x8a5af0, .66, 1.12, .365, .68, .98); b.cape(0xffffff, .12, .1, .695, .72, 1); for (let i = 0; i < 12; i++) { const t = Math.PI + (i % 4 - 1.5) * .42, y = .3 + (i / 4 | 0) * .24; n.gem(RAINB[i % 7], Math.sin(t) * (.7 - (y - .1) * .28), y, Math.cos(t) * (.7 - (y - .1) * .28), .03); } });
-    const g = forge(a.skinG, (b, n) => { for (let i = 0; i < 7; i++) { const t = i * .8976; n.gem(RAINB[i], Math.sin(t) * .85, 1.35 + (i & 1) * .14, Math.cos(t) * .85, .08).scale.y = 1.7; } }, 1.4); orbit(g, 'y', .8);
-    const w = new THREE.Group(); w.position.set(0, 1.62, -.44); w.userData.bk = 1; a.skinG.add(w); orbit(forge(w, (b, n) => { n.band(0xffe27a, 0, 0, 0, .56, .018); for (let i = 0; i < 14; i++) { const t = i * .4488; n.cone(RAINB[i % 7], Math.sin(t) * .66, Math.cos(t) * .66, 0, .035, i & 1 ? .12 : .2).rotation.z = -t; } }), 'z', .25); }
-}
-
 // одежда
 function newDress(a, ag, id) {
-  const { wide, deep, back, front, rx, ry, rz, face, blob, cube } = a.fit, D = [-1, 1], hm = a.hd.children[0], ch = a.chest, sk = a.skin;
-  const headG = (dy = 0) => { const g = new THREE.Group(), k = cube || sk === 16 ? 1.24 : 1; g.position.set(0, ry - .34 + dy + (cube || sk === 16 ? .03 : 0) + (sk === 17 ? .4 : 0), hm.position.z); g.scale.set(rx / .34 * k, 1, rz / .34 * k); a.hd.add(g); return g; };
-  const faceG = () => { const g = new THREE.Group(); g.position.set(0, sk === 31 ? .17 : a.eyes.position.y - .05, 0); g.scale.x = Math.max(1, rx / .34); a.hd.add(g); return g; }, fz = Math.max(a.eyes.position.z + .06, face + .02);
-  // туловище: полуширина и полуглубина одежды на высоте y
-  const Y = y => blob ? .3 + (y - .44) * .85 : y, k0 = y => y <= 1.026 ? 1 : Math.sqrt(Math.max(.02, 1 - ((y - 1.026) / .393) ** 2));
-  const rad = (y, e = 0) => { if (blob) { const q = Math.sqrt(Math.max(.02, .68 ** 2 - (Y(y) - .62) ** 2)) + e; return [q, q]; } if (cube) return [.41 + e, .41 + e]; const k = k0(y); return [(wide + .036) * k + e, (front + .03) * k + e]; };
-  const at = (x, y, e = 0) => { const [w, d] = rad(y, e); return cube ? d : d * Math.sqrt(Math.max(.05, 1 - (x / w) ** 2)); };
-  const shell = (q, c, y0 = .46, y1 = 1.34, e = 0) => { // оболочка от y0 до y1
-    if (cube) return q.box(c, 0, (y0 + Math.min(y1, 1.31)) / 2, 0, .82 + e * 2, Math.min(y1, 1.31) - y0, .82 + e * 2);
-    const top = y1 === 1.34, n = top ? 11 : 9, P = []; if (top) y1 = 1.4; for (let i = 0; i <= n; i++) { const u = i / n, y = y0 + (y1 - y0) * u; P.push([1, Y(y), y]); } /* ворот закрыт: сверху не видно изнанку */ const g = q.lathe(c, P.map((p, i) => [top && i === n ? .001 : 1, p[1]]), 20), v = g.geometry.attributes.position;
-    for (let i = 0; i < v.count; i++) { const [w, d] = rad(P[i % (n + 1)][2], e); v.setX(i, v.getX(i) * w); v.setZ(i, v.getZ(i) * d); } return g; };
-  const hoop = (q, c, y, h, e = .008) => shell(q, c, y - h / 2, y + h / 2, e), dec = (q, c, x, y, w, h, t = .02, e = 0) => { const m = q.box(c, x, Y(y), at(x, y, e) + t / 2 - .004, w, h, t); if (!cube) m.rotation.y = Math.asin(clamp(x / rad(y)[0], -1, 1)) * .9; return m; };
-  const W = f => forge(ag, f), limb = (pv, f, i) => a.limbs.push(forge(pv, (b, n, m) => f(b, n, m, i ? 1 : -1)));
-  const arms = f => { if (!blob) a.arms.forEach((p, i) => { limb(p, f, i); const s = p.children[0].scale, g = a.limbs.at(-1); g.scale.set(Math.max(.95, s.x), s.y, Math.max(.95, s.z)); }); }, legs = f => a.legs.forEach((p, i) => { limb(p, f, i); const s = p.children[0].scale, g = a.limbs.at(-1), k = cube ? 1.16 : 1; g.scale.set(Math.max(1, s.x) * k, 1, Math.max(1, s.z) * k); });
-  const sleeve = (q, c, len = .5, r = .122) => { const t = len > .45; q.cyl(c, 0, .02 - len / 2, 0, r, r * (t ? .98 : 1.1), len, true, 12); q.ball(c, 0, .02, 0, r, r * .8, r); }, cuff = (q, c, y = -.42) => q.cyl(c, 0, y, 0, .13, .128, .07, false, 12);
-  const pants = (c, len = .3, q1 = 'b') => { W((b, n, m) => { const q = q1 === 'm' ? m : b; if (blob) return; if (cube) return q.box(c, 0, .36, 0, .8, .26, .64); q.lathe(c, [[.5, .19], [.8, .24], [.96, .33], [1, .44], [1, .57]], 20).scale.set(wide + .02, 1, front + .016); }); legs((b, n, m) => (q1 === 'm' ? m : b).cyl(c, 0, .02 - len / 2, 0, .135, .142, len, false, 12)); if (a.wearBody && ACC[id].slot === 'legs') ag.children.at(-1).visible = false; };
-  const bz = -back - (ch - front), backG = (y = 0) => { const g = new THREE.Group(); g.position.set(0, blob ? y - .3 : y, bz); ag.add(g); return g; }, wingsOn = (y, f) => { a.wings = wingPair(backG(), blob ? y - .25 : y, -.02, f); };
-  const neck = (q, c, r, y = 1.17, tilt = 0) => { const g = q.band(c, 0, blob ? .7 : y, 0, .34, r); g.rotation.x = Math.PI / 2 + tilt; g.scale.set((wide + .01) / .34, (ch + .012) / .34, 1); return g; }, ny = blob ? -.42 : 0;
+  const { D, headG, fs, faceG, fz, nz, Y, rad, su, at, on1, shell, hoop, dec, W, limb, arms, legs, sleeve, cuff, pants, bz, backG, wingsOn, neck, ny, cloak, wide, deep, back, rx, ry, rz, face, blob, cube, as } = tailor(a, ag, id), sk = a.skin, ch = on1(0, .86);
   // --- голова ---
   if (id === 29) forge(headG(), b => { b.dome(0x2f6fd8, 0, .1, -.01, .365, .5); b.ball(0x16397c, 0, .13, .4, .25, .03, .24).rotation.x = .1; b.ring(0x16397c, .115, .362, .02); b.dot(0xffffff, 0, .465, -.01, .035); b.gem(0xffd23a, 0, .3, .305, .07).scale.z = .5; });
   if (id === 30) forge(headG(), b => { b.dome(0xe0563a, 0, .1, -.01, .37, .5); for (let i = 0; i < 16; i++) { const t = i * .3927; b.ball(i & 1 ? 0xfff0dc : 0xf4dcc0, Math.sin(t) * .34, .14, Math.cos(t) * .34 - .01, .075, .07, .06); } b.ring(0xfff0dc, .32, .29, .02); b.ball(0xfff0dc, 0, .53, 0, .11); });
@@ -3142,40 +2735,41 @@ function newDress(a, ag, id) {
   if (id === 42) { const g = headG(); forge(g, (b, n, m) => { b.dome(0xa01434, 0, .2, 0, .3, .5); m.cyl(0xffc93c, 0, .22, 0, .36, .345, .12, true, 22); for (let i = 0; i < 14; i++) { const t = i * .4488; b.ball(i & 1 ? 0xffffff : 0xf0eaea, Math.sin(t) * .35, .14, Math.cos(t) * .35, .075, .055, .065); } for (let i = 0; i < 8; i++) { const t = i * .785; m.cone(0xffc93c, Math.sin(t) * .355, .35, Math.cos(t) * .355, .055, .16); n.gem([0xff3a5a, 0x3ad8ff, 0x5aff8a, 0xc06bff][i & 3], Math.sin(t) * .37, .23, Math.cos(t) * .37, .042); m.dot(0xfff4d0, Math.sin(t) * .355, .45, Math.cos(t) * .355, .03); } for (const r of [0, Math.PI / 2]) { const q = m.band(0xffc93c, 0, .22, 0, .33, .024); q.rotation.y = r; } m.ball(0xffc93c, 0, .58, 0, .06); m.box(0xffc93c, 0, .7, 0, .035, .15, .03); m.box(0xffc93c, 0, .71, 0, .11, .035, .03); }); }
   // --- лицо ---
   if (id === 43) forge(faceG(), (b, n, m) => { m.band(0xffc93c, .12, .05, fz, .085, .014); b.ball(0xd8f4ff, .15, .09, fz + .004, .018, .03, .004); for (let i = 0; i < 9; i++) m.dot(0xffc93c, .2 + Math.sin(i * .35) * .06, .02 - i * .045, fz - .01 - i * .008, .011); });
-  if (id === 44) forge(faceG(), (b, n, m) => { for (const d of D) { m.box(0x14121c, d * .125, .045, fz, .19, .12, .03); b.box(0x5a6aa0, d * .125 - .03, .075, fz + .016, .07, .016, .004).rotation.z = .5; b.box(0x14121c, d * (Math.max(.23, rx / a.hd.children.at(-1).scale.x * .9)), .07, fz - .16, .022, .03, .33); } b.box(0x14121c, 0, .09, fz - .005, .62, .03, .03); });
+  if (id === 44) forge(faceG(), (b, n, m) => { for (const d of D) { m.box(0x14121c, d * .125, .045, fz, .19, .12, .03); b.box(0x5a6aa0, d * .125 - .03, .075, fz + .016, .07, .016, .004).rotation.z = .5; b.box(0x14121c, d * (Math.max(.23, rx / fs + .008)), .07, fz - .16, .022, .03, .33); } b.box(0x14121c, 0, .09, fz - .005, .62, .03, .03); });
   if (id === 45) forge(faceG(), b => { for (const d of D) for (let i = 0; i < 4; i++) b.ball(0x4a2a1a, d * (.045 + i * .05), -.045 - Math.sin(i * .9) * .025 + (i === 3 ? .03 : 0), fz - .015 - i * .012, .045 - i * .006, .036 - i * .005, .03); });
   if (id === 46) forge(faceG(), b => { b.ball(0xff2a44, 0, -.02, fz + .02, .085); b.ball(0xffc0c8, -.03, .02, fz + .09, .02, .015, .01); });
   if (id === 47) forge(faceG(), (b, n, m) => { b.ball(0x3a4438, 0, -.03, fz - .1, rx * .82, .24, .13); for (const d of D) { m.cyl(0x8ad8c8, d * .12, .05, fz + .015, .078, .085, .05).rotation.x = Math.PI / 2; b.band(0x1c221c, d * .12, .05, fz + .035, .083, .016); m.cyl(0x7a8478, d * .15, -.17, fz + .03, .07, .07, .1).rotation.set(1.2, 0, -d * .5); b.cyl(0xc8b848, d * .165, -.19, fz + .08, .05, .05, .02).rotation.set(1.2, 0, -d * .5); } b.cyl(0x1c221c, 0, -.14, fz + .04, .055, .065, .08).rotation.x = Math.PI / 2; });
-  if (id === 48) { const k = Math.max(.33, rx) + .02; forge(faceG(), (b, n, m) => { b.cyl(0x1c2030, 0, .05, 0, 1, 1, .17, true, 22).scale.set(k / a.hd.children.at(-1).scale.x, 1, fz); n.box(0x2af0ff, 0, .055, fz + .012, .4, .06, .02); n.box(0xff2aa0, -.1, .055, fz + .024, .07, .06, .003); n.box(0xffffff, .1, .07, fz + .024, .1, .012, .003); for (const d of D) n.box(0x2af0ff, d * (k / a.hd.children.at(-1).scale.x + .005), .05, 0, .015, .035, .2); }); }
+  if (id === 48) { const k = Math.max(.33, rx) + .02; forge(faceG(), (b, n, m) => { b.cyl(0x1c2030, 0, .05, 0, 1, 1, .17, true, 22).scale.set(k / fs, 1, fz); n.box(0x2af0ff, 0, .055, fz + .012, .4, .06, .02); n.box(0xff2aa0, -.1, .055, fz + .024, .07, .06, .003); n.box(0xffffff, .1, .07, fz + .024, .1, .012, .003); for (const d of D) n.box(0x2af0ff, d * (k / fs + .005), .05, 0, .015, .035, .2); }); }
   if (id === 49) { forge(faceG(), (b, n, m) => { const z = fz - .012; m.flat(0xffc93c, [[0, .1], [.12, .15], [.29, .22], [.27, .04], [.2, -.05], [.09, -.06], [0, .0], [-.09, -.06], [-.2, -.05], [-.27, .04], [-.29, .22], [-.12, .15]], z, .03); for (const d of D) { b.ball(0x1a1020, d * .125, .045, z + .032, .062, .04, .008); m.ball(0xfff0b0, d * .125, .1, z + .035, .075, .01, .01).rotation.z = d * .2; n.gem(0xff3a6a, d * .24, .13, z + .04, .025); for (let i = 0; i < 3; i++) b.ball([0x7a2ae0, 0xb86aff, 0x5a1ab0][i], d * (.27 + i * .045), .27 + i * .02, z - .01 - i * .015, .035, .15, .015).rotation.z = -d * (.3 + i * .3); } n.gem(0x5ad8ff, 0, .08, z + .04, .035); }); }
   // --- шея ---
-  if (id === 50) W((b, n, m) => { for (const d of D) b.box(d > 0 ? 0xd8343a : 0x3a6ae0, d * .085, 1.06 + ny, ch + .015, .05, .3, .02).rotation.z = -d * .45; m.cyl(0xffc93c, 0, .9 + ny, ch + .035, .095, .095, .03, false, 20).rotation.x = Math.PI / 2; m.flat(0xfff0b0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => { const t = i * .628, r = i & 1 ? .026 : .062; return [Math.sin(t) * r, .9 + ny + Math.cos(t) * r]; }), ch + .048, .012); });
-  if (id === 51) W(b => { for (let i = 0; i < 18; i++) { const t = i * .349, r = 1 + (i % 2) * .05; b.ball([0xff5a8a, 0xffe14d, 0xff9a3a, 0xffffff, 0xc06bff][i % 5], Math.sin(t) * (wide + .02) * r, (blob ? .72 : 1.13) - Math.max(0, Math.cos(t)) * .2, Math.cos(t) * (ch + .04) * r, .075, .06, .06); } });
-  if (id === 52) W(b => { neck(b, 0xd8343a, .06, 1.17); b.flat(0xd8343a, [[-.25, 1.17 + ny], [.25, 1.17 + ny], [0, .86 + ny]], ch + .02, .02); for (const [x, y] of [[0, 1.1], [-.1, 1.12], [.1, 1.12], [-.05, 1.03], [.05, 1.03], [0, .96]]) b.dot(0xffffff, x, y + ny, ch + .042, .016); for (const d of D) b.box(0xb8242e, d * .06, 1.07 + ny, -deep - .06, .06, .2, .02).rotation.z = d * .4; });
-  if (id === 53) W((b, n, m) => { for (let i = 0; i < 26; i++) { const t = i * .2417, q = m.band(0xffc93c, Math.sin(t) * (wide + .015), (blob ? .74 : 1.15) - Math.max(0, Math.cos(t)) * .24, Math.cos(t) * (ch + .035), .042, .017); q.rotation.set(i & 1 ? .5 : 1.3, t, 0, 'YXZ'); } m.cyl(0xffc93c, 0, .84 + ny, ch + .06, .1, .1, .035, false, 6).rotation.x = Math.PI / 2; n.gem(0xfff4b0, 0, .84 + ny, ch + .08, .05); });
-  if (id === 54) W((b, n, m) => { neck(m, 0xffc93c, .022, 1.17, .2); for (let i = -4; i <= 4; i++) { const t = i * .25, y = (blob ? .68 : 1.08) - (1 - Math.abs(i) / 5) * .12, x = Math.sin(t) * (wide + .03), z = Math.cos(t) * (ch + .05); m.gem(0xffc93c, x, y, z - .012, .062 - Math.abs(i) * .004); n.gem(i & 1 ? 0xff2a4a : 0xff6a8a, x, y, z + .02, .045 - Math.abs(i) * .003); } n.gem(0xff2a4a, 0, .83 + ny, ch + .06, .075).scale.y = 1.35; m.band(0xffc93c, 0, .83 + ny, ch + .045, .085, .013); });
+  const zn = y => on1(0, y);
+  if (id === 50) W((b, n, m) => { for (const d of D) b.box(d > 0 ? 0xd8343a : 0x3a6ae0, d * .075, 1.03 + ny, on1(.08, 1.02) + .012, .05, .27, .02).rotation.set(-.22, 0, -d * .42); const z = zn(.87) + .02; m.cyl(0xffc93c, 0, .87 + ny, z + .012, .095, .095, .03, false, 20).rotation.x = Math.PI / 2; m.flat(0xfff0b0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => { const t = i * .628, r = i & 1 ? .026 : .062; return [Math.sin(t) * r, .87 + ny + Math.cos(t) * r]; }), z + .026, .012); });
+  if (id === 51) W(b => { for (let i = 0; i < 18; i++) { const t = i * .349, r = 1 + (i % 2) * .05, y = 1.09 - Math.max(0, Math.cos(t)) * .2, [w, d] = su(y, .02); b.ball([0xff5a8a, 0xffe14d, 0xff9a3a, 0xffffff, 0xc06bff][i % 5], Math.sin(t) * w * r, blob ? y - .4 : y, Math.cos(t) * d * r, .07, .058, .058); } });
+  if (id === 52) W(b => { neck(b, 0xd8343a, .06, 1.15); const z = zn(.98) + .012; b.flat(0xd8343a, [[-.22, 1.13 + ny], [.22, 1.13 + ny], [0, .84 + ny]], z, .025); for (const [x, y] of [[0, 1.05], [-.09, 1.07], [.09, 1.07], [-.045, .99], [.045, .99], [0, .92]]) b.dot(0xffffff, x, y + ny, z + .025, .015); for (const d of D) b.box(0xb8242e, d * .06, 1.05 + ny, -su(1.05)[1] - .03, .06, .2, .02).rotation.z = d * .4; });
+  if (id === 53) W((b, n, m) => { for (let i = 0; i < 26; i++) { const t = i * .2417, y = 1.11 - Math.max(0, Math.cos(t)) * .22, [w, d] = su(y, .018), q = m.band(0xffc93c, Math.sin(t) * w, blob ? y - .38 : y, Math.cos(t) * d, .042, .017); q.rotation.set(i & 1 ? .5 : 1.3, t, 0, 'YXZ'); } const z = zn(.84) + .035; m.cyl(0xffc93c, 0, .83 + ny, z, .1, .1, .035, false, 6).rotation.x = Math.PI / 2; n.gem(0xfff4b0, 0, .83 + ny, z + .02, .05); });
+  if (id === 54) W((b, n, m) => { neck(m, 0xffc93c, .02, 1.14, .15); for (let i = -4; i <= 4; i++) { const t = i * .25, y = 1.05 - (1 - Math.abs(i) / 5) * .13, [w, d] = su(y, .014), x = Math.sin(t) * w, z = Math.cos(t) * d; m.gem(0xffc93c, x, y + ny, z, .055 - Math.abs(i) * .004); n.gem(i & 1 ? 0xff2a4a : 0xff6a8a, x, y + ny, z + .03, .04 - Math.abs(i) * .003); } const z = zn(.8) + .02; n.gem(0xff2a4a, 0, .8 + ny, z + .015, .07).scale.y = 1.35; m.band(0xffc93c, 0, .8 + ny, z, .085, .013); });
   // --- тело ---
-  if (id === 55) { W(b => { shell(b, 0x3ab0e8); dec(b, 0xffffff, 0, .86, .2, .2, .012).rotation.z = .785; dec(b, 0xffd23a, 0, .86, .1, .1, .02).rotation.z = .785; hoop(b, 0x2a90c8, .475, .05); }); arms(b => sleeve(b, 0x3ab0e8, .2)); }
+  if (id === 55) { W(b => { shell(b, 0x3ab0e8); dec(b, 0xffffff, 0, .84, .2, .2, .05).rotation.z = .785; dec(b, 0xffd23a, 0, .84, .1, .1, .066).rotation.z = .785; hoop(b, 0x2a90c8, .475, .05); }); arms(b => sleeve(b, 0x3ab0e8, .2)); }
   if (id === 56) { W(b => { shell(b, 0xf8f8ff); for (let i = 0; i < 6; i++) hoop(b, 0x2a4ab8, .52 + i * .11, .045); }); arms(b => { sleeve(b, 0xf8f8ff, .42); for (const y of [-.06, -.17, -.28, -.38]) b.cyl(0x2a4ab8, 0, y, 0, .126, .126, .045, true, 12); }); }
   if (id === 57) { W(b => { shell(b, 0x7a5ae0); hoop(b, 0x5a3ab8, .485, .08, .014); dec(b, 0x5a3ab8, 0, .66, .36, .19, .03); for (const d of D) { b.cyl(0xffffff, d * .07, Y(1.0), at(.07, 1) + .02, .009, .009, .24, false, 5); b.dot(0xffd23a, d * .07, Y(.88), at(.07, .9) + .02, .02); } if (!a.worn.some(k => ACC[k].slot === 'neck')) b.ball(0x6a4ad0, 0, blob ? .98 : 1.17, -.16, wide * .78, .15, .2); }); arms(b => { sleeve(b, 0x7a5ae0, .44); cuff(b, 0x5a3ab8); }); }
   if (id === 58) { if (!blob) { a.torso.visible = true; for (const p of a.skinG.children) if (!p.userData.bk && p.position.y < 1.32 && p.position.z >= -.32) p.visible = a.skin >= 46; } pants(0x2f5aa8); W((b, n, m) => { shell(b, 0x2f5aa8, .4, .76); dec(b, 0x2f5aa8, 0, .87, .36, .3, .035, .0); dec(b, 0x1f4488, 0, .85, .2, .14, .05); for (const d of D) { for (let i = 0; i < 5; i++) dec(b, 0x1f4488, d * (.17 - i * .006), 1.0 + i * .055, .065, .075, .035, .004); m.dot(0xffc93c, d * .16, Y(.98), at(.16, .98) + .035, .03); } hoop(b, 0x1f4488, .75, .035); for (const d of D) for (let i = 0; i < 9; i++) b.box(0x1f4488, d * (.09 + i * .008), Y(.74 + i * .06), -at(.1, .74 + i * .06) - .004, .065, .08, .035); }); }
   if (id === 59) { W(b => { shell(b, 0x2f8a4e); hoop(b, 0xd8343a, .485, .07); for (const y of [.62, 1.06]) for (let i = 0; i < 16; i++) { const t = i * .3927, [w, d] = rad(y, .006); b.gem(i & 1 ? 0xffffff : 0xd8343a, Math.sin(t) * w, Y(y), Math.cos(t) * d, .035); } const z = y => at(0, y) + .012; b.ball(0x9a5a30, 0, Y(.83), z(.83), .085, .075, .02); for (const d of D) { b.box(0x6a3a20, d * .08, Y(.93), z(.93), .018, .1, .014).rotation.z = -d * .5; b.box(0x6a3a20, d * .12, Y(.94), z(.94), .014, .06, .014).rotation.z = -d * 1.2; b.dot(0x1a1420, d * .032, Y(.85), z(.85) + .015, .013); } b.dot(0xff2a3a, 0, Y(.8), z(.8) + .02, .026); neck(b, 0xd8343a, .045, 1.2); }); arms(b => { sleeve(b, 0x2f8a4e, .44); cuff(b, 0xd8343a); }); }
-  if (id === 60) { W(b => { shell(b, 0x3a4a9a, .2); if (!blob && !cube) b.lathe(0x3a4a9a, [[1, .55], [1.12, .3], [1.18, .14]], 20).scale.set(rad(.6)[0], 1, rad(.6)[1]); for (const d of D) { const q = dec(b, 0xf4e8d8, d * .08, 1.0, .065, .42, .03); q.rotation.z = -d * .38; } hoop(b, 0xd8344a, .66, .19, .022); hoop(b, 0xffc93c, .66, .035, .03); b.box(0xd8344a, 0, Y(.68), -rad(.68, .06)[1], .34, .26, .1); b.box(0xb8243a, 0, Y(.68), -rad(.68, .12)[1], .1, .28, .04); for (let i = 0; i < 9; i++) { const t = 1 + i * 2.4, y = [.3, .42, .98][i % 3]; const [w, d] = rad(y, y < .5 ? .055 : .005); for (let j = 0; j < 5; j++) b.dot(0xffb8d0, Math.sin(t) * w + Math.cos(t) * Math.cos(j * 1.257) * .035, Y(y) + Math.sin(j * 1.257) * .035, Math.cos(t) * d - Math.sin(t) * Math.cos(j * 1.257) * .035, .022); } }); arms(b => { b.cyl(0x3a4a9a, 0, -.2, 0, .12, .2, .42, true, 14); b.cyl(0xffb8d0, 0, -.4, 0, .2, .205, .035, true, 14); b.ball(0x3a4a9a, 0, .02, 0, .125, .1, .125); }); }
+  if (id === 60) { W(b => { shell(b, 0x3a4a9a, .2); if (!blob) b.lathe(0x3a4a9a, [[1, .55], [1.12, .3], [1.18, .14]], 20).scale.set(rad(.6)[0], 1, rad(.6)[1]); for (const d of D) { const q = dec(b, 0xf4e8d8, d * .08, 1.0, .065, .42, .03); q.rotation.z = -d * .38; } hoop(b, 0xd8344a, .66, .19, .022); hoop(b, 0xffc93c, .66, .035, .03); b.box(0xd8344a, 0, Y(.68), -rad(.68, .06)[1], .34, .26, .1); b.box(0xb8243a, 0, Y(.68), -rad(.68, .12)[1], .1, .28, .04); for (let i = 0; i < 9; i++) { const t = 1 + i * 2.4, y = [.3, .42, .98][i % 3]; const [w, d] = rad(y, y < .5 ? .055 : .005); for (let j = 0; j < 5; j++) b.dot(0xffb8d0, Math.sin(t) * w + Math.cos(t) * Math.cos(j * 1.257) * .035, Y(y) + Math.sin(j * 1.257) * .035, Math.cos(t) * d - Math.sin(t) * Math.cos(j * 1.257) * .035, .022); } }); arms(b => { b.cyl(0x3a4a9a, 0, -.2, 0, .12, .2, .42, true, 14); b.cyl(0xffb8d0, 0, -.4, 0, .2, .205, .035, true, 14); b.ball(0x3a4a9a, 0, .02, 0, .125, .1, .125); }); }
   if (id === 61) { W((b, n, m) => { shell(b, 0x23222e, .36); dec(b, 0xffffff, 0, .98, .2, .42, .012); for (const d of D) { const q = dec(b, 0x3a3848, d * .115, .96, .085, .46, .03); q.rotation.z = -d * .22; b.box(0x14131c, d * .075, Y(1.13), at(.07, 1.13) + .035, .1, .085, .04).rotation.z = d * .2; } b.dot(0x14131c, 0, Y(1.13), at(0, 1.13) + .05, .03); for (const y of [.66, .56]) m.dot(0xffc93c, 0, Y(y), at(0, y) + .012, .024); dec(b, 0xe83a5a, .22, .99, .07, .07, .03).rotation.z = .785; }); arms(b => { sleeve(b, 0x23222e, .45); b.cyl(0xffffff, 0, -.435, 0, .118, .118, .035, false, 12); }); }
   if (id === 62) { pants(0x20242e, .34); legs((b, n, m, d) => b.box(0xffffff, d * .137, -.15, 0, .012, .32, .035)); W(b => { shell(b, 0x20242e); hoop(b, 0xe8343a, .92, .1); hoop(b, 0xffffff, .86, .025, .012); dec(b, 0xffffff, 0, .9, .022, .76, .024); neck(b, 0xe8343a, .05, 1.2); }); arms((b, n, m, d) => { sleeve(b, 0x20242e, .46); b.box(0xffffff, d * .12, -.2, 0, .012, .42, .035); }); }
   if (id === 63) { W((b, n, m) => { shell(b, 0x1e1c26); dec(m, 0xc4ccd8, .03, .86, .02, .7, .02).rotation.z = -.12; for (const d of D) { const q = dec(b, 0x343040, d * .15, 1.04, .13, .22, .04); q.rotation.z = -d * .4; m.dot(0xe8eef8, d * .17, Y(1.0), at(.17, 1) + .035, .02); } hoop(b, 0x343040, .5, .07, .014); dec(m, 0xe8eef8, 0, .5, .09, .07, .03, .014); for (let i = 0; i < 7; i++) { const t = Math.PI + (i - 3) * .28, [w, d] = rad(1.02); m.cone(0xe8eef8, Math.sin(t) * w, Y(1.02), Math.cos(t) * d, .022, .08).rotation.set(-Math.PI / 2, Math.PI + t, 0, 'YXZ'); } }); arms((b, n, m, d) => { sleeve(b, 0x1e1c26, .46); for (let i = 0; i < 5; i++) { const t = (i - 2) * .5; m.cone(0xe8eef8, d * .07 + d * Math.cos(t) * .06, .1 - Math.abs(i - 2) * .02, Math.sin(t) * .1, .02, .09); } }); }
-  if (id === 64) { W((b, n, m) => { shell(b, 0x23307a, .2); if (!blob && !cube) { b.lathe(0x23307a, [[1, .6], [1.2, .32], [1.42, .06]], 20).scale.set(rad(.6)[0], 1, rad(.6)[1]); m.lathe(0xffc93c, [[1.4, .1], [1.44, .05]], 20).scale.set(rad(.6)[0], 1, rad(.6)[1]); } dec(m, 0xffc93c, 0, .82, .045, .62, .02); for (let i = 0; i < 22; i++) { const t = i * 2.4, y = .14 + (i * .618 % 1) * .9, k = y < .6 && !blob && !cube ? 1 + (.6 - y) * .8 : 1; if (Math.cos(t) > .97) continue; const [w, d] = rad(Math.max(.46, y)); n.gem(i & 1 ? 0xffe89a : 0xffffff, Math.sin(t) * w * k * 1.02, blob ? Y(Math.max(.46, y)) : y, Math.cos(t) * d * k * 1.02, i % 4 ? .018 : .034); } neck(m, 0xffc93c, .035, 1.18); n.gem(0x8af0ff, 0, Y(1.08), at(0, 1.08) + .05, .06); }); arms((b, n, m) => { b.cyl(0x23307a, 0, -.2, 0, .12, .21, .44, true, 14); m.cyl(0xffc93c, 0, -.415, 0, .21, .215, .03, true, 14); b.ball(0x23307a, 0, .02, 0, .125, .1, .125); }); }
+  if (id === 64) { W((b, n, m) => { shell(b, 0x23307a, .2); if (!blob) { b.lathe(0x23307a, [[1, .6], [1.2, .32], [1.42, .06]], 20).scale.set(rad(.6)[0], 1, rad(.6)[1]); m.lathe(0xffc93c, [[1.4, .1], [1.44, .05]], 20).scale.set(rad(.6)[0], 1, rad(.6)[1]); } dec(m, 0xffc93c, 0, .82, .045, .62, .02); for (let i = 0; i < 22; i++) { const t = i * 2.4, y = .14 + (i * .618 % 1) * .9, k = y < .6 && !blob && !cube ? 1 + (.6 - y) * .8 : 1; if (Math.cos(t) > .97) continue; const [w, d] = rad(Math.max(.46, y)); n.gem(i & 1 ? 0xffe89a : 0xffffff, Math.sin(t) * w * k * 1.02, blob ? Y(Math.max(.46, y)) : y, Math.cos(t) * d * k * 1.02, i % 4 ? .018 : .034); } neck(m, 0xffc93c, .035, 1.18); n.gem(0x8af0ff, 0, Y(1.08), at(0, 1.08) + .05, .06); }); arms((b, n, m) => { b.cyl(0x23307a, 0, -.2, 0, .12, .21, .44, true, 14); m.cyl(0xffc93c, 0, -.415, 0, .21, .215, .03, true, 14); b.ball(0x23307a, 0, .02, 0, .125, .1, .125); }); }
   if (id === 65) { pants(0x12141f, .34); legs((b, n) => { n.cyl(0x2af0ff, 0, -.3, 0, .146, .146, .022, true, 14); n.box(0x2af0ff, 0, -.14, .138, .02, .26, .01); }); W((b, n) => { shell(b, 0x12141f); for (const d of D) { dec(n, 0x2af0ff, d * .13, .84, .02, .5, .012); dec(n, 0x2af0ff, d * .19, 1.085, .14, .02, .012); dec(n, 0xff2aa0, d * .25, .74, .02, .34, .012); } hoop(n, 0x2af0ff, .5, .024); dec(n, 0xff2aa0, 0, .92, .1, .1, .02).rotation.z = .785; dec(n, 0xffffff, 0, .92, .05, .05, .028).rotation.z = .785; for (const d of D) { const [w] = rad(.8); n.box(0x2af0ff, d * w, Y(.8), 0, .014, .5, .02); } n.box(0x2af0ff, 0, Y(.82), -rad(.82)[1] - .002, .02, .5, .012); }); arms((b, n, m, d) => { sleeve(b, 0x12141f, .46); n.cyl(0x2af0ff, 0, -.42, 0, .125, .125, .022, true, 12); n.box(0x2af0ff, d * .121, -.2, 0, .012, .36, .02); }); }
   const plate = (c, c2, gm, lit) => { pants(c, .3, 'm'); legs((b, n, m) => { m.cyl(c2, 0, -.29, 0, .15, .155, .06, false, 12); m.ball(c2, 0, -.14, .11, .07, .08, .05); }); W((b, n, m) => { shell(m, c, .5); for (let i = 0; i < 3; i++) hoop(m, i & 1 ? c : c2, .5 + i * .075, .06, .014 - i * .003); for (const d of D) { dec(m, c2, d * .13, 1.01, .24, .035, .03); dec(m, c2, d * .235, .9, .035, .23, .03).rotation.z = -d * .25; dec(m, c2, d * .1, .745, .24, .035, .03).rotation.z = d * .5; } hoop(m, c2, 1.08, .04, .01); n.gem(gm, 0, Y(.88), at(0, .88) + .05, .075); if (lit) { for (let i = 0; i < 10; i++) { const t = i * .628 + .31, [w, d] = rad(1.08, .02); n.gem(i & 1 ? 0xffffff : gm, Math.sin(t) * w, Y(1.08), Math.cos(t) * d, .028); } for (const d of D) dec(n, gm, d * .16, .77, .15, .016, .02).rotation.z = d * .5; } if (!blob) for (let i = 0; i < 7; i++) { const t = i * .8976 + .45, [w, d] = rad(.5, .05); m.box(i & 1 ? c : c2, Math.sin(t) * w, .42, Math.cos(t) * d, .3, .22, .03).rotation.set(-.22, t, 0, 'YXZ'); } }); arms((b, n, m, d) => { m.ball(c, d * .05, .03, 0, .19, .15, .19); m.ball(c2, d * .06, .09, 0, .15, .11, .15); if (lit) for (let i = 0; i < 3; i++) m.cone(gm, d * (.08 + i * .06), .19 - i * .05, 0, .045, .2 - i * .03).rotation.z = -d * (.2 + i * .4); m.cyl(c, 0, -.2, 0, .12, .115, .2, false, 12); m.cyl(c2, 0, -.37, 0, .135, .12, .15, false, 12); }); };
   if (id === 66) plate(0xf0b020, 0xffdf70, 0xff3a4a, 0);
   if (id === 67) plate(0x5ad0f0, 0xd8faff, 0x8affff, 1);
   // --- пояс ---
-  const bw = wide + .046, bd = Math.max(deep + .05, ch + .042), by = blob ? .42 : .56, belt = (q, c, h) => q.cyl(c, 0, by, 0, 1, 1, h, true, 20).scale.set(cube ? bw * 1.12 : bw, 1, cube ? bd * 1.12 : bd), bf = bd * (cube ? 1.12 : 1);
+  const bw = su(.56)[0] + .03, bd = su(.56)[1] + .03, by = blob ? .42 : .56, belt = (q, c, h) => q.cyl(c, 0, by, 0, 1, 1, h, true, 20).scale.set(bw * (cube ? 1.08 : 1), 1, bd * (cube ? 1.08 : 1)), bf = bd * (cube ? 1.08 : 1);
   if (id === 68) W(b => { for (let i = 0; i < 18; i++) { const t = i * .349, q = b.box(i % 3 === 0 ? 0x1f5a3a : i % 3 === 1 ? 0xb8343a : 0x2a6a48, Math.sin(t) * (bw + .06), by - .14, Math.cos(t) * (bf + .06), .17, .3, .02); q.rotation.set(-.22, t, 0, 'YXZ'); } for (const y of [-.1, -.2]) b.ring(0xf0d060, by + y, 1, .012).scale.set(bw + .055 - y * .2, bf + .055 - y * .2, 1); belt(b, 0x2a2028, .07); b.box(0xf4ead0, 0, by - .16, bf + .12, .13, .16, .05); b.box(0x2a2028, 0, by - .09, bf + .12, .14, .05, .06); });
   if (id === 69) W((b, n, m) => { belt(b, 0x23202c, .14); m.cyl(0xffc93c, 0, by, bf + .025, .19, .19, .045, false, 24).rotation.x = Math.PI / 2; m.band(0xfff0b0, 0, by, bf + .05, .165, .016); m.flat(0xfff4c8, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => { const t = i * .628, r = i & 1 ? .05 : .115; return [Math.sin(t) * r, by + Math.cos(t) * r]; }), bf + .046, .02); n.gem(0xff2a4a, 0, by, bf + .075, .035); for (const d of D) { m.box(0xffc93c, d * bw * .74, by, bf * .72, .15, .13, .03).rotation.y = d * .85; n.gem(0x5ad8ff, d * bw * .77, by, bf * .77, .035); } });
   if (id === 70) W((b, n, m) => { belt(b, 0x8a5a30, .09); m.box(0xc4ccd8, 0, by, bf + .012, .12, .1, .03); for (const d of D) { b.box(0x6a4020, d * bw * .7, by - .07, bf * .82, .15, .17, .09).rotation.y = d * .75; } b.cyl(0xd8a060, bw * .72, by + .07, bf * .85, .018, .018, .16, false, 6); m.box(0x9aa6b8, bw * .72, by + .16, bf * .85, .13, .055, .055).rotation.y = .75; b.cyl(0xe8343a, -bw * .72, by + .06, bf * .85, .025, .025, .12, false, 6); m.cyl(0xc4ccd8, -bw * .72, by + .16, bf * .85, .01, .01, .1, false, 5); });
   // --- ноги ---
-  if (id === 71) { pants(0x3a62a8, .36); legs(b => b.cyl(0x7a9ad0, 0, -.32, 0, .15, .15, .05, false, 12)); if (!a.wearBody) W(b => { if (!blob && !cube) b.cyl(0x5a4030, 0, .555, 0, 1, 1, .05, true, 20).scale.set(wide + .032, 1, front + .03); }); }
+  if (id === 71) { pants(0x3a62a8, .36); legs(b => b.cyl(0x7a9ad0, 0, -.32, 0, .15, .15, .05, false, 12)); if (!a.wearBody) W(b => { if (!blob && !cube) b.cyl(0x5a4030, 0, .555, 0, 1, 1, .05, true, 20).scale.set(rad(.555)[0] + .004, 1, rad(.555)[1] + .004); }); }
   if (id === 72) { pants(0xff8a3a, .25); legs((b, n, m, d) => { b.cyl(0xffffff, 0, -.22, 0, .15, .152, .03, false, 12); }); }
   if (id === 73) { pants(0xf4f0e8, .36); legs(b => { for (let i = 0; i < 4; i++) b.cyl(0xd8343a, 0, -.03 - i * .09, 0, .143, .144, .045, false, 12); }); }
   if (id === 74) { pants(0xe0a020, .3, 'm'); legs((b, n, m) => { m.cyl(0xffdf70, 0, -.28, 0, .15, .16, .1, false, 12); m.ball(0xffdf70, 0, -.13, .115, .075, .085, .055); n.gem(0xff3a4a, 0, -.13, .17, .03); }); }
@@ -3188,12 +2782,12 @@ function newDress(a, ag, id) {
   if (id === 79) legs((b, n) => { shoe(b, 0x1e2030, 0x1e2030, .085); n.box(0x3affc8, 0, -.395, .05, .255, .035, .375); b.cyl(0x1e2030, 0, -.27, -.02, .138, .135, .11, false, 12); n.cyl(0xff2aa0, 0, -.215, -.02, .141, .141, .02, true, 12); for (const d of D) n.box(0x3affc8, d * .125, -.325, .06, .012, .02, .16).rotation.x = .3; });
   if (id === 80) legs((b, n, m, d) => { m.box(0xffc93c, 0, -.395, .05, .24, .03, .37); for (const z of [.03, .13]) m.band(0xffc93c, 0, -.38, z, .125, .018); m.cyl(0xffc93c, 0, -.24, 0, .14, .14, .035, true, 12); m.cyl(0xffc93c, 0, -.14, 0, .14, .14, .03, true, 12); for (let i = 0; i < 4; i++) b.ball(i & 1 ? 0xffffff : 0xf0eaff, d * (.16 + i * .012), -.2 + i * .045, -.09 - i * .025, .022, .045, .14 - i * .018).rotation.x = .5 + i * .18; });
   // --- перчатки ---
-  if (id >= 81 && id <= 84) a.arms.forEach((p, i) => { if (blob) return; const s = p.children[0].scale; limb(p, (b, n, m, d) => {
-    if (id === 81) { b.ball(0xd8343a, 0, 0, .01, .135, .14, .14); b.ball(0xd8343a, -d * .1, .03, .06, .05, .07, .05); b.cyl(0xffffff, 0, .13, 0, .135, .13, .07, false, 12); b.gem(0xffffff, 0, 0, .15, .045); }
-    if (id === 82) { b.ball(0xe02838, 0, -.02, .03, .175, .17, .19); b.ball(0xc81c2c, -d * .13, .03, .07, .065, .095, .07); b.cyl(0xffffff, 0, .14, 0, .13, .13, .1, false, 12); b.box(0xffd23a, 0, .14, .125, .12, .05, .02); }
-    if (id === 83) { b.ball(0xffffff, 0, 0, .01, .125, .13, .125); b.ball(0xffffff, -d * .09, .02, .05, .04, .065, .04); b.cyl(0xf0f0f8, 0, .11, 0, .13, .12, .04, false, 12); for (const x of [-.03, 0, .03]) b.box(0x5a5468, x, .01, .128, .008, .07, .008); }
-    if (id === 84) { m.ball(0xf0b020, 0, 0, .01, .155, .15, .155); m.cyl(0xffdf70, 0, .17, 0, .16, .13, .17, false, 12); m.cyl(0xc88a10, 0, .1, 0, .137, .137, .025, false, 12); m.ball(0xf0b020, -d * .12, .03, .06, .05, .075, .05); for (let j = 0; j < 6; j++) { const t = j * 1.047; n.gem(RAINB[j], Math.sin(t) * .155, .18, Math.cos(t) * .155, .032); } n.gem(0x8affff, 0, .02, .165, .055); }
-  }, i); const g = a.limbs.at(-1); g.position.y = -.24 - .22 * s.y; g.scale.set(clamp(s.x, .95, 1.4), 1, clamp(s.z, .95, 1.4)); });
+  if (id >= 81 && id <= 84) a.arms.forEach((p, i) => { if (blob) return; const g = limb(p, (b, n, m, d) => {
+    if (id === 81) { b.ball(0xd8343a, 0, 0, .01, .135, .14, .14); b.ball(0xd8343a, -d * .03, .03, .13, .045, .06, .055); b.cyl(0xffffff, 0, .13, 0, .135, .13, .07, false, 12); b.gem(0xffffff, d * .13, 0, 0, .045); }
+    if (id === 82) { b.ball(0xe02838, 0, -.02, .03, .175, .17, .19); b.ball(0xc81c2c, -d * .05, .03, .16, .06, .09, .07); b.cyl(0xffffff, 0, .14, 0, .13, .13, .1, false, 12); b.box(0xffd23a, d * .125, .14, 0, .02, .05, .12); }
+    if (id === 83) { b.ball(0xffffff, 0, 0, .01, .125, .13, .125); b.ball(0xffffff, -d * .02, .02, .12, .038, .055, .05); b.cyl(0xf0f0f8, 0, .11, 0, .13, .12, .04, false, 12); for (const x of [-.03, 0, .03]) b.box(0x5a5468, d * .122, .01, x, .008, .07, .008); }
+    if (id === 84) { m.ball(0xf0b020, 0, 0, .01, .155, .15, .155); m.cyl(0xffdf70, 0, .17, 0, .16, .13, .17, false, 12); m.cyl(0xc88a10, 0, .1, 0, .137, .137, .025, false, 12); m.ball(0xf0b020, -d * .04, .03, .14, .048, .07, .055); for (let j = 0; j < 6; j++) { const t = j * 1.047; n.gem(RAINB[j], Math.sin(t) * .155, .18, Math.cos(t) * .155, .032); } n.gem(0x8affff, d * .155, .02, 0, .055); }
+  }, i ? a.hs : -a.hs); g.position.y = -.47; g.scale.setScalar(as > 1 ? 1 + (as - 1) * .6 : 1); });
   // --- спина ---
   if (id === 85) { const g = backG(); a.spins.push({ o: g, ax: 'z', sway: .07 }); forge(g, (b, n, m) => { b.cyl(0xf0f0f0, .1, 1.28, -.08, .006, .006, 1.2, false, 4).rotation.z = -.07; b.ball(0xff3a5a, .16, 2.12, -.08, .27, .32, .27); b.cone(0xff3a5a, .15, 1.79, -.08, .045, .06, .015); b.ball(0xffb0c0, .07, 2.22, .13, .05, .08, .03).rotation.z = .4; b.box(0x8a5a30, .06, .7, -.05, .1, .06, .08); }); }
   if (id === 86) { const g = new THREE.Group(); g.position.set(0, blob ? .55 : .85, bz - .13); g.rotation.z = .65; ag.add(g); forge(g, (b, n, m) => { b.cyl(0xd8842a, 0, -.2, 0, .23, .23, .14, false, 18).rotation.x = Math.PI / 2; b.cyl(0xd8842a, 0, .08, 0, .17, .17, .14, false, 18).rotation.x = Math.PI / 2; b.cyl(0x3a2016, 0, -.02, -.072, .075, .075, .01, false, 16).rotation.x = Math.PI / 2; b.box(0x5a3018, 0, .46, -.04, .065, .6, .05); b.box(0x3a2016, 0, .8, -.04, .11, .16, .05); b.box(0x5a3018, 0, -.27, -.08, .16, .03, .02); for (const x of [-.018, 0, .018]) b.box(0xfff4d8, x, .22, -.082, .004, .98, .004); for (const d of D) for (const y of [.76, .84]) m.dot(0xffc93c, d * .07, y, -.04, .018); }); }
@@ -3367,65 +2961,17 @@ function resourceModel(k) {
   return g;
 }
 function restyle(a) {
-  if (a.fit) disposeModel(a.accG, a.skinG, a.roleG, a.handG, a.toolG, a.toolBody, a.feetG, ...a.hd.children.slice(5), ...a.limbs);
-  for (const j of [...a.elbows, ...a.knees]) { for (const m of j.cut || []) m.removeFromParent(); j.cut = []; }
+  if (a.fit) {
+    for (const g of [a.skinG, a.hairG]) g.traverse(o => { if (o.material === a.mB) o.material = gearMat; }); // краска героя ещё нужна
+    disposeModel(a.accG, a.skinG, a.hairG, a.roleG, a.handG, a.toolG, a.toolBody, a.feetG, ...a.hd.children.slice(5), ...a.limbs);
+  }
+  for (const j of [...a.elbows, ...a.knees]) { for (const m of j.cut || []) { m.removeFromParent(); m.traverse(o => { if (o.geometry && !o.geometry.keep) o.geometry.dispose(); }); } j.cut = []; } // нижние половины рукавов и штанин
   for (const m of [...a.arms, ...a.legs].map(p => p.children[0])) delete m.userData.full;
-  for (const l of a.limbs || []) l.removeFromParent(); a.limbs = []; a.spins = []; a.skinWings = null;
-  const col = new THREE.Color(a.color), white = C(0xffffff);
-  for (const grp of [a.roleG, a.skinG, a.handG]) while (grp.children.length) grp.remove(grp.children[0]);
-  const s = a.skin, S = (b, l, d) => { a.mB.color.set(b); a.mL.color.set(l); a.mD.color.set(d); };
-  S(col, col.clone().lerp(white, .35), col.clone().multiplyScalar(.7));
-  a.mB.emissive.set(0); a.baseEm = 0; a.rainbow = false; a.eyeM.color.set(0x2a1240);
-  let headSlot = false;
-  const sg = a.skinG;
-  shapeReset(a);
-  const hm = a.hd.children[0], boxy = () => { a.torso.geometry = SG.boxT; hm.geometry = SG.boxH; for (const ar of a.arms) ar.children[0].geometry = SG.boxA; for (const l of a.legs) l.children[0].geometry = SG.boxL; a.belly.visible = false; };
-  if (s === 1) boxy();
-  if (s === 11) { boxy(); S(col, col.clone().lerp(white, .5), col.clone().multiplyScalar(.6)); }
-  if (s === 12) { S(0x8a5a3a, 0xc8a07a, 0x6a4a2a); a.tS.set(1.25, 1, 1.2); for (const x of [-.24, .24]) part(a.hd, new THREE.SphereGeometry(.11, 8, 6), a.mB, x, .28, 0); part(a.hd, new THREE.SphereGeometry(.13, 8, 6), a.mL, 0, -.1, .27).scale.z = .6; part(a.hd, new THREE.SphereGeometry(.04, 5, 4), GM.black, 0, -.06, .35); for (const l of a.legs) l.children[0].scale.set(1.3, .8, 1.3); }
-  if (s === 13) { S(0x23232e, 0x23232e, 0xffa030); a.belly.scale.set(1.25, 1.7, .7); a.belly.material = GM.white; part(a.hd, new THREE.ConeGeometry(.07, .2, 5), GM.orange, 0, -.05, .38).rotation.x = Math.PI / 2; for (const ar of a.arms) ar.children[0].scale.set(.5, 1.2, 1.6); for (const l of a.legs) l.children[0].scale.set(1.3, .45, 1.6); a.tS.set(1.1, 1.05, 1.05); headSlot = true; }
-  if (s === 14) { S(0x5fdf6a, 0x7fef8a, 0x3fbf4a); a.mB.transparent = a.mL.transparent = true; a.mB.opacity = a.mL.opacity = .8; a.torso.geometry = SG.blob; a.torso.position.y = .62; hm.visible = false; a.belly.visible = false; for (const ar of a.arms) ar.visible = false; for (const l of a.legs) l.visible = false; a.hd.position.y = .82; a.eyes.position.z = .52; a.eyes.scale.set(1.6, 1.6, 1.6); for (let i = 0; i < 3; i++) part(sg, new THREE.SphereGeometry(.07, 6, 5), new THREE.MeshBasicMaterial({ color: 0xc8ffc8 }), -.2 + i * .2, .9 - i * .15, .3); headSlot = true; }
-  if (s === 15) { S(0xf4f8ff, 0xffffff, 0xe8eef8); for (const m of [a.mB, a.mL, a.mD]) { m.transparent = true; m.opacity = .7; } for (const l of a.legs) l.visible = false; part(sg, new THREE.ConeGeometry(.36, .7, 12), a.mB, 0, .25, 0).rotation.x = Math.PI; a.belly.visible = false; a.float = 1; a.eyeM.color.set(0x1a1a2a); }
-  if (s === 16) { S(0xe8743a, 0xf8b08a, 0xb8541a); hm.geometry = SG.boxH; hm.scale.set(1.1, 1, 1.45); hm.position.z = .12; part(a.hd, new THREE.BoxGeometry(.5, .12, .5), a.mL, 0, -.26, .2); for (let i = 0; i < 4; i++) part(a.hd, new THREE.ConeGeometry(.03, .07, 4), GM.white, -.15 + i * .1, -.2, .44).rotation.x = Math.PI; for (const ar of a.arms) ar.children[0].scale.set(.7, .55, .7); for (const l of a.legs) l.children[0].scale.set(1.5, 1, 1.5); const tail = part(sg, new THREE.ConeGeometry(.22, 1.1, 8), a.mB, 0, .55, -.7); tail.rotation.x = -1.8; for (const [y, z] of [[1.7, -.2], [1.25, -.36], [.95, -.4]]) part(sg, new THREE.ConeGeometry(.07, .2, 4), GM.green, 0, y, z).rotation.x = -.6; a.tS.set(1.1, 1, 1.15); }
-  if (s === 17) { S(0xf4e8d0, 0xf4e8d0, 0xe8d8b8); const cap = part(sg, new THREE.SphereGeometry(.62, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), GM.red, 0, 1.68, 0); cap.scale.y = .8; for (let i = 0; i < 7; i++) { const an = i * .9, rr = i ? .42 : 0; part(sg, new THREE.SphereGeometry(.08, 6, 5), GM.white, Math.cos(an) * rr, 1.68 + (i ? .25 : .48), Math.sin(an) * rr); } a.tS.set(.85, 1, .85); headSlot = true; }
-  if (s === 18) { const steel = new THREE.MeshPhongMaterial({ color: 0xb8c0d0, shininess: 90, specular: 0xffffff }); a.mB.color.set(0xb8c0d0); a.mD.color.set(0x8a92a0); hm.geometry = SG.boxH; hm.material = steel; part(a.hd, new THREE.BoxGeometry(.5, .05, .05), GM.black, 0, .03, .32); a.eyes.visible = false; const pl = part(a.hd, new THREE.ConeGeometry(.08, .45, 6), GM.red, 0, .45, -.05); pl.rotation.x = -.4; part(sg, new THREE.BoxGeometry(.5, .6, .08), lam(0x3a5ab8), 0, .9, -.4); part(sg, new THREE.SphereGeometry(.1, 8, 6), GM.gold, 0, .9, -.45); for (const x of [-.48, .48]) part(sg, new THREE.SphereGeometry(.17, 8, 6), steel, x, 1.12, 0); headSlot = true; }
-  if (s === 19) { S(0xffd84a, 0xffe88a, 0xffa030); a.tS.set(1.2, .9, 1.2); hm.scale.setScalar(1.05); part(a.hd, new THREE.BoxGeometry(.3, .07, .22), GM.orange, 0, -.07, .38); for (const ar of a.arms) ar.children[0].scale.set(1.1, .7, 1.8); part(sg, new THREE.ConeGeometry(.04, .14, 4), a.mL, 0, 1.92, .05); for (const l of a.legs) l.children[0].scale.set(1.4, .6, 1.8); }
-  if (s === 20) { hm.geometry = SG.pump; hm.material = GM.orange; part(a.hd, new THREE.CylinderGeometry(.05, .06, .18, 5), GM.green, 0, .38, 0); for (const x of [-.13, .13]) { const e = part(a.hd, new THREE.ConeGeometry(.07, .1, 3), new THREE.MeshBasicMaterial({ color: 0xffe08a }), x, .07, .36); e.rotation.x = Math.PI / 2; } part(a.hd, new THREE.BoxGeometry(.3, .07, .04), new THREE.MeshBasicMaterial({ color: 0xffe08a }), 0, -.12, .37); a.eyes.visible = false; S(0x3a2a4a, 0x5a4a6a, 0x2a1a2a); headSlot = true; }
-  if (s === 21) { S(0x7ad86a, 0x9ae88a, 0x4a9a4a); hm.scale.set(1.15, 1.35, 1.1); a.hd.position.y = 1.6; a.eyes.scale.set(1.8, 1.6, 1); a.eyeM.color.set(0x101018); for (const x of [-.14, .14]) { part(a.hd, new THREE.CylinderGeometry(.015, .015, .35, 4), GM.green, x, .55, 0).rotation.z = -x * 2; part(a.hd, new THREE.SphereGeometry(.05, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff5d8f }), x * 1.6, .72, 0); } a.tS.set(.85, .95, .85); headSlot = true; }
-  if (s === 22) { S(0xf0ece0, 0xf8f4ea, 0xd8d4c8); a.eyeM.color.set(0x101010); a.eyes.scale.set(1.6, 1.8, 1); for (let i = 0; i < 3; i++) part(sg, new THREE.BoxGeometry(.5, .04, .05), GM.black, 0, .62 + i * .15, .31); part(a.hd, new THREE.BoxGeometry(.28, .04, .04), GM.black, 0, -.16, .31); for (let i = 0; i < 4; i++) part(a.hd, new THREE.BoxGeometry(.012, .07, .045), GM.black, -.09 + i * .06, -.16, .315); a.belly.visible = false; }
-  if (s === 23) { S(0xffffff, 0xffffff, 0x1a1a1e); for (const ar of a.arms) ar.children[0].material = GM.black; for (const x of [-.25, .25]) part(a.hd, new THREE.SphereGeometry(.12, 8, 6), GM.black, x, .3, 0); for (const x of [-.12, .12]) { const p = part(a.hd, new THREE.SphereGeometry(.1, 8, 6), GM.black, x, .05, .27); p.scale.set(1, 1.3, .4); p.rotation.z = x * 3; } a.eyeM.color.set(0xffffff); a.eyes.scale.setScalar(.7); a.eyes.position.z = .33; part(a.hd, new THREE.SphereGeometry(.05, 6, 5), GM.black, 0, -.07, .33); headSlot = true; }
-  if (s === 24) { S(0x6a8aa8, 0xf4f4f8, 0x5a7a98); hm.material = a.mB; hm.scale.set(1, 1, 1.25); hm.position.z = .06; part(a.hd, new THREE.BoxGeometry(.4, .08, .1), GM.white, 0, -.15, .36); for (let i = 0; i < 5; i++) part(a.hd, new THREE.ConeGeometry(.025, .06, 3), GM.white, -.12 + i * .06, -.11, .4).rotation.x = Math.PI; const fin = part(sg, new THREE.ConeGeometry(.2, .55, 4), a.mB, 0, 1.25, -.3); fin.scale.z = .3; fin.rotation.x = -.3; const tl = part(sg, new THREE.ConeGeometry(.25, .5, 4), a.mB, 0, .4, -.55); tl.rotation.x = -2.2; tl.scale.x = .3; a.eyeM.color.set(0x101018); headSlot = true; }
-  if (s === 25) { S(0xffd23a, 0xffe07a, 0x2a2228); for (let i = 0; i < 2; i++) { const st = part(sg, new THREE.TorusGeometry(.37, .06, 6, 18), GM.black, 0, .62 + i * .3, 0); st.rotation.x = Math.PI / 2; } for (const x of [-1, 1]) { const w = part(sg, new THREE.BoxGeometry(.5, .32, .02), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .6 }), x * .3, 1.15, -.35); w.rotation.z = x * .4; w.rotation.y = x * .3; } for (const x of [-.1, .1]) { part(a.hd, new THREE.CylinderGeometry(.012, .012, .3, 4), GM.black, x, .42, 0).rotation.z = -x * 2; part(a.hd, new THREE.SphereGeometry(.04, 6, 5), GM.black, x * 1.7, .56, 0); } part(sg, new THREE.ConeGeometry(.06, .2, 6), GM.black, 0, .35, -.35).rotation.x = -2; headSlot = true; }
-  if (s === 26) { S(0x4f9a4a, 0x6fba6a, 0x3f7a3a); a.tS.set(.9, 1.1, .9); for (let i = 0; i < 26; i++) { const an = i * 2.4, yy = .35 + (i % 9) * .17; const sp = part(sg, new THREE.ConeGeometry(.02, .1, 3), GM.white, Math.sin(an) * .37, yy, Math.cos(an) * .3); sp.rotation.z = -Math.sin(an) * 1.5; sp.rotation.x = Math.cos(an) * 1.5; } for (let i = 0; i < 5; i++) part(sg, new THREE.SphereGeometry(.07, 6, 5), GM.pink, Math.cos(i * 1.26) * .1, 1.88, Math.sin(i * 1.26) * .1); part(sg, new THREE.SphereGeometry(.06, 6, 5), GM.yel, 0, 1.9, 0); headSlot = true; }
-  if (s === 27) { S(0xf4f8ff, 0xa8c8f0, 0xe8eef8); a.tS.set(1.3, 1.08, 1.25); for (let i = 0; i < 10; i++) part(sg, new THREE.SphereGeometry(.16, 7, 5), a.mB, Math.sin(i * 1.9) * .38, .45 + (i % 5) * .2, Math.cos(i * 1.9) * .3); for (const x of [-1, 1]) part(a.hd, new THREE.ConeGeometry(.06, .25, 5), GM.white, x * .25, .3, 0).rotation.z = -x * .5; for (const ar of a.arms) ar.children[0].scale.set(1.4, 1.1, 1.4); for (const l of a.legs) l.children[0].scale.set(1.4, 1, 1.4); headSlot = true; }
-  if (s === 28) { S(0xff6a20, 0xffb040, 0xc83a10); a.baseEm = 0x7a2a00; const fm = new THREE.MeshBasicMaterial({ color: 0xffd23a }), fo = new THREE.MeshBasicMaterial({ color: 0xff6a20 }); a.flames = []; for (let i = 0; i < 5; i++) { const f = part(a.hd, new THREE.ConeGeometry(.12 - (i % 2) * .03, .45, 6), i % 2 ? fm : fo, -.2 + i * .1, .38, (i % 2) * .08 - .05); a.flames.push(f); } a.eyeM.color.set(0xfff6c0); headSlot = true; }
-  if (s === 29) { const cm = new THREE.MeshPhongMaterial({ color: 0x9af4ff, shininess: 120, specular: 0xffffff, transparent: true, opacity: .8, emissive: 0x0a3a4a }); a.mB.color.set(0x7ae4ff); a.mL.color.set(0xc8fbff); a.mD.color.set(0x3ab8d8); for (const m of [a.mB, a.mL, a.mD]) { m.transparent = true; m.opacity = .78; } a.baseEm = 0x0a3a4a; for (const [x, y, z, sc] of [[0, .4, 0, .16], [-.2, .3, .05, .1], [.22, .32, -.02, .11], [-.5, 1.2, 0, .13], [.5, 1.2, 0, .13]]) { const c = part(y > 1 ? sg : a.hd, new THREE.OctahedronGeometry(sc), cm, x, y, z); c.scale.y = 1.8; } headSlot = true; }
-  if (s === 30) { S(0x1a1424, 0xe8e0f0, 0x1a1424); a.eyeM.color.set(0xc8102a); for (const x of [-.05, .05]) part(a.hd, new THREE.ConeGeometry(.02, .07, 4), GM.white, x, -.17, .31).rotation.x = Math.PI; part(a.hd, new THREE.SphereGeometry(.34, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.4), lam(0x1a1424), 0, .04, -.02); const c = part(sg, new THREE.BoxGeometry(.85, 1.05, .04), lam(0xc8102a, { side: THREE.DoubleSide }), 0, .78, -.36); c.rotation.x = .1; for (const x of [-1, 1]) { const col = part(sg, new THREE.BoxGeometry(.3, .4, .04), lam(0x1a1424, { side: THREE.DoubleSide }), x * .3, 1.32, -.25); col.rotation.y = x * .5; } a.belly.material = GM.white; headSlot = true; }
-  if (s === 31) { S(0x5fbf4a, 0x8fdf6a, 0x3f9a3a); hm.scale.set(1.2, .85, 1.05); a.eyes.visible = false; for (const x of [-.17, .17]) { part(a.hd, new THREE.SphereGeometry(.13, 10, 8), GM.white, x, .22, .1); part(a.hd, new THREE.SphereGeometry(.06, 8, 6), GM.black, x, .24, .21); } const mo = part(a.hd, new THREE.TorusGeometry(.16, .02, 5, 12, Math.PI), lam(0x2a5a2a), 0, -.04, .3); mo.rotation.z = Math.PI; for (const l of a.legs) l.children[0].scale.set(1.4, .8, 1.7); headSlot = true; }
-  if (s === 32) { S(0xfff4fa, 0xffffff, 0xf0e0f0); const horn = part(a.hd, new THREE.ConeGeometry(.07, .45, 8), GM.gold, 0, .42, .16); horn.rotation.x = .45; for (const x of [-.18, .18]) part(a.hd, new THREE.ConeGeometry(.06, .16, 4), a.mB, x, .32, -.05); const RB = [0xff5d8f, 0xffd166, 0x7bd389, 0x4fc1c6, 0xb57bff]; for (let i = 0; i < 5; i++) part(a.hd, new THREE.BoxGeometry(.1, .22, .12), lam(RB[i]), 0, .28 - i * .12, -.28 - i * .03); for (let i = 0; i < 5; i++) { const tl = part(sg, new THREE.BoxGeometry(.08, .4, .08), lam(RB[i]), -.12 + i * .06, .5, -.4); tl.rotation.x = -.6; } a.eyeM.color.set(0x8a3ab8); headSlot = true; }
-  if (s === 33) { S(0xa8142a, col.clone().lerp(white, .35), 0x2a1a3a); part(sg, new THREE.CylinderGeometry(.3, .28, .22, 12, 1, true), lam(0xffc93c, { side: THREE.DoubleSide }), 0, 1.88, 0); for (let i = 0; i < 6; i++) { const an = i * 1.047; part(sg, new THREE.ConeGeometry(.06, .18, 4), GM.gold, Math.cos(an) * .28, 2.06, Math.sin(an) * .28); part(sg, new THREE.SphereGeometry(.035, 6, 5), lam([0xe8343a, 0x4f8ae8, 0x7bd389][i % 3]), Math.cos(an) * .29, 1.88, Math.sin(an) * .29); } const cape = part(sg, new THREE.BoxGeometry(.9, 1.15, .05), lam(0xa8142a, { side: THREE.DoubleSide }), 0, .72, -.37); cape.rotation.x = .12; part(sg, new THREE.BoxGeometry(.95, .12, .1), GM.white, 0, 1.28, -.33); const ch = part(sg, new THREE.TorusGeometry(.22, .03, 5, 14, Math.PI), GM.gold, 0, 1.12, .28); ch.rotation.z = Math.PI; a.baseEm = 0x1a0004; headSlot = true; }
-  if (s === 34) { S(0xe8743a, 0xfff4ea, 0x3a2a22); for (const x of [-.2, .2]) { part(a.hd, new THREE.ConeGeometry(.1, .24, 4), a.mB, x, .32, 0).rotation.z = -x * .6; part(a.hd, new THREE.ConeGeometry(.05, .12, 4), GM.white, x, .3, .03).rotation.z = -x * .6; }
-    part(a.hd, new THREE.ConeGeometry(.12, .22, 6), GM.white, 0, -.07, .34).rotation.x = Math.PI / 2; part(a.hd, new THREE.SphereGeometry(.04, 6, 5), GM.black, 0, -.06, .45);
-    const tl = new THREE.Group(); tl.position.set(0, .5, -.34); tl.rotation.x = -1; sg.add(tl); part(tl, new THREE.CapsuleGeometry(.13, .5, 4, 10), a.mB, 0, .35, 0); part(tl, new THREE.SphereGeometry(.14, 10, 8), GM.white, 0, .74, 0); }
-  if (s === 35) { S(0x8a6a4a, 0xe8d8b8, 0x6a4a2a); a.eyes.scale.set(1.7, 1.7, 1); for (const x of [-.12, .12]) part(a.hd, new THREE.CylinderGeometry(.1, .1, .02, 14), GM.white, x * 1.05, .05, .3).rotation.x = Math.PI / 2;
-    for (const x of [-.2, .2]) part(a.hd, new THREE.ConeGeometry(.06, .18, 4), a.mB, x, .32, 0).rotation.z = -x * 1.2; part(a.hd, new THREE.ConeGeometry(.045, .12, 4), GM.orange, 0, -.07, .36).rotation.x = Math.PI / 2 + .4;
-    for (let i = 0; i < 4; i++) part(sg, new THREE.ConeGeometry(.04, .08, 4), a.mL, -.15 + i * .1, .9 - (i % 2) * .15, .36).rotation.x = Math.PI; }
-  if (s === 36) { S(0xff9a3a, 0xfff0e0, 0xe87a2a); for (const y of [.55, .78, 1.0]) { const t = part(sg, new THREE.TorusGeometry(.37, .03, 4, 20, Math.PI), GM.black, 0, y, 0); t.rotation.set(Math.PI / 2, 0, Math.PI / 2); t.scale.y = .8; }
-    for (const x of [-.2, .2]) part(a.hd, new THREE.SphereGeometry(.09, 8, 6), a.mB, x, .29, 0).scale.z = .5; for (const x of [-.1, .1]) part(a.hd, new THREE.BoxGeometry(.03, .12, .02), GM.black, x, .25, .2);
-    part(a.hd, new THREE.SphereGeometry(.035, 6, 5), GM.pink, 0, -.05, .34); const tl = part(sg, new THREE.CylinderGeometry(.05, .06, .7, 8), a.mB, 0, .55, -.5); tl.rotation.x = -.9; }
-  if (s === 37) { S(0xf4f0f4, 0xffffff, 0xe8dce8); for (const x of [-.11, .11]) { const e = part(a.hd, new THREE.CapsuleGeometry(.07, .36, 4, 8), a.mB, x, .5, -.02); e.rotation.z = -x * .8; const ie = part(a.hd, new THREE.CapsuleGeometry(.035, .28, 4, 8), GM.pink, x * 1.05, .5, .04); ie.rotation.z = -x * .8; }
-    part(a.hd, new THREE.SphereGeometry(.035, 6, 5), GM.pink, 0, -.05, .34); for (const x of [-.03, .03]) part(a.hd, new THREE.BoxGeometry(.04, .06, .01), GM.white, x, -.13, .32); part(sg, new THREE.SphereGeometry(.13, 10, 8), GM.white, 0, .45, -.38); }
-  if (s === 1) { S(0x9aa4b8, 0xc8d0e0, 0x5a6478); a.eyeM.color.set(0x4ff0ff); part(sg, new THREE.CylinderGeometry(.02, .02, .3, 5), GM.gray, 0, 1.98, 0); part(sg, new THREE.SphereGeometry(.07, 8, 6), GM.red, 0, 2.15, 0); for (const x of [-.35, .35]) part(sg, new THREE.CylinderGeometry(.07, .07, .08, 8), GM.gray, x, 1.5, 0).rotation.z = Math.PI / 2; headSlot = true; }
-  if (s === 2) { S(0x23232e, 0x2e2e3c, 0x18181f); a.eyeM.color.set(0xffffff); const t = part(sg, new THREE.TorusGeometry(.345, .04, 6, 20), GM.red, 0, 1.6, 0); t.rotation.x = Math.PI / 2; for (const z of [.1, -.1]) part(sg, new THREE.BoxGeometry(.06, .3, .05), GM.red, z, 1.45, -.36).rotation.z = z * 3; }
-  if (s === 3) { S(0x9a3a3a, col.clone().lerp(white, .35), 0x3a2a2a); part(sg, new THREE.SphereGeometry(.36, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.2), GM.red, 0, 1.56, 0); part(sg, new THREE.CircleGeometry(.08, 10), GM.black, .12, 1.56, .335); headSlot = true; }
-  if (s === 4) { S(0xf2f2f6, 0xffffff, 0xc8c8d0); part(sg, new THREE.SphereGeometry(.5, 16, 12), GM.glass, 0, 1.52, 0); part(sg, new THREE.BoxGeometry(.5, .6, .25), GM.white, 0, .9, -.42); part(sg, new THREE.BoxGeometry(.2, .12, .04), GM.red, -.12, .95, .37); headSlot = true; }
-  if (s === 5) { const m = a.mB; for (const x of [-.2, .2]) part(sg, new THREE.ConeGeometry(.11, .25, 4), m, x, 1.82, 0); const tail = part(sg, new THREE.CylinderGeometry(.05, .07, .8, 6), m, 0, .55, -.55); tail.rotation.x = -.9; }
-  if (s === 6) { S(0x6a3aa8, col.clone().lerp(white, .35), 0x4a2a78); part(sg, new THREE.CylinderGeometry(.55, .55, .04, 16), GM.purple, 0, 1.8, 0); part(sg, new THREE.ConeGeometry(.32, .85, 12), GM.purple, 0, 2.22, 0); part(sg, new THREE.OctahedronGeometry(.08), GM.yel, .1, 2.2, .27); headSlot = true; }
-  if (s === 7) { S(0xffc93c, 0xffe08a, 0xd09a20); a.baseEm = 0x332200; }
-  if (s === 8) a.rainbow = true;
-  if (s === 9) { S(0xffffff, 0xffffff, 0xe8eef8); part(sg, new THREE.ConeGeometry(.06, .3, 6), GM.carrot, 0, 1.48, .45).rotation.x = Math.PI / 2; part(sg, new THREE.CylinderGeometry(.24, .24, .36, 12), GM.black, 0, 1.97, 0); part(sg, new THREE.CylinderGeometry(.4, .4, .04, 14), GM.black, 0, 1.8, 0); for (const y of [.95, .75, .55]) part(sg, new THREE.SphereGeometry(.05, 6, 5), GM.black, 0, y, .37); headSlot = true; }
-  if (s === 10) { S(0x5fbf6a, 0x8fdf8a, 0x3f8f4a); for (const [y, z] of [[1.75, -.12], [1.15, -.38], [.9, -.4], [.65, -.38]]) part(sg, new THREE.ConeGeometry(.08, .22, 4), GM.orange, 0, y, z).rotation.x = -.7; const tail = part(sg, new THREE.ConeGeometry(.14, .9, 6), a.mB, 0, .45, -.65); tail.rotation.x = -1.9; }
-  if (s >= 38) { if (s < 46) specialSkin(a, s, S); else newSkin(a, s, S); headSlot = true; }
+  for (const l of a.limbs || []) l.removeFromParent(); a.limbs = []; a.spins = []; a.skinWings = a.flames = null; a.hs = a.lh ? 1 : -1;
+  for (const grp of [a.roleG, a.skinG, a.handG, a.hairG]) grp.clear();
+  while (a.hd.children.length > 5) a.hd.remove(a.hd.children[5]);
+  a.hd.position.y = 1.5; a.mB.emissive.set(0);
+  Heroes.wear(a, { glow: glowMat, shine: shineMat, gear: gearMat, glass: GM.glass, wings: (z, f) => { const g = new THREE.Group(); g.position.z = -.4; g.userData.bk = 1; a.skinG.add(g); a.skinWings = wingPair(g, 1.02, z + .4, f); return g; }, forge, feather: featherWing, bat: batWing, spin: (o, ax, v) => a.spins.push({ o, ax, v }) });
   // одежда роли
   const r = a.role, rg = a.roleG; let roleHat = false;
   if (r === 1) { part(rg, new THREE.CylinderGeometry(.38, .3, .2, 12), GM.navy, 0, 1.8, 0); part(rg, new THREE.BoxGeometry(.42, .04, .26), GM.black, 0, 1.71, .34); const b = part(rg, new THREE.SphereGeometry(.07, 8, 6), GM.gold, 0, 1.82, .34); b.scale.z = .4; const st = part(rg, new THREE.SphereGeometry(.08, 8, 6), GM.gold, -.16, 1.0, .33); st.scale.z = .4; roleHat = true; }
@@ -3441,14 +2987,14 @@ function restyle(a) {
   if (r === 11) { const b = part(rg, new THREE.SphereGeometry(.36, 12, 8), GM.purple, .05, 1.8, 0); b.scale.set(1.05, .35, 1.05); b.rotation.z = -.25; for (const x of [-.07, .07]) part(rg, new THREE.ConeGeometry(.06, .12, 4), GM.red, x, 1.12, .33).rotation.z = x > 0 ? 1.57 : -1.57; roleHat = true; }
   if (r === 12) { part(rg, new THREE.CylinderGeometry(.64, .64, .04, 16), GM.brown, 0, 1.78, 0); part(rg, new THREE.CylinderGeometry(.25, .31, .32, 12), GM.brown, 0, 1.95, 0); part(rg, new THREE.CylinderGeometry(.315, .315, .06, 12), GM.red, 0, 1.83, 0); roleHat = true; }
   if (r === 13) { part(rg, new THREE.SphereGeometry(.36, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), GM.green, 0, 1.72, 0); for (let i = 0; i < 5; i++) part(rg, new THREE.SphereGeometry(.06, 6, 5), GM.pink, .22 + Math.cos(i * 1.26) * .08, 1.95, .1 + Math.sin(i * 1.26) * .08); part(rg, new THREE.SphereGeometry(.05, 6, 5), GM.yel, .22, 1.95, .1); roleHat = true; }
-  if (r === 14) { part(rg, new THREE.CylinderGeometry(.33, .35, .2, 12), lam(0x3a6ac8), 0, 1.82, 0); part(rg, new THREE.BoxGeometry(.4, .04, .25), lam(0x2a4a98), 0, 1.74, .3); const bag = part(rg, new THREE.BoxGeometry(.18, .4, .45), lam(0x8a5a3a), .44, .72, 0); bag.rotation.z = .15; const st = part(rg, new THREE.TorusGeometry(.48, .03, 5, 16, Math.PI), lam(0x6a4a2a), 0, .95, 0); st.rotation.set(0, Math.PI / 2, .8); roleHat = true; }
-  if (r === 15) { part(rg, new THREE.SphereGeometry(.4, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), GM.red, 0, 1.68, 0); part(rg, new THREE.CylinderGeometry(.5, .5, .04, 14), GM.red, 0, 1.68, -.06); part(rg, new THREE.BoxGeometry(.18, .2, .05), GM.gold, 0, 1.86, .36); for (const y of [.62, .95]) part(rg, new THREE.BoxGeometry(.76, .06, .6), GM.yel, 0, y, 0); roleHat = true; }
+  if (r === 14) { part(rg, new THREE.CylinderGeometry(.33, .35, .2, 12), lam(0x3a6ac8), 0, 1.82, 0); part(rg, new THREE.BoxGeometry(.4, .04, .25), lam(0x2a4a98), 0, 1.74, .3); const bag = part(rg, new THREE.BoxGeometry(.18, .4, .45), lam(0x8a5a3a), .44, .72, 0); bag.rotation.z = .15; const e = a.worn.some(k => ACC[k].slot.split('+').includes('body')) ? .06 : .035, st = part(rg, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[2.6, 1.04], [-1.2, 1.06], [-.5, .98], [.2, .85], [.9, .7], [1.5, .6]].map(([t, y]) => new THREE.Vector3(...a.H.P.at(t, y, e)))), 14, .024, 5), lam(0x6a4a2a), 0, 0, 0); st.userData.fitted = 1; roleHat = true; }
+  if (r === 15) { part(rg, new THREE.SphereGeometry(.4, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), GM.red, 0, 1.68, 0); part(rg, new THREE.CylinderGeometry(.5, .5, .04, 14), GM.red, 0, 1.68, -.06); part(rg, new THREE.BoxGeometry(.18, .2, .05), GM.gold, 0, 1.86, .36); for (const y of [.62, .95]) part(rg, new THREE.CylinderGeometry(.385, .385, .06, 18), GM.yel, 0, y, 0); roleHat = true; }
   if (r === 16) { part(rg, new THREE.SphereGeometry(.355, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.3), GM.red, 0, 1.56, 0); for (let i = 0; i < 5; i++) part(rg, new THREE.SphereGeometry(.03, 5, 4), GM.white, Math.cos(i * 1.2) * .3, 1.66, Math.sin(i * 1.2) * .3); part(rg, new THREE.CircleGeometry(.07, 10), GM.black, -.12, 1.56, .335); const sw = part(a.handG, new THREE.BoxGeometry(.05, .75, .1), GM.gray, 0, -.25, .2); sw.rotation.x = 1.3; part(a.handG, new THREE.BoxGeometry(.25, .05, .08), GM.gold, 0, -.05, .05); roleHat = true; }
   if (r === 17) { part(rg, new THREE.CylinderGeometry(.34, .34, .14, 12), lam(0x4ab8a0), 0, 1.8, 0); const st = part(rg, new THREE.TorusGeometry(.2, .025, 5, 14, Math.PI * 1.4), GM.gray, 0, 1.1, .22); st.rotation.z = 2.4; part(rg, new THREE.CylinderGeometry(.05, .05, .03, 8), GM.gray, -.12, .85, .34).rotation.x = 1.4; part(rg, new THREE.BoxGeometry(.6, .5, .05), lam(0x4ab8a0), 0, .82, .33); roleHat = true; }
   if (r === 18) { const steel = new THREE.MeshPhongMaterial({ color: 0xb8c0d0, shininess: 90, specular: 0xffffff }); part(rg, new THREE.SphereGeometry(.4, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.9), steel, 0, 1.55, 0); part(rg, new THREE.BoxGeometry(.06, .3, .06), steel, 0, 1.48, .38); const pl = part(rg, new THREE.ConeGeometry(.06, .35, 6), GM.red, 0, 2.0, -.05); pl.rotation.x = -.3; const sh = part(rg, new THREE.BoxGeometry(.55, .65, .08), lam(0x3a5ab8), 0, .85, -.42); part(rg, new THREE.SphereGeometry(.12, 8, 6), GM.gold, 0, .85, -.47).scale.z = .4; const sw = part(a.handG, new THREE.BoxGeometry(.06, .85, .12), steel, 0, -.3, .2); sw.rotation.x = 1.3; part(a.handG, new THREE.BoxGeometry(.3, .06, .08), GM.gold, 0, -.05, .05); roleHat = true; }
   if (r === 19) { part(rg, new THREE.CylinderGeometry(.27, .27, .5, 14), GM.black, 0, 2.0, 0); part(rg, new THREE.CylinderGeometry(.45, .45, .04, 16), GM.black, 0, 1.76, 0); part(rg, new THREE.CylinderGeometry(.275, .275, .08, 14), GM.red, 0, 1.82, 0); const ch = part(rg, new THREE.TorusGeometry(.25, .035, 5, 16, Math.PI), GM.gold, 0, 1.12, .25); ch.rotation.z = Math.PI; part(rg, new THREE.CylinderGeometry(.09, .09, .03, 10), GM.gold, 0, .86, .33).rotation.x = 1.4; roleHat = true; }
   if (r === 20) { part(rg, new THREE.CylinderGeometry(.62, .62, .04, 16), lam(0xc8b080), 0, 1.76, 0); part(rg, new THREE.SphereGeometry(.34, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), lam(0xc8b080), 0, 1.76, 0); part(rg, new THREE.CylinderGeometry(.345, .345, .06, 12), lam(0x6a4a2a), 0, 1.8, 0); part(rg, new THREE.BoxGeometry(.45, .55, .25), lam(0x8a7a4a), 0, .85, -.4); const mp = part(a.handG, new THREE.BoxGeometry(.35, .02, .28), lam(0xf4e8c8), 0, -.05, .15); mp.rotation.x = .4; roleHat = true; }
-  fitBody(a, roleHat, headSlot);
+  fitBody(a, roleHat); a.accStart = a.hd.children.length;
   dress(a);
   equipModel(a); bendLimbs(a); sideArms(a);
   if (a.preview) { a.torso.scale.copy(a.tS); return; }
@@ -3540,15 +3086,11 @@ function equipModel(a) {
 }
 function dress(a) {
   a.accG.clear(); a.wings = null; a.wearBody = a.worn.some(k => ACC[k].slot.split('+').includes('body'));
-  // шапка вместо рожек и короны скина, ранец вместо его крыльев
-  const has = s => a.worn.some(k => ACC[k].slot.split('+').includes(s)), nw = a.worn.some(k => k >= 29 && ACC[k].slot === 'head'), nb = a.worn.some(k => k >= 29 && ACC[k].slot === 'back');
-  for (const p of a.hd.children.slice(5)) if (p.userData.top ? has('head') : p.userData.fc ? has('face') : nw && a.skin < 46 && p.position.y >= .24 && p !== a.hatG && p !== a.roleHead) p.visible = false;
-  for (const p of a.skinG.children) if (p.userData.bk ? has('back') : a.skin < 46 && (nw && p.position.y > 1.72 && a.skin !== 17 || nb && p.position.z < -.32 && p.position.y < 1.3)) p.visible = false;
+  if (a.worn.some(k => ACC[k].slot === 'back')) for (const p of a.skinG.children) if (p.userData.bk) p.visible = false; // ранец вместо хвоста и плаща скина
   for (const id of a.worn) {
     const ag = new THREE.Group();
     ag.userData.back = ACC[id].slot === 'back';
     a.accG.add(ag);
-    a.accStart = a.hd.children.length;
     if (id < 16) basicDress(a, ag, id);
     else if (id >= 29) newDress(a, ag, id);
     else if (id >= 26) xDress(a, ag, id);
@@ -3556,33 +3098,22 @@ function dress(a) {
   }
 }
 function basicDress(a, ag, id) {
-  if (id === 1) { for (const x of [-.13, .13]) part(a.hd, new THREE.TorusGeometry(.08, .018, 6, 14), GM.black, x, .05, .335); part(a.hd, new THREE.BoxGeometry(.1, .02, .02), GM.black, 0, .06, .34); for (const x of [-1, 1]) part(a.hd, new THREE.BoxGeometry(.02, .02, .3), GM.black, x * .23, .06, .2).rotation.y = x * .25; }
-  if (id === 2) {
-    const b=sculpt(ag);
-    b.box(0x3965b6,0,.85,-.38,.49,.56,.25);
-    b.box(0x5c94f6,0,1.008,-.524,.51,.22,.07);
-    b.box(0x234d89,0,.735,-.532,.391,.185,.084);
-    b.box(0xffbb4a,0,.798,-.578,.386,.033,.014);
-    for(const x of [-.141,.141])b.box(0xf4b348,x,.926,-.57,.046,.128,.03);
-    b.band(0x233663,0,1.126,-.399,.082,.022);
-  }
-  if (id === 3) { a.wings = []; for (const x of [-1, 1]) { const w = new THREE.Group(); w.position.set(x * .12, 1.05, -.3); const m = part(w, new THREE.BoxGeometry(.75, .5, .03), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .85, emissive: 0x334455 }), x * .4, .1, 0); m.rotation.z = x * .35; ag.add(w); a.wings.push(w); } }
-  if (id === 4) { const c = part(ag, new THREE.BoxGeometry(.62, 1, .04), lam(0xc8343a, { side: THREE.DoubleSide }), 0, .72, -.34); c.rotation.x = .12; }
-  if (id === 5) { // наушники: дужка над головой от уха до уха, чашки снаружи
-    part(a.hd, new THREE.TorusGeometry(.385, .035, 6, 20, Math.PI), GM.black, 0, .02, -.02);
-    for (const x of [-1, 1]) { part(a.hd, new THREE.CylinderGeometry(.13, .13, .09, 16), GM.pink, x * .39, -.02, -.02).rotation.z = Math.PI / 2; part(a.hd, new THREE.CylinderGeometry(.1, .1, .05, 14), GM.black, x * .33, -.02, -.02).rotation.z = Math.PI / 2; part(a.hd, new THREE.CylinderGeometry(.06, .06, .02, 10), GM.white, x * .44, -.02, -.02).rotation.z = Math.PI / 2; }
-  }
-  if (id === 6) { const sc = lam(0xd8343a); const t = part(ag, new THREE.TorusGeometry(.3, .085, 8, 18), sc, 0, 1.2, .02); t.rotation.x = Math.PI / 2; const e = part(ag, new THREE.BoxGeometry(.15, .42, .06), sc, .16, .98, .3); e.rotation.z = .12; for (let i = 0; i < 3; i++) part(ag, new THREE.BoxGeometry(.155, .04, .065), GM.white, .16 - i * .015, .88 + i * .12, .3).rotation.z = .12; }
-  if (id === 7) { const bm = lam(0xe83a6a); for (const s of [-1, 1]) part(ag, new THREE.ConeGeometry(.07, .14, 4), bm, s * .08, 1.18, .33).rotation.z = s * Math.PI / 2; part(ag, new THREE.SphereGeometry(.035, 6, 5), bm, 0, 1.18, .35); }
-  if (id === 8) { const mm = lam(0x2a4ab8); const b = part(a.hd, new THREE.TorusGeometry(.34, .05, 5, 24), mm, 0, .07, 0); b.rotation.x = Math.PI / 2; b.scale.z = 1.25; for (const s of [-1, 1]) part(a.hd, new THREE.BoxGeometry(.05, .14, .03), mm, s * .08, .02, -.35).rotation.z = s * .5; }
-  if (id === 9) { const t = part(ag, new THREE.TorusGeometry(.27, .018, 5, 20), GM.gold, 0, 1.16, .03); t.rotation.x = Math.PI / 2 - .35; part(ag, new THREE.OctahedronGeometry(.06, 0), new THREE.MeshPhongMaterial({ color: 0x7af0ff, emissive: 0x1a5a70, shininess: 100 }), 0, 1.02, .33); }
-  if (id === 10) { const jm = lam(0x7a4a2a); part(ag, new THREE.CapsuleGeometry(.385, .44, 4, 12), jm, 0, .8, 0); part(ag, new THREE.BoxGeometry(.03, .62, .02), GM.gray, 0, .82, .385); for (const s of [-1, 1]) { const c = part(ag, new THREE.BoxGeometry(.14, .22, .04), jm, s * .13, 1.17, .3); c.rotation.set(-.3, 0, s * .35); } }
-  if (id === 11) { part(ag, new THREE.CylinderGeometry(.4, .62, .24, 18, 1, true), lam(0xff8fc8, { side: THREE.DoubleSide }), 0, .5, 0); part(ag, new THREE.CylinderGeometry(.42, .66, .14, 18, 1, true), lam(0xffc8e0, { side: THREE.DoubleSide }), 0, .45, 0); }
-  if (id === 12) { const st = new THREE.MeshPhongMaterial({ color: 0xb8c0d0, shininess: 90, specular: 0xffffff }); part(ag, new THREE.CapsuleGeometry(.39, .3, 4, 12), st, 0, .86, 0); for (const s of [-1, 1]) part(ag, new THREE.SphereGeometry(.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), st, s * .44, 1.08, 0); part(ag, new THREE.BoxGeometry(.5, .06, .1), GM.gold, 0, .55, .36); }
-  if (id === 13) { const fm = lam(0xd8c4a8); part(ag, new THREE.CapsuleGeometry(.41, .55, 4, 12), fm, 0, .74, 0); const cl = part(ag, new THREE.TorusGeometry(.3, .1, 8, 18), lam(0xf4ece0), 0, 1.2, .02); cl.rotation.x = Math.PI / 2; for (let i = 0; i < 3; i++) part(ag, new THREE.SphereGeometry(.035, 6, 5), GM.brown, 0, .95 - i * .2, .41); }
-  if (id === 14) { const tm = lam(0xc8343a); part(ag, new THREE.BoxGeometry(.1, .08, .05), tm, 0, 1.17, .34); const t = part(ag, new THREE.ConeGeometry(.075, .42, 4), tm, 0, .93, .37); t.rotation.set(Math.PI, Math.PI / 4, 0); t.scale.z = .35; }
-  if (id === 15) { const tg2 = new THREE.Group(); tg2.position.set(0, .5, -.34); tg2.rotation.x = -1; ag.add(tg2); part(tg2, new THREE.CapsuleGeometry(.12, .5, 4, 10), lam(0xff8a3a), 0, .35, 0); part(tg2, new THREE.SphereGeometry(.13, 10, 8), GM.white, 0, .72, 0); }
-  fitAccessory(a, ag, id);
+  const { D, headG, faceG, fz, W, arms, sleeve, cuff, shell, hoop, dec, at, on1, neck, ny, Y, wingsOn, backG, cloak, legs, rad, su, fs, rx, blob, cube } = tailor(a, ag, id);
+  if (id === 1) forge(faceG(), b => { for (const d of D) { b.band(0x1a1424, d * .124, .05, fz, .082, .016); b.box(0x1a1424, d * (rx / fs + .006), .06, fz / 2, .018, .022, fz); b.box(0x1a1424, d * (.2 + rx / fs) / 2, .06, fz - .008, Math.max(.02, rx / fs - .185), .02, .02); } b.box(0x1a1424, 0, .06, fz + .002, .08, .018, .018); });
+  if (id === 2) forge(backG(-.01), b => { b.box(0x3965b6, 0, .85, -.12, .47, .54, .24); b.box(0x5c94f6, 0, 1.008, -.255, .49, .22, .07); b.box(0x234d89, 0, .735, -.262, .39, .185, .084); b.box(0xffbb4a, 0, .798, -.31, .386, .033, .014); for (const x of [-.141, .141]) b.box(0xf4b348, x, .926, -.302, .046, .128, .03); b.band(0x233663, 0, 1.126, -.13, .082, .022); });
+  if (id === 3) wingsOn(1.0, featherWing([0xffffff, 0xe4f0ff, 0xc8dcff], .8));
+  if (id === 4) { cloak(0xc8343a, 0x98202c, .2, .16, .95); W((b, n, m) => { for (const d of D) m.dot(0xffc93c, d * .17, 1.09 + ny, on1(.17, 1.05) + .01, .035); }); }
+  if (id === 5) forge(headG(), b => { const h = b.band(0x1a1424, 0, .0, -.02, .39, .03); h.scale.set(.96, 1, 1); b.items; for (const d of D) { b.cyl(0xff8fa3, d * .385, .0, -.02, .125, .125, .09, false, 16).rotation.z = Math.PI / 2; b.cyl(0x1a1424, d * .34, .0, -.02, .105, .105, .05, false, 14).rotation.z = Math.PI / 2; b.cyl(0xffffff, d * .435, .0, -.02, .06, .06, .02, false, 12).rotation.z = Math.PI / 2; } });
+  if (id === 6) W(b => { neck(b, 0xd8343a, .075, 1.15); const z = on1(.12, .9); b.box(0xd8343a, .13, .93 + ny, z + .03, .15, .4, .055).rotation.z = .1; for (let i = 0; i < 3; i++) b.box(0xffffff, .14 - i * .012, .82 + i * .11 + ny, z + .033, .155, .035, .06).rotation.z = .1; });
+  if (id === 7) W(b => { const z = on1(0, 1.07) + .03, y = 1.09 + ny; for (const d of D) { const w = b.cone(0xe83a6a, d * .075, y, z, .075, .13, .02); w.rotation.z = d * Math.PI / 2; w.scale.z = .6; } b.ball(0xb82250, 0, y, z + .012, .036); });
+  if (id === 8) { const k = rx + .026, g = faceG(), z = Math.max(a.eyes.position.z + .004, a.fit.rz + .02); forge(g, b => { b.cyl(0x2a4ab8, 0, .05, 0, k / fs, k / fs, .17, true, 22).scale.z = z / k * fs; for (const d of D) b.box(0x2a4ab8, d * .07, 0, -z - .02, .055, .16, .03).rotation.z = d * .5; }); a.eyes.position.z = z + .012; }
+  if (id === 9) W((b, n, m) => { neck(m, 0xffc93c, .016, 1.14, .22); m.gem(0x7af0ff, 0, .97 + ny, on1(0, .97) + .03, .06); });
+  if (id === 10) { W(b => { shell(b, 0x7a4a2a); hoop(b, 0x5a3420, .485, .07, .014); dec(b, 0x9aa4b0, 0, .84, .025, .62, .02); for (const d of D) { const c = dec(b, 0x935a34, d * .1, 1.04, .12, .19, .035); c.rotation.z = -d * .35; dec(b, 0x5a3420, d * .2, .66, .13, .03, .02); } }); arms(b => { sleeve(b, 0x7a4a2a, .44); cuff(b, 0x5a3420); }); }
+  if (id === 11) W(b => { const [w, d] = su(.56); for (const [c, y, r, h] of [[0xff8fc8, .5, .24, .2], [0xffc8e0, .455, .27, .13], [0xff6ab0, .56, .03, .06]]) b.cyl(c, 0, blob ? y - .1 : y, 0, w + .01, w + r, h, true, 18).scale.z = (d + r * .7) / (w + r * .7); });
+  if (id === 12) { W((b, n, m) => { shell(m, 0xb8c0d0, .56); hoop(b, 0xffc93c, .565, .06, .016); hoop(m, 0x98a2b4, 1.05, .05, .012); dec(b, 0xffc93c, 0, .86, .05, .5, .02); }); arms((b, n, m, d) => { m.ball(0xb8c0d0, d * .03, .035, 0, .165, .14, .17); m.ball(0x98a2b4, d * .03, -.05, 0, .15, .1, .155); m.cyl(0xb8c0d0, 0, -.35, 0, .11, .1, .14, false, 12); }); }
+  if (id === 13) { W(b => { shell(b, 0xd8c4a8, .3, 1.34, .02); neck(b, 0xf4ece0, .085, 1.15); hoop(b, 0xf4ece0, .32, .09, .035); for (let i = 0; i < 3; i++) b.ball(0x7a4a2a, 0, Y(.93 - i * .19), at(0, .93 - i * .19, .02) + .012, .035); }); arms(b => { sleeve(b, 0xd8c4a8, .43, .138); b.cyl(0xf4ece0, 0, -.41, 0, .145, .145, .075, false, 12); }); }
+  if (id === 14) W(b => { const z = y => on1(0, y) + .012; b.box(0xc8343a, 0, 1.1 + ny, z(1.08) + .012, .085, .075, .045); const t = b.cone(0xc8343a, 0, .87 + ny, z(.88) + .012, .06, .38, .03); t.scale.z = .35; b.cone(0xa02430, 0, .655 + ny, z(.68) + .012, .003, .055, .058).scale.z = .35; });
+  if (id === 15) { const g = new THREE.Group(); g.position.set(0, blob ? .3 : .47, a.fit ? -(a.fit.P.row(.5)[2] + a.fit.on) + .05 : -.3); g.userData.back = true; ag.add(g); forge(g, b => { for (let i = 0; i < 8; i++) { const u = i / 7; b.ball(i > 5 ? 0xffffff : 0xff8a3a, 0, u * u * .42, -.06 - Math.sin(u * 1.9) * .38, .07 + Math.sin(u * 2.7) * .085, .085 + Math.sin(u * 2.6) * .06, .08 + Math.sin(u * 2.7) * .05); } }); }
 }
 function equipExtras(a, h, tg) {
   if (Object.hasOwn(instruments, h)) musicalModel(tg, h);
@@ -3714,17 +3245,16 @@ function restAvatar(a, on) {
     for (const p of a.skinG.children) {
       if (p.position.z < -.28 || p.position.y > 1.8 || (a.skin === 17 && p.position.y >= 1.68)) { p.userData.awake = p.visible; p.visible = false; }
     }
-    for (const p of a.hd.children.slice(5)) if (p.position.y > .27) { p.userData.awake = p.visible; p.visible = false; }
+    for (const p of [...a.hd.children.slice(5), ...a.hairG.children]) if (p.position.y > .27 || p.userData.top) { p.userData.awake = p.visible; p.visible = false; }
   } else {
-    for (const p of [...a.skinG.children, ...a.hd.children]) if ('awake' in p.userData) p.visible = p.userData.awake;
+    for (const p of [...a.skinG.children, ...a.hd.children, ...a.hairG.children]) if ('awake' in p.userData) p.visible = p.userData.awake;
   }
 }
 function sleepPose(a, dt) {
   a.sleepT = Math.min(1, a.sleepT + dt / .42);
-  const u = a.sleepT, t = u * u * (3 - 2 * u), theta = t * Math.PI / 2;
-  const blob = a.skin === 14, pivot = blob ? .62 : a.skin === 21 ? .923 : .76;
+  const u = a.sleepT, t = u * u * (3 - 2 * u), blob = a.skin === 14, theta = blob ? 0 : t * Math.PI / 2, pivot = .76; // слайм спит сидя
   a.body.rotation.x = -theta;
-  a.body.position.set(0, (blob ? .62 : Math.max(.34, a.torso.visible ? .36 * a.tS.z - .025 : a.chest - .085)) * Math.sin(theta), pivot * Math.sin(theta));
+  a.body.position.set(0, (a.restH || .34) * Math.sin(theta), pivot * Math.sin(theta));
   a.hd.position.z = blob ? 0 : .076 * t;
   a.hd.rotation.x = blob ? 0 : -.07 * t;
   a.eyes.scale.y = (a.eyeScaleY || 1) * (1 - .94 * t);
@@ -3756,13 +3286,13 @@ const FP_BOTH = new Set(['skate', 'sled', 'boat', 'pogo', 'hotair', 'parachute',
 // Мимика: говорит, смеётся, пугается в прыжке, морщится от удара, грустит при малом здоровье.
 const FACE_FUN = new Set([1, 2, 5, 11, 17, 21, 23, 32, 34, 37]);
 function stepFace(a, dt, now) {
-  const hm = a.hd.children[0], on = a.skin < 12 && hm.visible && a.eyes.visible && a.eyes.scale.x === 1 && a.eyes.position.z < .36; a.face.visible = on; if (!on) return;
+  const hm = a.hd.children[0], on = a.faceOn && hm.visible; a.mouthG.visible = on; if (!on) return;
   const hurt = a.flash > 0, talk = a.bubbleT > 0 && a.bubble, fun = a.emoteT > 0 && FACE_FUN.has(a.emote), sad = a === me && hp < 30, far = a.wasAir && a.vy < -6;
   const o = hurt ? .8 : far ? 1.05 : talk ? .35 + Math.abs(Math.sin(now / 95 + a.seed) * Math.sin(now / 230)) * .8 : fun ? .8 : 0;
   a.mouth.visible = o > 0; a.smile.visible = !o; a.smile.rotation.z = sad ? Math.PI : 0; a.smile.position.y = sad ? -.165 : -.075;
   if (o) a.mouth.scale.set(fun ? 1.35 : .9, o, 1);
   const up = far || fun ? .035 : hurt ? -.02 : 0, tilt = hurt ? .5 : sad ? -.4 : 0, k = Math.min(1, dt * 12);
-  a.brows.forEach((b, i) => { const q = i ? 1 : -1; b.position.y += (.155 + up - b.position.y) * k; b.rotation.z += (q * tilt - b.rotation.z) * k; });
+  if (a.brows[0].visible) a.brows.forEach((b, i) => { const q = i ? 1 : -1; b.position.y += (a.browY + up - b.position.y) * k; b.rotation.z += (q * tilt - b.rotation.z) * k; });
 }
 function animAvatar(a, dt, now) {
   if (a.inVehiclePose) { a.body.matrixAutoUpdate=true; a.inVehiclePose=false; }
@@ -5951,7 +5481,7 @@ function itemMesh(key) {
   if(type==='wear'){
     const a=previewAvatar(0,[k]);
     m.add(a.accG,...a.hd.children.slice(a.accStart));
-    for(const l of a.limbs){const w=new THREE.Group();w.position.copy(l.parent.position);w.add(l);m.add(w);}
+    for(const l of a.limbs){const w=new THREE.Group();w.position.copy(l.parent.position);w.add(l);if(l.low)w.add(l.low);m.add(w);} // перчатки и обувь лежат в нижней половине
     m.rotation.set([9,17,18,21,25].includes(k)?.48:.19,ACC[k].slot==='back'?2.65:-.47,0);
     return m;
   }
@@ -5974,11 +5504,11 @@ function itemMesh(key) {
 }
 function disposeModel(...groups) {
   const keep = new Set([gearMat,glowMat,shineMat,flameMat,...Object.values(GM),...Object.values(MC),...blkMat]);
-  const keepGeo = new Set([blkGeo,trampGeo,fireLogGeo,fireFlameGeo,...Object.values(BLK_GEO),
-    ...Object.values(G).flat(),...Object.values(AG),...Object.values(SG),...gearCache.values()]);
+  const keepGeo = new Set([NO_GEO, ...Object.values(Heroes.FACE), blkGeo,trampGeo,fireLogGeo,fireFlameGeo,...Object.values(BLK_GEO),
+    ...Object.values(G).flat(),...Object.values(AG),...gearCache.values()]);
   for(const group of groups)group.traverse(o=>{
-    if(o.geometry && !keepGeo.has(o.geometry) && !keepGeo.has(o.geometry.src)) { keepGeo.add(o.geometry); o.geometry.dispose(); }
-    if(o.material && !keep.has(o.material)) { keep.add(o.material); o.material.dispose(); }
+    if(o.geometry && !o.geometry.keep && !keepGeo.has(o.geometry) && !keepGeo.has(o.geometry.src)) { keepGeo.add(o.geometry); o.geometry.dispose(); }
+    if(o.material && !o.material.keep && !keep.has(o.material)) { keep.add(o.material); o.material.dispose(); }
   });
 }
 function renderModel(model, canvas, n, portrait=false) {
@@ -8674,10 +8204,10 @@ function makeSnowGiant() {
     part(h, new THREE.CylinderGeometry(.42, .42, .05, 12), bl, 0, .27, 0); part(h, new THREE.CylinderGeometry(.27, .27, .36, 12), bl, 0, .46, 0); part(b, new THREE.TorusGeometry(.33, .09, 6, 14).rotateX(Math.PI / 2), lam(0xd8343a), 0, 1.24, 0); for (const y of [.62, .8, .98]) part(b, new THREE.SphereGeometry(.05, 6, 5), bl, 0, y, y > .9 ? .43 : .52); });
 }
 function xDress(a, ag, id) {
-  const red = lam(0xd8343a), wh = lam(0xf8f8ff), top = new THREE.Group(); a.hd.add(top);
-  if (id === 26) { part(top, new THREE.CylinderGeometry(.37, .38, .13, 14), wh, 0, .24, 0); const c = part(top, new THREE.ConeGeometry(.33, .52, 14), red, 0, .54, -.03); c.rotation.x = -.18; part(top, new THREE.SphereGeometry(.1, 8, 6), wh, 0, .81, -.09); }
-  if (id === 27) { const m = lam(0x8a5a32); for (const s of [-1, 1]) { const q = new THREE.Group(); q.position.set(s * .17, .3, 0); q.rotation.z = -s * .4; top.add(q); part(q, new THREE.CylinderGeometry(.03, .045, .5, 6), m, 0, .22, 0); part(q, new THREE.CylinderGeometry(.025, .03, .26, 6), m, s * .1, .28, 0).rotation.z = -s * .9; part(q, new THREE.CylinderGeometry(.025, .03, .2, 6), m, -s * .07, .4, 0).rotation.z = s * .8; } }
-  if (id === 28) { const b = part(top, new THREE.SphereGeometry(.25, 10, 8), wh, 0, -.24, .2); b.scale.set(1, 1.25, .6); for (const s of [-1, 1]) { const q = part(top, new THREE.CapsuleGeometry(.05, .16, 3, 6), wh, s * .09, -.06, .35); q.rotation.z = s * 1.2; } }
+  const { D, headG, fz, nz, faceG } = tailor(a, ag, id);
+  if (id === 26) forge(headG(), b => { b.lathe(0xd8343a, [[.365, .13], [.36, .26], [.3, .42], [.2, .58], [.09, .7]], 16); b.ball(0xd8343a, .06, .72, -.03, .1, .07, .09).rotation.z = -.5; b.ball(0xd8343a, .17, .68, -.05, .09, .055, .06).rotation.z = -.9; b.ball(0xf8f8ff, .25, .59, -.06, .085); for (let i = 0; i < 14; i++) { const t = i * .4488; b.ball(i & 1 ? 0xffffff : 0xf0f0f8, Math.sin(t) * .36, .13, Math.cos(t) * .36, .085, .075, .07); } });
+  if (id === 27) forge(headG(), b => { for (const s of D) { const bar = (x, y, x1, y1, r) => { const L = Math.hypot(x1 - x, y1 - y); b.cyl(0x8a5a32, s * (x + x1) / 2, (y + y1) / 2, 0, r * .75, r, L, false, 7).rotation.z = -s * Math.atan2(x1 - x, y1 - y); b.ball(0x8a5a32, s * x1, y1, 0, r * .78); }; bar(.14, .27, .27, .52, .042); bar(.27, .52, .3, .74, .034); bar(.27, .52, .42, .6, .03); bar(.42, .6, .46, .74, .025); bar(.2, .4, .14, .56, .026); } });
+  if (id === 28) forge(faceG(), b => { b.ball(0xf8f8ff, 0, -.2, nz - .16, .29, .2, .17); for (let i = 0; i < 5; i++) b.ball(i & 1 ? 0xffffff : 0xf0f0f8, (i - 2) * .1, -.33 + Math.abs(i - 2) * .06, nz - .06 - Math.abs(i - 2) * .04, .085, .1, .08); b.ball(0xffffff, 0, -.43, nz - .07, .075, .1, .07); for (const s of D) { b.ball(0xffffff, s * .075, -.075, nz + .02, .085, .04, .045).rotation.z = -s * .3; b.ball(0xf0f0f8, s * .27, -.06, nz - .17, .07, .13, .1); } });
 }
 function xLights(src, p) {
   if (me.cave) return;
@@ -10420,7 +9950,7 @@ function warmUp() {
     add(L({ vertexColors: true, flatShading: true, side: two })); add(L({ flatShading: true, side: two })); add(L({})); add(L({}), 1, 1); add(L({ transparent: true, opacity: .5 })); add(L({ transparent: true, opacity: .5, side: two }));
     add(L({}, THREE.MeshPhongMaterial)); add(L({ transparent: true }, THREE.MeshPhongMaterial)); add(L({}, THREE.MeshBasicMaterial), 1, 1, false); add(L({ side: two }, THREE.MeshBasicMaterial), 1, 1, false); add(L({ map: tex, transparent: true }, THREE.MeshBasicMaterial), 0, 0, false); add(L({ map: tex, transparent: true, side: two }, THREE.MeshBasicMaterial), 0, 0, false);
     add(L({ map: tex, transparent: true }, THREE.SpriteMaterial)); add(L({ transparent: true }, THREE.PointsMaterial)); add(L({}, THREE.LineBasicMaterial)); add(L({ transparent: true }, THREE.LineBasicMaterial));
-    { const m = L({ flatShading: true }); addLampFill(m, 'avatar'); add(m); }
+    { const m = L({ flatShading: true, vertexColors: true }); addLampFill(m, 'avatar'); add(Heroes.skinMat(m, new THREE.Color(), new THREE.Color())); add(Heroes.eyeMat(new THREE.MeshBasicMaterial({ vertexColors: true }))); }
   }
   if (me) { warmQ = []; return; }
   for (let i = 0; i < 2 && warmQ.length; i++) { const o = warmQ.shift(); o.position.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3())); scene.add(o); warmOn.push(o); warmKeep.push(o.material); }
