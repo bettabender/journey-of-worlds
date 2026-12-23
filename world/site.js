@@ -47,7 +47,27 @@ const FAQ = {
 };
 const lands = l => LANDS[l].map(g => `<ul class="lands">${g.map(n => `<li>${n}</li>`).join('')}</ul>`);
 const faq = l => FAQ[l].map(([q, a]) => `<dt>${q}</dt><dd>${a}</dd>`).join('');
-const pic = (n, alt) => `<img src="/img/play-${n}.webp" alt="${esc(alt)}" width="1280" height="720" loading="lazy">`;
+const pic = (n, alt) => `<img src="/img/play-${n}.webp?2" alt="${esc(alt)}" width="1280" height="720" loading="lazy">`;
+// галерея: листается пальцем и без скрипта (scroll-snap), скрипт добавляет стрелки, счётчик и просмотр на весь экран
+const SHOTS = [['land-mushroom', 'Грибной лес', 'Mushroom Forest'], ['play-cars', 'Машины', 'Cars'], ['land-sakura', 'Сакуровая роща', 'Sakura Grove'], ['play-kraken', 'Кракен', 'The kraken'], ['land-jungle', 'Джунгли', 'Jungle'], ['play-town', 'Вечер в деревне', 'Evening in the village'], ['land-autumn', 'Осенний лес', 'Autumn Forest'], ['play-plane', 'Полёт на биплане', 'Flying a biplane'], ['land-crystal', 'Кристальная долина', 'Crystal Valley'], ['play-heroes', 'Герои', 'Heroes'], ['land-candy', 'Конфетный край', 'Candy Land']];
+const shots = l => { const t = l === 'ru' ? ['Скриншоты', 'Предыдущий скриншот', 'Следующий скриншот', 'Закрыть'] : ['Screenshots', 'Previous screenshot', 'Next screenshot', 'Close'];
+  const item = ([f, ru, en], i) => { const n = l === 'ru' ? ru : en, land = f.startsWith('land'), src = `/img/${f}.webp?2`; return `<li><figure><a href="${src}"><img src="${land ? `/img/${f}-s.webp?2` : src}" alt="${n}" width="${land ? 960 : 1280}" height="${land ? 540 : 720}"${i ? ' loading="lazy"' : ''}></a><figcaption>${n}</figcaption></figure></li>`; };
+  const nav = `<button type="button" class="nav prev" aria-label="${t[1]}">${ARR('M15 5l-7 7 7 7')}</button><button type="button" class="nav next" aria-label="${t[2]}">${ARR('M9 5l7 7-7 7')}</button><span class="num" aria-live="polite"></span>`;
+  return `<section class="shots"><h2>${t[0]}</h2><div class="car"><ul class="strip" tabindex="0" aria-label="${t[0]}">${SHOTS.map(item).join('')}</ul>${nav}</div><dialog aria-label="${t[0]}"><div class="car"><ul class="strip" tabindex="0" aria-label="${t[0]}"></ul>${nav}<button type="button" class="nav x" aria-label="${t[3]}">${ARR('M6 6l12 12M18 6L6 18')}</button></div></dialog></section>`; };
+const ARR = d => `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const SHOTJS = `(()=>{const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,root=document.querySelector('.shots');if(!root)return;
+const car=el=>{const s=el.querySelector('.strip'),num=el.querySelector('.num'),N=()=>s.children.length,at=()=>Math.round(s.scrollLeft/(s.clientWidth||1));let want=-1,tm=0;
+const show=()=>{num.textContent=(at()+1)+' / '+N()};
+const go=(i,now)=>{i=(i+N())%N();want=i;clearTimeout(tm);tm=setTimeout(()=>{want=-1},700);for(const k of [i,i+1])s.children[k%N()].querySelector('img').loading='eager';s.scrollTo({left:i*s.clientWidth,behavior:now||calm?'auto':'smooth'})};
+const step=d=>go((want<0?at():want)+d);el.querySelector('.prev').onclick=()=>step(-1);el.querySelector('.next').onclick=()=>step(1);
+s.addEventListener('scroll',show,{passive:true});el.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(d){e.preventDefault();step(d)}});return{s,at,go,show}};
+root.classList.add('js');const d=root.querySelector('dialog'),A=car(root.querySelector('.car')),B=car(d.querySelector('.car'));A.show();
+A.s.addEventListener('click',e=>{const a=e.target.closest('a');if(!a||!d.showModal||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();
+if(!B.s.children.length)for(const li of A.s.children){const c=li.cloneNode(true),b=c.querySelector('a'),m=c.querySelector('img');m.src=b.getAttribute('href');m.loading='lazy';b.replaceWith(m);B.s.append(c)}
+d.showModal();document.documentElement.style.overflow='hidden';B.go([...A.s.children].indexOf(a.closest('li')),1);B.show();B.s.focus()});
+d.querySelector('.x').onclick=()=>d.close();d.addEventListener('click',e=>{if(e.target.matches('dialog,figure,li'))d.close()});
+d.addEventListener('close',()=>{document.documentElement.style.overflow='';A.go(B.last,1);A.s.focus({preventScroll:true})});B.s.addEventListener('scroll',()=>{if(d.open)B.last=B.at()},{passive:true});B.last=0;
+let i=0;addEventListener('resize',()=>{clearTimeout(i);i=setTimeout(()=>{A.show();if(d.open)B.go(B.last,1)},120)})})()`;
 const keys = L => `<dl class="keys">${L.map(([k, v]) => `<div><dt>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join(' ')}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 
 const PAGES = {
@@ -57,11 +77,12 @@ const PAGES = {
       desc: 'Что такое Journey of Worlds: бесплатная многопользовательская 3D-игра в браузере. Стройка из блоков, 15 земель, машины, корабли, самолёты, питомцы, боссы и мини-игры.',
       lead: 'Journey of Worlds — бесплатная многопользовательская игра-песочница. Все игроки живут в одном мире: строят, ездят, торгуют, спасаются от ночных зомби и ищут осколки Сердца миров.',
       body: () => `
-<section class="two"><div><h2>Строй что угодно</h2><p>Стены, окна, двери, лестницы, мебель, свет и электричество. Из блоков собирают дома, башни и механизмы. Постройки без опоры падают, так что архитектору придётся подумать.</p><p>Участок можно закрыть от чужих и пустить туда только друзей.</p></div>${pic('town', 'Ночной город с фонарями, фонтаном и домами')}</section>
-<section class="two flip"><div><h2>Езди, плавай, летай</h2><p>Маленький «Жук», грузовик, гоночный болид, монстр-трак, амфибия и диско-кар с музыкой. Велосипеды, лодки, парусные корабли, самолёты, воздушные шары и сани Деда Мороза.</p><p>В машину можно посадить друзей и своих питомцев.</p></div>${pic('cars', 'Монстр-трак, гоночный болид и другие машины на закате')}</section>
+<section class="two"><div><h2>Строй что угодно</h2><p>Стены, окна, двери, лестницы, мебель, свет и электричество. Из блоков собирают дома, башни и механизмы. Постройки без опоры падают, так что архитектору придётся подумать.</p><p>Участок можно закрыть от чужих и пустить туда только друзей.</p></div>${pic('town', 'Друзья встретились у колодца в деревне, вечером при свете фонарей')}</section>
+<section class="two flip"><div><h2>Езди, плавай, летай</h2><p>Маленький «Жук», грузовик, гоночный болид, монстр-трак, амфибия и диско-кар с музыкой. Велосипеды, лодки, парусные корабли, самолёты, воздушные шары и сани Деда Мороза.</p><p>В машину можно посадить друзей и своих питомцев.</p></div>${pic('cars', 'Гоночный болид, монстр-трак и «Жук» на опушке леса')}</section>
 <section><h2>15 земель, и у каждой свой характер</h2><p>Рядом с городом лежат пять знакомых краёв:</p>${lands('ru')[0]}<p>Чем дальше, тем страннее:</p>${lands('ru')[1]}</section>
 <section class="two"><div><h2>Сражайся и ищи приключения</h2><p>В море ждут кракен и пираты, в снегах — снежный великан, а у каждой земли есть свой хранитель с дурным чувством юмора. Ночью из-под земли лезут зомби и скелеты.</p><p>Сюжет «Сердце миров» ведёт через испытания всех земель к одной из нескольких концовок.</p></div>${pic('kraken', 'Кракен нападает на парусный корабль')}</section>
-<section class="two flip"><div><h2>Или просто отдыхай</h2><p>Футбол, прятки, полицейские и воры, гонки, арена и полоса препятствий, которая меняется каждый день. Рыбалка, огород, коровы, кошки и собаки. Десятки образов и гора одежды.</p></div>${pic('plane', 'Жёлтый биплан летит над озером и розовыми деревьями')}</section>
+<section class="two flip"><div><h2>Или просто отдыхай</h2><p>Футбол, прятки, полицейские и воры, гонки, арена и полоса препятствий, которая меняется каждый день. Рыбалка, огород, коровы, кошки и собаки. Десятки образов и гора одежды.</p></div>${pic('plane', 'Красный биплан летит над озером и осенними берегами')}</section>
+<section class="two"><div><h2>Будь кем хочешь</h2><p>Робот, ниндзя, аксолотль, самурай, клоун или лисёнок: в игре десятки героев, а сверху можно надеть шляпу, очки, мантию или крылья.</p><p>Герои умеют махать рукой, танцевать, хлопать и играть на гитаре.</p></div>${pic('heroes', 'Клоун, ниндзя, аксолотль и волк машут на лесной поляне')}</section>
 <section><h2>Частые вопросы</h2><dl class="faq">${faq('ru')}</dl></section>`,
     },
     en: {
@@ -69,11 +90,12 @@ const PAGES = {
       desc: 'What Journey of Worlds is: a free multiplayer 3D game in your browser. Block building, 15 lands, cars, ships, planes, pets, bosses and mini-games.',
       lead: 'Journey of Worlds is a free multiplayer sandbox. Everyone lives in the same world: building, driving, trading, hiding from the zombies at night and looking for shards of the Heart of Worlds.',
       body: () => `
-<section class="two"><div><h2>Build anything</h2><p>Walls, windows, doors, stairs, furniture, lights and electricity. People make houses, towers and machines out of blocks. Buildings without support fall down, so architects have to think.</p><p>You can lock your plot and let in only your friends.</p></div>${pic('town', 'A town at night with street lamps, a fountain and houses')}</section>
-<section class="two flip"><div><h2>Drive, sail, fly</h2><p>A little Beetle, a truck, a race car, a monster truck, an amphibian and a disco car with music. Bicycles, boats, sailing ships, planes, hot-air balloons and Santa’s sleigh.</p><p>Your friends and your pets can ride along.</p></div>${pic('cars', 'A monster truck, a race car and other cars at sunset')}</section>
+<section class="two"><div><h2>Build anything</h2><p>Walls, windows, doors, stairs, furniture, lights and electricity. People make houses, towers and machines out of blocks. Buildings without support fall down, so architects have to think.</p><p>You can lock your plot and let in only your friends.</p></div>${pic('town', 'Friends by the village well in the evening, under the street lamps')}</section>
+<section class="two flip"><div><h2>Drive, sail, fly</h2><p>A little Beetle, a truck, a race car, a monster truck, an amphibian and a disco car with music. Bicycles, boats, sailing ships, planes, hot-air balloons and Santa’s sleigh.</p><p>Your friends and your pets can ride along.</p></div>${pic('cars', 'A race car, a monster truck and a Beetle at the edge of a forest')}</section>
 <section><h2>15 lands, each with its own character</h2><p>Five familiar ones lie close to town:</p>${lands('en')[0]}<p>The further you go, the stranger it gets:</p>${lands('en')[1]}</section>
 <section class="two"><div><h2>Fight and go on adventures</h2><p>A kraken and pirates wait at sea, a snow giant in the snow, and every land has a guardian with a bad sense of humour. At night zombies and skeletons climb out of the ground.</p><p>The story, “Heart of Worlds”, leads through the trials of every land to one of several endings.</p></div>${pic('kraken', 'A kraken attacking a sailing ship')}</section>
-<section class="two flip"><div><h2>Or just relax</h2><p>Football, hide-and-seek, cops and robbers, races, an arena and an obstacle course that changes every day. Fishing, a garden, cows, cats and dogs. Dozens of skins and piles of clothes.</p></div>${pic('plane', 'A yellow biplane flying over a lake and pink trees')}</section>
+<section class="two flip"><div><h2>Or just relax</h2><p>Football, hide-and-seek, cops and robbers, races, an arena and an obstacle course that changes every day. Fishing, a garden, cows, cats and dogs. Dozens of skins and piles of clothes.</p></div>${pic('plane', 'A red biplane flying over a lake with autumn shores')}</section>
+<section class="two"><div><h2>Be whoever you like</h2><p>A robot, a ninja, an axolotl, a samurai, a clown or a fox: there are dozens of heroes, and you can add a hat, glasses, a royal mantle or wings.</p><p>Heroes can wave, dance, clap and play the guitar.</p></div>${pic('heroes', 'A clown, a ninja, an axolotl and a wolf waving in a forest clearing')}</section>
 <section><h2>Questions people ask</h2><dl class="faq">${faq('en')}</dl></section>`,
     },
   },
@@ -106,7 +128,7 @@ const PAGES = {
 const urls = p => ({ ru: RU + (p ? '/ru/' + p : '/'), en: EN + (p ? '/en/' + p : '/') });
 function head(l, p, title, desc) {
   const u = urls(p), game = {
-    '@context': 'https://schema.org', '@type': ['VideoGame', 'WebApplication'], name: 'Journey of Worlds', url: u[l], description: desc, image: HOME[l] + '/img/og.jpg', inLanguage: ['ru', 'en'], applicationCategory: 'GameApplication',
+    '@context': 'https://schema.org', '@type': ['VideoGame', 'WebApplication'], name: 'Journey of Worlds', url: u[l], description: desc, image: HOME[l] + '/img/og.jpg?2', inLanguage: ['ru', 'en'], applicationCategory: 'GameApplication',
     operatingSystem: 'Any', browserRequirements: 'WebGL', gamePlatform: ['Web browser', 'PC', 'Mobile'], genre: l === 'ru' ? ['Песочница', 'Приключение'] : ['Sandbox', 'Adventure'], playMode: ['MultiPlayer', 'SinglePlayer', 'CoOp'],
     isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' }, sameAs: [GIT, SIB],
   };
@@ -118,7 +140,7 @@ function head(l, p, title, desc) {
 <link rel="alternate" hreflang="ru" href="${u.ru}">
 <link rel="alternate" hreflang="en" href="${u.en}">
 <link rel="alternate" hreflang="x-default" href="${u.en}">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Journey of Worlds"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${u[l]}"><meta property="og:image" content="${HOME[l]}/img/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="${l === 'ru' ? 'ru_RU' : 'en_US'}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Journey of Worlds"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${u[l]}"><meta property="og:image" content="${HOME[l]}/img/og.jpg?2"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="${l === 'ru' ? 'ru_RU' : 'en_US'}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/svg+xml" href="/icon.svg"><link rel="apple-touch-icon" href="/img/icon-180.png"><link rel="manifest" href="/manifest.webmanifest">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
@@ -133,6 +155,12 @@ header{position:relative;isolation:isolate;padding:18px clamp(16px,5vw,64px) cla
 main{max-width:1080px;margin:auto;padding:12px clamp(16px,5vw,40px) 40px}section{padding:clamp(18px,2.6vw,30px) 0}h2{margin:0 0 12px;font-size:clamp(24px,3vw,33px);line-height:1.18;color:#fff;text-wrap:balance}p,li,dd{max-width:66ch;text-wrap:pretty}section p{margin:0 0 12px}
 .two{display:grid;grid-template-columns:1fr 1.25fr;gap:clamp(20px,4vw,52px);align-items:center}.two img{border-radius:14px}.flip{grid-template-columns:1.25fr 1fr}.flip>div{order:2}
 .lands{list-style:none;margin:4px 0 22px;padding:0;display:flex;flex-wrap:wrap;gap:8px}.lands li{padding:6px 14px;border-radius:9px;background:#16404c;color:#dff3f3}
+.car{position:relative}.car .strip{list-style:none;margin:0;padding:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:16px}.car .strip::-webkit-scrollbar{display:none}.car .strip:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.car .strip li{flex:0 0 100%;max-width:none;margin:0;scroll-snap-align:start;scroll-snap-stop:always}.car figure{margin:0;position:relative}.car a{display:block;cursor:zoom-in}.car img{width:100%;aspect-ratio:16/9;object-fit:cover}
+.car figcaption{position:absolute;left:0;bottom:0;padding:34px 20px 14px;right:0;color:#fff;font-weight:700;font-size:clamp(16px,2vw,21px);background:linear-gradient(0deg,#04161fcc,transparent);pointer-events:none}
+.nav,.num{display:none}.js .nav{position:absolute;top:50%;translate:0 -50%;display:grid;place-items:center;width:52px;height:52px;padding:0;border:0;border-radius:14px;background:#0a2630d9;color:#fff;cursor:pointer}.js .nav:hover{background:var(--sun);color:var(--ink)}.nav:focus-visible{outline:3px solid #fff;outline-offset:2px}.prev{left:12px}.next{right:12px}
+.js .num{display:block;position:absolute;right:16px;bottom:12px;padding:2px 12px;border-radius:9px;background:#0a2630d9;color:#fff;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+dialog{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#04121a;color:#fff}dialog .car,dialog .strip,dialog .strip li,dialog figure{height:100%}dialog .car .strip{border-radius:0;outline:0}dialog .car .strip:focus-visible{outline:0}dialog .car img{height:100%;aspect-ratio:auto;object-fit:contain}.js .x{top:12px;right:12px;translate:none}
 .faq{margin:0}.faq dt{font-weight:700;color:#fff;margin-top:18px}.faq dd{margin:4px 0 0;color:#cfe2e5}
 kbd{display:inline-block;min-width:30px;padding:2px 8px;border-radius:7px;background:#16404c;border-bottom:3px solid #071c25;color:var(--sun);font:700 15px/1.5 inherit;font-family:inherit;text-align:center}
 .keys{margin:0;columns:2 300px;column-gap:48px}.keys div{display:grid;grid-template-columns:150px 1fr;align-items:center;padding:5px 0;break-inside:avoid}.keys dd{margin:0}ol,ul:not(.lands){padding-left:1.3em;margin:0}ol li,ul:not(.lands) li{margin:8px 0}
@@ -151,12 +179,12 @@ ${head(l, p, P.title, P.desc)}
 <style>${CSS}</style>
 </head>
 <body>
-<header><picture><img src="/img/land-${P.img}.webp" srcset="/img/land-${P.img}-s.webp 960w,/img/land-${P.img}.webp 1920w" sizes="max(100vw,150vh)" alt="" width="1920" height="1080" fetchpriority="high"></picture>
+<header><picture><img src="/img/land-${P.img}.webp?2" srcset="/img/land-${P.img}-s.webp?2 960w,/img/land-${P.img}.webp?2 1920w" sizes="max(100vw,150vh)" alt="" width="1920" height="1080" fetchpriority="high"></picture>
 <nav class="top"><a class="logo" href="/"><img src="/logo.svg" alt="Journey of Worlds" width="188" height="70"></a><a href="/${l}/about">${t.about}</a><a href="/${l}/guide">${t.guide}</a><a href="/${o}/${p}" hreflang="${o}" lang="${o}">${t.other}</a></nav>
 <div class="hero"><h1>${P.h1}</h1><p>${P.lead}</p><a class="play" href="/">${t.play}</a></div></header>
-<main>${P.body()}
+<main>${p === 'about' ? shots(l) : ''}${P.body()}
 <section class="end"><a class="play" href="/">${t.play}</a></section></main>
-<footer><a href="${GIT}" aria-label="${t.code}" title="${t.code}">${GH}</a><a href="${SIB}" aria-label="${t.chat}" title="${t.chat}"><img src="/img/sibrel.svg" alt="Sibrel" width="63" height="20"></a></footer>
+<footer><a href="${GIT}" aria-label="${t.code}" title="${t.code}">${GH}</a><a href="${SIB}" aria-label="${t.chat}" title="${t.chat}"><img src="/img/sibrel.svg" alt="Sibrel" width="63" height="20"></a></footer>${p === 'about' ? `\n<script>${SHOTJS}</script>` : ''}
 </body>
 </html>`;
 }

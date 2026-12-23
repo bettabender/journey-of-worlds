@@ -5332,14 +5332,17 @@ function drawJoinHero() {
 setTimeout(drawJoinHero);
 {
   const LANDS = [['mushroom', 'Грибной лес'], ['sakura', 'Сакуровая роща'], ['jungle', 'Джунгли'], ['autumn', 'Осенний лес'], ['crystal', 'Кристальная долина'], ['candy', 'Конфетный край']], pics = [...$('jBg').children];
-  let at = 0;
-  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) { const t = setInterval(() => {
-    if (joined) { clearInterval(t); $('jBg').remove(); return; }
-    if (document.hidden || $('join').hidden) return;
-    const [k, name] = LANDS[at = (at + 1) % LANDS.length], [on, off] = pics[0].classList.contains('on') ? pics : [pics[1], pics[0]];
-    off.sizes = pics[0].sizes; off.srcset = `/img/land-${k}-s.webp 960w,/img/land-${k}.webp 1920w`; off.src = `/img/land-${k}.webp`;
-    off.decode().then(() => { on.classList.remove('on'); off.classList.add('on'); $('jLand').textContent = name; }).catch(() => {});
-  }, 9000); }
+  let at = 0, next = 0, job = 0; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, wait = ms => { next = performance.now() + ms; };
+  const flip = d => {
+    const n = ++job, [k, name] = LANDS[at = (at + d + LANDS.length) % LANDS.length], [on, off] = pics[0].classList.contains('on') ? pics : [pics[1], pics[0]];
+    off.sizes = pics[0].sizes; off.srcset = `/img/land-${k}-s.webp?2 960w,/img/land-${k}.webp?2 1920w`; off.src = `/img/land-${k}.webp?2`;
+    off.decode().then(() => { if (n !== job) return; on.classList.remove('on'); off.classList.add('on'); $('jLand').textContent = name; }).catch(() => {});
+  };
+  // картинки меняются сами; после ручного листания пауза подольше
+  wait(9000); const t = setInterval(() => { if (joined) { clearInterval(t); $('jBg').remove(); return; } if (calm || document.hidden || $('join').hidden || performance.now() < next) return; wait(9000); flip(1); }, 500);
+  $('jPrev').onclick = () => { wait(25000); flip(-1); }; $('jNext').onclick = () => { wait(25000); flip(1); };
+  let sw = null; const J = $('join'); J.addEventListener('touchstart', e => { const q = e.touches[0]; sw = e.touches.length === 1 && !e.target.closest('.card,button,a,input') ? [q.clientX, q.clientY] : null; }, { passive: true });
+  J.addEventListener('touchend', e => { if (!sw) return; const q = e.changedTouches[0], dx = q.clientX - sw[0], dy = q.clientY - sw[1]; sw = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.8) { wait(25000); flip(dx < 0 ? 1 : -1); } }, { passive: true });
   for (const a of document.querySelectorAll('#jFoot [data-page]')) a.href = '/' + (window.LANG || 'ru') + '/' + a.dataset.page;
 }
 async function pollOnline() {
@@ -6248,7 +6251,7 @@ function mapZoom(f, sx, sy) {
 $('zoomIn').onclick = () => mapZoom(1.6);
 $('zoomOut').onclick = () => mapZoom(1 / 1.6);
 $('mapFollow').onclick = () => { MV.follow = true; closeMapPop(); };
-$('mapLay').onclick = () => { renderMapLayers(); $('mapLayers').hidden = !$('mapLayers').hidden; }; $('mapMore').onclick = () => mapSideOpen($('mapSide').classList.contains('shut')); $('mapFind').oninput = renderMapSide;
+$('mapLay').onclick = () => { renderMapLayers(); $('mapLayers').hidden = !$('mapLayers').hidden; }; $('mapMore').onclick = () => mapSideOpen($('mapSide').classList.contains('shut')); $('mapFind').oninput = renderMapSide; $('mapFind').onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); const b = $('mapFind').value.trim() && $('mapList').querySelector('.mrow .mto'); if (b) b.click(); };
 setInterval(() => { if (!$('mapModal').hidden && me) renderMapSide(); }, 500);
 // стрелка-навигатор и луч в мире
 const navBeam = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 70, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: .35, depthWrite: false, side: THREE.DoubleSide }));
@@ -9025,7 +9028,7 @@ function squash(o, key) {
     const k = key + ':' + gi + ':' + glow; let geo = key && SQ.get(k); if (!geo) { const P = [], N = [], C = [], v = new THREE.Vector3(), nm = new THREE.Matrix3(); let big = 0; for (const m of L) { m.updateMatrix(); if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); big = Math.max(big, m.geometry.boundingSphere.radius * m.matrix.getMaxScaleOnAxis()); nm.getNormalMatrix(m.matrix); const q = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, a = q.attributes.position, b = q.attributes.normal, c = m.material.color; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrix); P.push(v.x, v.y, v.z); v.fromBufferAttribute(b, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); C.push(c.r, c.g, c.b); } } geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.userData.big = big; if (key) SQ.set(k, geo); }
     for (const m of L) g.remove(m); const M = new THREE.Mesh(geo, glow ? sqGlow : body); M.castShadow = !glow && L.some(m => m.castShadow); M.receiveShadow = true; g.add(M); if (!glow) used = 1;
   } });
-  if (used) o.mats = [...o.mats.filter(m => { let on = 0; o.g.traverse(q => { if (q.isMesh && q.material === m) on = 1; }); return on; }), body]; return o;
+  if (used) o.mats = [...(o.mats || []).filter(m => { let on = 0; o.g.traverse(q => { if (q.isMesh && q.material === m) on = 1; }); return on; }), body]; return o;
 }
 // то же для неподвижных построек: одна деталь вместо десятков; keep — то, что потом двигается само
 const glue = (g, ...keep) => { squash({ g, mats: [], keep }, ''); return g; };

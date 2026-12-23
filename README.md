@@ -4,7 +4,7 @@
 
 [**Play now**](https://journeyofworlds.com) · [Играть (Россия)](https://ru.journeyofworlds.com) · [About the game](https://journeyofworlds.com/en/about) · [How to play](https://journeyofworlds.com/en/guide) · [Community on Sibrel](https://sibrel.net/@jow) · [На русском](README.ru.md)
 
-![Mushroom forest next to an autumn shore](world/public/img/land-mushroom.webp)
+![Heroes in the mushroom forest](world/public/img/land-mushroom.webp)
 
 ## What is inside
 
@@ -18,7 +18,7 @@
 | | |
 |---|---|
 | ![A kraken attacking a ship](world/public/img/play-kraken.webp) | ![A biplane over the lake](world/public/img/play-plane.webp) |
-| ![Cars at sunset](world/public/img/play-cars.webp) | ![The town at night](world/public/img/play-town.webp) |
+| ![A race car and a monster truck](world/public/img/play-cars.webp) | ![A village in the evening](world/public/img/play-town.webp) |
 
 ## Run it yourself
 

@@ -4,7 +4,7 @@
 
 [**Играть**](https://ru.journeyofworlds.com) · [Об игре](https://ru.journeyofworlds.com/ru/about) · [Как играть](https://ru.journeyofworlds.com/ru/guide) · [Сообщество в Sibrel](https://sibrel.net/@jow) · [English](README.md)
 
-![Сакуровая роща](world/public/img/land-sakura.webp)
+![Герои в сакуровой роще](world/public/img/land-sakura.webp)
 
 ## Что внутри
 
