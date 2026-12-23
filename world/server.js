@@ -1897,7 +1897,7 @@ class Room {
         if (mob.owner && mob.hp0) this.petHeal(mob, .4);
         mob.fed = mob.fed || {}; mob.fed[me.id] = (mob.fed[me.id] || 0) + 1;
         if (mob.fed[me.id] >= 3 && !mob.owner) {
-          if (this.petN(me) >= this.PETS) toast('У тебя уже три питомца. Одного можно отпустить на волю: подойди к нему и открой меню');
+          if (this.petN(me) >= this.PETS) return toast('У тебя уже три питомца. Одного можно отпустить на волю: подойди к нему и открой меню');
           else { mob.owner = me.id; mob.hunt = 0; mob.hp0 = 0; mob.name = `${['Звёздочка', 'Пушок', 'Бублик', 'Ромашка', 'Уголёк', 'Персик'][mob.id % 6]}`; say(mob, '♥'); this.sys(`${me.name} приручает питомца: ${mob.name}!`); this.addXp(me, 15); break; }
         }
         mob.follow = me.id; mob.followUntil = now + (me.role === 4 ? 180000 : 90000); mob.angry = 0; mob.charge = null;

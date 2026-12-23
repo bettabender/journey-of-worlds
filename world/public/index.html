@@ -176,12 +176,13 @@ h2{margin:0 0 6px;font-size:26px}
 @media (max-height:640px){#inv{display:none}}
 
 /* ===== бой и питомцы ===== */
-#sta{position:fixed;left:50%;bottom:148px;transform:translateX(-50%);width:170px;height:9px;padding:2px;border-radius:9px;background:#10182ad9;pointer-events:none;z-index:2}
+#sta{position:fixed;left:50%;bottom:calc(var(--above) + 84px);transform:translateX(-50%);width:170px;height:9px;padding:2px;border-radius:9px;background:#10182ad9;pointer-events:none;z-index:2}
 #sta[hidden]{display:none}
 #sta i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#8fe04a,#d8f56a);transition:width .08s linear}
 #sta.low i{background:#ff7a4a}
 #pets{display:flex;gap:6px;justify-content:center;margin:0 0 4px;pointer-events:none}
 #pets:empty{display:none}
+body.haspets #prompt,body.haspets #sta,body.haspets #menu,body.haspets:not(.tch) #chat{margin-bottom:36px}
 #pets div{min-width:84px;max-width:128px;padding:3px 7px 5px;border-radius:9px;background:#10182ac7;color:#fff;font-size:11px;line-height:1.25}
 #pets b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pets span{display:block;height:4px;border-radius:4px;background:#ffffff2e;overflow:hidden}
@@ -191,9 +192,10 @@ h2{margin:0 0 6px;font-size:26px}
 .ask1 .card{max-width:360px;text-align:center}
 .ask1 .card button{margin:6px 5px 0}
 #blkBtn[hidden],#dgBtn[hidden]{display:none!important}
-body.tch #touchBtns #blkBtn{position:absolute;right:calc(100% + 8px);bottom:0;width:58px;height:58px}
-body.tch #touchBtns #dgBtn{position:absolute;right:calc(100% + 8px);bottom:66px;width:58px;height:58px}
-body.tch #sta{bottom:66px;width:130px}
+body.tch #touchBtns #blkBtn{grid-column:1;grid-row:1}
+body.tch.fight #touchBtns #throwBtn,body.tch.fight #quest{display:none}
+body.tch #touchBtns #dgBtn{position:absolute;right:0;bottom:calc(100% + 8px)}
+body.tch #sta{bottom:calc(var(--above) + 60px);width:130px}
 body.tch #pets div{min-width:58px;max-width:78px;font-size:9px;padding:2px 5px 4px}
 
 /* ===== телефон ===== */

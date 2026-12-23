@@ -5448,7 +5448,7 @@ const handlers = {
         let o = mobs.get(id); if (o && (o.kind !== kind || !!o.baby !== !!(v & 16) || (o.veh && o.v !== (v & 15)))) { removeMob(o); o = null; }
         if (!o) { o = addMob(id, kind, v); o.g.position.set(x, y, z); o.g.rotation.y = ry; }
         o.target = { x, y, z, ry }; if (o.veh) vehSnap(o, x, y, z, ry); o.st = st; o.rider = rider; if (vi) { o.vi = vi; if (me && me.riding===id && vi.f>=0) carFuel=vi.f; }
-        const nm = name ? name + (owner ? ' ♥ ' + nameOf(owner) : '') : '';
+        const nm = name ? name + (owner ? ' ♥' + (owner === myId ? '' : ' ' + nameOf(owner)) : '') : '';
         if (nm !== (o.tagName || '')) { dropSprite(o.tag); o.tag = null; o.tagName = nm; if (nm) { o.tag = textSprite(nm, { size: 26, bg: owner ? 'rgba(255,93,143,.85)' : 'rgba(110,150,60,.85)' }); o.tag.position.y = (o.bubbleY || 2) - .2; o.g.add(o.tag); } }
         if (o.owner && !owner) { o.hpM = o.hpN = 0; if (o.hpBar) { dropSprite(o.hpBar); o.hpBar = null; } }
         o.owner = owner; o.car = car | 0;
@@ -7012,7 +7012,7 @@ function fStep(dt, now) { // раз в кадр
   if (FT.blk && !canBlock()) fBlk(false);
   if (FT.blk && !fp && FT.near && !me.mv) { const p = me.g.position, q = FT.near.g.position; me.g.rotation.y += wrap(Math.atan2(q.x - p.x, q.z - p.z) - me.g.rotation.y) * Math.min(1, dt * 10); }
   const v = staNow(now), on = v < 99.5 || FT.blk; if (on) FT.staOn = now + 500; const show = now < FT.staOn && !me.sleep; if (staEl.hidden === show) staEl.hidden = !show; if (show && Math.abs(v - (FT.sv ?? -1)) > .4) { FT.sv = v; staEl.firstChild.style.width = v + '%'; staEl.classList.toggle('low', v < 22); }
-  if (touch) { const c = canBlock() || !!FT.near && !build.on && !inCar(); if (blkBtn.hidden === c) { blkBtn.hidden = dgBtn.hidden = !c; } }
+  if (touch) { const c = canBlock() || !!FT.near && !build.on && !inCar(); if (blkBtn.hidden === c) { blkBtn.hidden = dgBtn.hidden = !c; document.body.classList.toggle('fight', c); } }
 }
 function fFace(dt) { const p = me.g.position, q = FT.near.g.position; if (Math.hypot(q.x - p.x, q.z - p.z) > 8) return false; me.g.rotation.y += wrap(Math.atan2(q.x - p.x, q.z - p.z) - me.g.rotation.y) * Math.min(1, dt * 12); return true; }
 // временная связка с позами: имя действия → наклон рук, ног и корпуса
@@ -7027,9 +7027,9 @@ function ask1(title, text, yes, fn) {
 }
 // полоски питомцев рядом со здоровьем
 const mkEl = (t, id, txt = '') => { const e = document.createElement(t); e.id = id; e.textContent = txt; return e; }, petBox = mkEl('div', 'pets'); $('bars').after(petBox); let petK = '';
-function petHud() { const l = [...mobs.values()].filter(o => o.owner === myId && !o.veh && o.hpM).sort((a, b) => a.id - b.id), key = l.map(o => o.id + ':' + o.hpN + ':' + o.hpM + ':' + o.tagName).join('|'); if (key === petK) return; petK = key; petBox.replaceChildren(...l.slice(0, 4).map(o => { const f = o.hpN / o.hpM, d = E('div', f <= 0 ? 'ko' : f < .3 ? 'low' : ''), i = E('i'); i.style.width = f * 100 + '%'; d.title = o.hpN + ' / ' + o.hpM; const b = E('b'); b.textContent = (f <= 0 ? '💫 ' : '🐾 ') + (o.tagName || '').split(' ♥')[0]; const w = E('span'); w.append(i); d.append(b, w); return d; })); }
+function petHud() { const l = [...mobs.values()].filter(o => o.owner === myId && !o.veh && o.hpM).sort((a, b) => a.id - b.id), key = l.map(o => o.id + ':' + o.hpN + ':' + o.hpM + ':' + o.tagName).join('|'); if (key === petK) return; petK = key; document.body.classList.toggle('haspets', !!l.length); petBox.replaceChildren(...l.slice(0, 4).map(o => { const f = o.hpN / o.hpM, d = E('div', f <= 0 ? 'ko' : f < .3 ? 'low' : ''), i = E('i'); i.style.width = f * 100 + '%'; d.title = o.hpN + ' / ' + o.hpM; const b = E('b'); b.textContent = (f <= 0 ? '💫 ' : '🐾 ') + (o.tagName || '').split(' ♥')[0]; const w = E('span'); w.append(i); d.append(b, w); return d; })); }
 const staEl = mkEl('div', 'sta'); staEl.hidden = true; staEl.append(document.createElement('i')); document.body.append(staEl);
-const blkBtn = mkEl('button', 'blkBtn', '🛡'), dgBtn = mkEl('button', 'dgBtn', '↺'); blkBtn.hidden = dgBtn.hidden = true; blkBtn.title = 'Блок'; dgBtn.title = 'Перекат'; $('touchBtns').append(blkBtn, dgBtn);
+const blkBtn = mkEl('button', 'blkBtn', '🛡️'), dgBtn = mkEl('button', 'dgBtn', '💨'); for (const [b, t] of [[blkBtn, 'Блок'], [dgBtn, 'Перекат']]) { const q = document.createElement('span'); q.textContent = t; b.append(q); } blkBtn.hidden = dgBtn.hidden = true; blkBtn.title = 'Блок'; dgBtn.title = 'Перекат'; $('touchBtns').append(blkBtn, dgBtn);
 blkBtn.addEventListener('pointerdown', e => { e.preventDefault(); fBlk(true); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) blkBtn.addEventListener(ev, () => FT.blk && fBlk(false)); dgBtn.addEventListener('pointerdown', e => { e.preventDefault(); fDodge(0, 0); });
 // вспышки над мобом: замах, оглушение, отдача от удара
 const starT = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.font = '28px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd23a'; g.fillText('★', 16, 17); return new THREE.CanvasTexture(c); })(), starM = new THREE.SpriteMaterial({ map: starT, alphaTest: .4, transparent: true });
