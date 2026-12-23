@@ -132,6 +132,7 @@ const FILES = {
   '/game.js': 'public/game.js',
   '/shared.js': 'public/shared.js',
   '/map.js': 'public/map.js',
+  '/trees.js': 'public/trees.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
   '/logo.svg': 'public/logo.svg',
@@ -301,7 +302,7 @@ class Room {
       if (b.k === 6) this.W.fitFire(b, this.blocks.get(this.bkey(b.x, b.y - 1, b.z)));
       if (b.k === 16 || b.k === 36) this.W.fitBed(b);
       if (Array.isArray(b.obs)) out.push(...b.obs); else out.push(b.obs); } }
-    if (!this.ptObs) { this.ptObs = []; for (const c of this.crops.values()) if (c.k === 3 && c.g >= 2 / 3) { const y = this.W.height(c.x, c.z); this.ptObs.push({ x: c.x, z: c.z, r: c.g >= 1 ? .42 : .25, top: y + (c.g >= 1 ? 4.5 : 2.5) }); } }
+    if (!this.ptObs) { this.ptObs = []; for (const c of this.crops.values()) if (c.k === 3 && c.g >= 2 / 3) { const y = this.W.height(c.x, c.z); this.ptObs.push({ x: c.x, z: c.z, r: c.g >= 1 ? .42 : .25, top: y + (c.g >= 1 ? 6 : 3) }); } }
     for (const o of this.ptObs) if (Math.abs(o.x - x) < CH && Math.abs(o.z - z) < CH) out.push(o);
     return out;
   }

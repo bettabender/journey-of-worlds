@@ -403,8 +403,9 @@
     function townsNear(x, z, R) { const out = []; for (let i = Math.floor((x - R) / REG); i <= Math.floor((x + R) / REG); i++) for (let j = Math.floor((z - R) / REG); j <= Math.floor((z + R) / REG); j++) { const t = town(i, j); if (t) out.push(t); } return out; }
     const blocked = (x, z) => !!townAt(x, z, 6) || Math.hypot(x, z) < 15 || inField(x, z, 4) || inZone(x, z, station.zone, 3) || Math.hypot(x - portal.x, z - portal.z) < 4;
     const treeObs = (k, x, z, s, y) => {
-      const r = k === 3 ? .42 : k === 5 ? .22 : k === 4 ? .3 : .3 * s + .12;
-      return { x, z, r, top: y + (k === 3 ? 2.6 : 3.5) * s };
+      // толщина ствола и высота, до которой можно влезть, — по моделям из trees.js (вид 0…16)
+      const r = k === 5 ? .22 : [.3, .28, .31, .36, .26, 0, .3, .36, .36, .42, .32, .31, .42, .39, .29, .24, .33][k] * s + .1;
+      return { x, z, r, top: y + [6, 6.8, 6.9, 3.9, 5.2, 5.2, 6, 4.3, 8.8, 4, 4.6, 5.5, 4.2, 5.6, 5.2, 7, 5][k] * s };
     };
     const felled = new Set(); // срубленные деревья 'cx,cz,i' — без ствола-препятствия, на месте пень
     const cache = new Map();
