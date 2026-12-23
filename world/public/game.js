@@ -392,6 +392,8 @@ const cloudMat = lam(0xfff1f4);
   } }
 
 // ================= спрайты и частицы =================
+// табличка видна сквозь всё (глубина «всегда»), но сама попадает в карту глубины — линии обводки сквозь неё не проступают
+const LABEL = { depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, alphaTest: .3, transparent: true };
 function textSprite(text, { size = 34, bg = 'rgba(42,18,64,.7)', fg = '#fff', pad = 14, maxW = 360 } = {}) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), font = `700 ${size}px system-ui,"Segoe UI",sans-serif`; g.font = font;
   const words = String(text).split(' '), lines = []; let line = '';
@@ -403,9 +405,11 @@ function textSprite(text, { size = 34, bg = 'rgba(42,18,64,.7)', fg = '#fff', pa
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
   lines.forEach((l, i) => g.fillText(l, c.width / 2, pad * .7 + size * .6 + i * size * 1.2));
   const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  s.scale.set(c.width * .0085, c.height * .0085, 1); s.renderOrder = 10; return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, ...LABEL }));
+  s.scale.set(c.width * .0085, c.height * .0085, 1); s.userData.b = [s.scale.x, s.scale.y]; s.renderOrder = 10; return s;
 }
+// вплотную к камере табличка уменьшается и не закрывает пол-экрана
+function nearTag(s, o) { if (!s || !s.visible) return; const k = clamp((camera.position.distanceTo(o.g.position) - .8) / 6, .22, 1), b = s.userData.b; if (Math.abs(s.scale.x - b[0] * k) > .004) s.scale.set(b[0] * k, b[1] * k, 1); }
 const dropSprite = s => { if (!s) return; s.parent && s.parent.remove(s); s.material.map && s.material.map.dispose(); s.material.dispose(); };
 const glyphs = {};
 function glyph(ch, color, size = .6) {
@@ -1652,7 +1656,7 @@ function stepDoors(dt) {
 }
 const blkAt = new THREE.Vector3(1e9, 0, 0);
 function stepBlkSort(p) { if (Math.hypot(p.x - blkAt.x, p.z - blkAt.z) < 14) return; blkAt.copy(p); for (const m of blkMeshes) if (m && m.userData.k !== 12) blkSortQ.add(m.userData.k); }
-const blkSortQ = new Set();
+const blkSortQ = new Set(), frameMat = [];
 function rebuildBlocks(k, anim) {
   shVer++; if (!anim) blkVer++;
   const bx = blkAt.x / BS, bz = blkAt.z / BS, far = (FOG_F + 26) / BS, near = (sun.shadow.camera.right * 1.45 + 46) / BS; let nearN = 0, list = [];
@@ -1668,6 +1672,9 @@ function rebuildBlocks(k, anim) {
     m = new THREE.InstancedMesh(shell(k === 6 ? fireLogGeo : k === 8 ? trampGeo : k === 14 ? fenceArm : glass ? glassFace : BLK_GEO[k] || blkGeo), blkMat[k], cap); if (k === 14) m.userData.rayGeo = fenceRay;
     m.castShadow = !NO_SHADOW.has(k); m.receiveShadow = true; m.frustumCulled = false; m.userData.k = k; m.raycast = blocksRay;
     if (k === 37) m.renderOrder = 3; // стекло рисуем после прозрачных мобов: призрак за стеклом остаётся за стеклом
+    if (blkMat[k].transparent && !blkMat[k].depthWrite) { // рама окна непрозрачная: пишет глубину, и обводка деревьев за окном не идёт поверх неё
+      const fr = new THREE.InstancedMesh(m.geometry, frameMat[k] ||= Object.assign(blkMat[k].clone(), { transparent: false, depthWrite: true, alphaTest: .9 }), 0), own = m; fr.instanceMatrix = m.instanceMatrix; fr.count = 1;
+      fr.frustumCulled = false; fr.receiveShadow = true; fr.raycast = () => {}; fr.onBeforeRender = () => { fr.count = own.count; }; m.add(fr); }
     scene.add(m); blkMeshes[k] = m;
     if (k === 6) { if (fireFlames) { scene.remove(fireFlames); fireFlames.dispose(); } fireFlames = new THREE.InstancedMesh(fireFlameGeo, flameMat, cap); fireFlames.frustumCulled = false; scene.add(fireFlames); }
   }
@@ -1720,9 +1727,11 @@ function groundAt(x, z, y) {
     if (y >= roof - .78 && y > h.roof.eave - .35) g = Math.max(g, roof);
     else if (W.houseAt(x, z) && W.houseLevel(h, y)) g = Math.max(g, h.upper);
   }
-  for (const o of blockObsNear(x, z)) if (x > o.x0 - .25 && x < o.x1 + .25 && z > o.z0 - .25 && z < o.z1 + .25 && o.top <= y + (o.blk ? .7 : .6) && o.top > g) g = o.top;
+  const L = blockObsNear(x, z); for (const o of L) if (x > o.x0 - .25 && x < o.x1 + .25 && z > o.z0 - .25 && z < o.z1 + .25 && o.top <= y + (o.blk ? .7 : .6) && o.top > g && (o.top <= y + .05 || headFree(x, z, o.top, L))) g = o.top;
   return g;
 }
+// на ступеньку можно встать, только если над ней помещается рост: иначе голова оказывалась внутри потолка
+function headFree(x, z, top, L) { for (const o of L) if (o.bot > top - .05 && o.bot < top + 1.78 && x > o.x0 - .25 && x < o.x1 + .25 && z > o.z0 - .25 && z < o.z1 + .25) return false; return true; }
 function blockUnder(x, z, y) { for (const o of blockObsNear(x, z)) if (x > o.x0 - .25 && x < o.x1 + .25 && z > o.z0 - .25 && z < o.z1 + .25 && Math.abs(o.top - y) < .05) return o; return null; }
 let caveG = null, oreUntil = new Map();
 function enterCave(mn) {
@@ -4325,7 +4334,7 @@ function setHpBar(o, f, txt, w = .9, h = .14, y = (o.bubbleY || 2) + .2) {
   let s = o.hpBar; const W0 = txt ? 160 : 64, H0 = txt ? 28 : 10; f = clamp(f, 0, 1);
   if (!s || s.material.map.image.width !== W0) {
     dropSprite(s); const c = document.createElement('canvas'); c.width = W0; c.height = H0; const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
-    s = o.hpBar = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: !txt })); s.renderOrder = txt ? 10 : 9; o.g.add(s);
+    s = o.hpBar = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: true, alphaTest: .3, depthFunc: txt ? THREE.AlwaysDepth : THREE.LessEqualDepth })); s.renderOrder = txt ? 10 : 9; o.g.add(s);
   }
   const g = s.material.map.image.getContext('2d'); g.clearRect(0, 0, W0, H0); g.fillStyle = txt ? 'rgba(12,16,26,.86)' : 'rgba(0,0,0,.6)'; g.fillRect(0, 0, W0, H0);
   const b = txt ? 3 : 1; g.fillStyle = hpCol(f); g.fillRect(b, b, (W0 - b * 2) * f, H0 - b * 2);
@@ -5403,7 +5412,7 @@ const handlers = {
     for (const [key, left] of m.grass || []) grassT.set(key, Date.now() + left);
     for (const [key, on] of m.houseLights || []) houseLights.set(key, on);
     buildSpawn();
-    me = makeAvatar(m.me); me.bk = m.bk ?? -1; myBed = m.bed || null; me.vy = 0; me.groundY = me.g.position.y; restyle(me);
+    me = makeAvatar({ ...m.me, lh: SET.lefty }); if (SET.lefty) net({ t: 'lh', v: 1 }); me.bk = m.bk ?? -1; myBed = m.bed || null; me.vy = 0; me.groundY = me.g.position.y; restyle(me);
     updateChunks(me.g.position.x, me.g.position.z, 9);
     for (const p of m.players) others.set(p.id, makeAvatar(p));
     m.gems.forEach(addGem); m.flowers.forEach(f => addFlower(f, false));
@@ -5475,6 +5484,7 @@ const handlers = {
   meteor(m) { banner('Метеоритный дождь!', 'беги к упавшим камням за кристаллами'); for (const [x, z] of m.list) addMeteor(x, z); },
   rainbow(m) { if (!me) return; const bw = W.biomeW(me.g.position.x, me.g.position.z); if (bw[m.b] > .3) { showRainbow(); banner('Радуга!', 'под ней появились кристаллы'); } },
   skins(m) { ownSkins = m.own; },
+  lh(m) { const a = avatarById(m.id); if (a) { a.lh = !!m.v; sideArms(a); } },
   skin(m) { const a = avatarById(m.id); if (a) { a.skin = m.s; restyle(a); } if (m.id === myId) renderShop(); },
   ride(m) {
     const a = avatarById(m.pid);
@@ -7073,7 +7083,7 @@ function menuFor(t) {
   if (t.k === 'm') {
     const o = t.o, M = { k: 'm', id: o.id };
     if (o.kind === 11) return { title: 'Житель ' + (o.name || ''), opts: [A('Поговорить', act('vtalk', M)), A('Задание — что нужно?', act('quest', M)), A('Продать 3 молока → 1 ✦', act('trade', { ...M, op: 'milk' })), A('Продать 3 яйца → 1 ✦', act('trade', { ...M, op: 'egg' })),
-      A('Продать 3 шерсти → 1 ✦', act('trade', { ...M, op: 'wool' })), A('Продать 2 рыбы → 1 ✦', act('trade', { ...M, op: 'fish' })), A('Продать тыкву → 1 ✦', act('trade', { ...M, op: 'pumpkin' })),
+      A('Продать 3 шерсти → 1 ✦', act('trade', { ...M, op: 'wool' })), A('Обменять 2 рыбы → хлеб', act('trade', { ...M, op: 'fish' })), A('Продать тыкву → 1 ✦', act('trade', { ...M, op: 'pumpkin' })),
       A('Купить 4 семени за 1 ✦', act('trade', { ...M, op: 'seeds' })), A('Купить хлеб за 1 ✦', act('trade', { ...M, op: 'bread' })), A('Обнять', () => { emote(me, 12); net({ t: 'emote', e: 3 }); })] };
     if (o.kind === 40) return { title: guardName(o.v), opts: [A('Ударить', () => strike(), 'F')] };
     if (o.kind === 8 || o.kind === 9 || o.kind === 10) return { title: MOB_NAMES[o.kind], opts: [A('Ударить', () => strike(), 'F'), A('Угостить (успокоится)', act('feed', M))] };
@@ -7128,7 +7138,7 @@ function menuFor(t) {
   if (t.k === 'stall') return { title: 'Рыночный прилавок', opts: [
     A('Купить хлеб за 1 ✦', act('trade', { stall: true, op: 'bread' })),
     A('Купить 4 семени за 1 ✦', act('trade', { stall: true, op: 'seeds' })),
-    A('Продать 2 рыбы → 1 ✦', act('trade', { stall: true, op: 'fish' })),
+    A('Обменять 2 рыбы → хлеб', act('trade', { stall: true, op: 'fish' })),
     A('Продать тыкву → 1 ✦', act('trade', { stall: true, op: 'pumpkin' }))
   ] };
   if (t.k === 'well' || t.k === 'fountain') return {
@@ -7200,7 +7210,7 @@ function roleKey() { // R
   net({ t: 'free' });
 }
 const ACT = { help: () => { $('helpModal').hidden=false; }, emo: () => openEmotes(), pockets: () => openPockets(), hs: () => hsKey(), kick: strike, plant: () => carBusy(true) || net({ t: 'plant' }), fw: () => net({ t: 'firework' }), journal: () => openJournal(), book: () => openBook(), eat: eatBest, view: () => toggleView(), build: () => toggleBuild(), map: openMap, role: openRoles, shop: openShop, worlds: openWorlds, settings: () => openSettings(), moreToggle: () => $('acts').classList.toggle('open'), chat: () => { const o = document.body.classList.toggle('chatOpen'); if (o) setTimeout(() => $('msg').focus(), 50); else $('msg').blur(); } };
-const SET = { sens: 1, fov: 60, amb: 1, inv: false, names: true, shake: true, mini: true, fps: false, bub: true, vib: true, vibk: 1, trg: 1, gyro: 1, gsens: 1, led: true, tpad: true, shd: 1.4, res: 1, cdist: 90, line: touch ? 0 : 1, glow: true, paint: true, water: true, grass: touch ? 1 : 2 };
+const SET = { sens: 1, fov: 60, amb: 1, inv: false, names: true, shake: true, mini: true, fps: false, bub: true, vib: true, vibk: 1, trg: 1, gyro: 1, gsens: 1, led: true, tpad: true, shd: 1.4, res: 1, cdist: 90, line: touch ? 0 : 1, lefty: false, glow: true, paint: true, water: true, grass: touch ? 1 : 2 };
 try { Object.assign(SET, JSON.parse(localStorage.getItem('isle-set') || '{}')); } catch (e) {}
 function saveSet() { try { localStorage.setItem('isle-set', JSON.stringify(SET)); } catch (e) {} applySet(); }
 let fpsN = 0, fpsT = 0;
@@ -7227,11 +7237,12 @@ function openSettings() {
   for (const b of $('setQ').children) b.setAttribute('aria-pressed', +b.dataset.q === QUAL);
   for (const b of $('setLang').children) b.setAttribute('aria-pressed', b.dataset.l === window.LANG);
   $('setQInfo').textContent = Q_INFO[QUAL];
-  $('sSens').value = SET.sens; $('sFov').value = SET.fov; $('sAmb').value = SET.amb; $('sShd').value = SET.shd; $('sRes').value = SET.res; $('sCdist').value = SET.cdist; $('sLine').value = SET.line; $('sGrass').value = SET.grass; for (const k of ['glow', 'paint', 'water']) $('s' + k[0].toUpperCase() + k.slice(1)).checked = !!SET[k]; for (const k of ['vibk', 'trg', 'gsens', 'gyro']) $('s' + k[0].toUpperCase() + k.slice(1)).value = SET[k];
+  $('sSens').value = SET.sens; $('sFov').value = SET.fov; $('sAmb').value = SET.amb; $('sShd').value = SET.shd; $('sRes').value = SET.res; $('sCdist').value = SET.cdist; $('sLine').value = SET.line; $('sGrass').value = SET.grass; $('sHand').value = SET.lefty ? 1 : 0; for (const k of ['glow', 'paint', 'water']) $('s' + k[0].toUpperCase() + k.slice(1)).checked = !!SET[k]; for (const k of ['vibk', 'trg', 'gsens', 'gyro']) $('s' + k[0].toUpperCase() + k.slice(1)).value = SET[k];
   for (const k of ['inv', 'names', 'shake', 'mini', 'fps', 'bub', 'vib', 'led', 'tpad']) $('s' + k[0].toUpperCase() + k.slice(1)).checked = !!SET[k];
 }
 for (const k of ['glow', 'paint', 'water']) $('s' + k[0].toUpperCase() + k.slice(1)).onchange = e => { SET[k] = e.target.checked; saveSet(); };
 $('sLine').onchange = e => { SET.line = +e.target.value; saveSet(); };
+$('sHand').onchange = e => { SET.lefty = e.target.value === '1'; saveSet(); net({ t: 'lh', v: SET.lefty ? 1 : 0 }); if (me) { me.lh = SET.lefty; sideArms(me); } };
 $('sGrass').onchange = e => { SET.grass = +e.target.value; saveSet(); regrowChunks(); };
 $('sGyro').onchange = e => { SET.gyro = +e.target.value; DS.gyOff = false; saveSet(); };
 for (const k of ['sens', 'fov', 'amb', 'shd', 'res', 'cdist', 'vibk', 'trg', 'gsens']) $('s' + k[0].toUpperCase() + k.slice(1)).oninput = e => { SET[k] = +e.target.value; saveSet(); };
@@ -10061,8 +10072,9 @@ function frame(now) {
       const mountObs = ridingMob && (car ? W.obsNear(p.x, p.z).filter(o => (o.rock && VEH[car.kind].climb) || !IslandWorld.mobHits(p.x, me.rideY ?? W.ground(p.x, p.z), p.z, mountBody, o)) : W.obsNear(p.x, p.z));
       const paths = [[sx,sz],[sx,0],[0,sz]];
       if (car && Math.abs(sz)>Math.abs(sx)) [paths[1],paths[2]]=[paths[2],paths[1]];
-      let impact=null;
-      for (const [ax, az] of paths) {
+      let impact=null, c = null; const walkN = ridingMob ? 1 : Math.max(1, Math.ceil(Math.hypot(sx, sz) / .2)); // пешком — шажками, чтобы не проскочить тонкую стену
+      for (let wi = 0; wi < walkN; wi++) {
+      for (const [px, pz] of paths) { const ax = px / walkN, az = pz / walkN;
         if (!ax && !az) continue;
         const nx = p.x + ax, nz = p.z + az, ng = ridingMob ? W.ground(nx, nz) : groundAt(nx, nz, p.y);
         if (ridingMob) {
@@ -10088,8 +10100,10 @@ function frame(now) {
         if (doorstep || !onGround || ng - p.y < Math.max(.35, Math.hypot(ax, az) * 1.8) || (ng - p.y < .7 && ng > W.ground(nx, nz) + .01)) { p.x = nx; p.z = nz; break; }
       }
       if (impact) { p.x=impact.x; p.z=impact.z; me.rideY=impact.y; carBump(); }
-      const c = !ridingMob && W.collide(p.x, p.z, .42, p.y + .3, me.cave ? me.cave.solid || me.cave.pillars : W.obsNear(p.x, p.z), .38);
-      if (c) { p.x = c.x; p.z = c.z; }
+      if (!ridingMob) { const L = me.cave ? me.cave.solid || me.cave.pillars : W.obsNear(p.x, p.z), q = W.collide(p.x, p.z, .42, p.y + .3, L, .38); p.x = q.x; p.z = q.z; if (!c || q.climb) c = q;
+        const low = me.cave ? [] : L.filter(o => o.blk && o.top > p.y + .05 && o.top <= p.y + .7 && !headFree(Math.max(o.x0, Math.min(o.x1, p.x)), Math.max(o.z0, Math.min(o.z1, p.z)), o.top, L)); // ступенька под низким потолком — стена
+        if (low.length) { const w = W.collide(p.x, p.z, .42, p.y + .01, low, 0); p.x = w.x; p.z = w.z; } }
+      }
       if (me.cave) { const cv = me.cave, dx = p.x - cv.x, dz = p.z - cv.z, d = Math.hypot(dx, dz), R = cv.R - 1; if (d > R) { p.x = cv.x + dx / d * R; p.z = cv.z + dz / d * R; } }
       if (c && c.climb && keys.Space && me.mv && !W.houseAt(p.x, p.z)) me.vy = Math.max(me.vy, 4.2); // лазаем только по деревьям и скалам, не по стенам
       if (jailEnd > now) { const cl = W.station.cell; p.x = clamp(p.x, cl.x0, cl.x1); p.z = clamp(p.z, cl.z0, cl.z1); }
@@ -10110,7 +10124,7 @@ function frame(now) {
         if (hot && keys.Space && !typing()) me.vy = Math.min(5, me.vy + 26 * dt);
         if (hot && p.y > W.ground(p.x, p.z) + 45) me.vy = Math.min(me.vy, 0);
         me.vy -= (hot ? 5 : balloon ? (me.vy > 0 ? 11 : 7) : gOn('moon') && !gMe ? 7.5 : 22) * dt; if ((balloon || hot) && me.vy < -3) me.vy = -3; if (me.chute) { if (me.vy < -2.6) me.vy = -2.6; me.chute.visible = me.vy < 0; } if (me.hand === 'parachute' && me.vy < -2.4) me.vy = -2.4; p.y += me.vy * dt;
-        for (const o of blockObsNear(p.x, p.z)) if (p.x > o.x0 - .3 && p.x < o.x1 + .3 && p.z > o.z0 - .3 && p.z < o.z1 + .3 && p.y + 1.8 > o.bot && p.y + 1.8 - me.vy * dt <= o.bot + .05 && me.vy > 0) { p.y = o.bot - 1.8; me.vy = 0; }
+        for (const o of blockObsNear(p.x, p.z)) if (p.x > o.x0 - .3 && p.x < o.x1 + .3 && p.z > o.z0 - .3 && p.z < o.z1 + .3 && p.y + 1.8 > o.bot && p.y + .8 < o.bot && me.vy > 0) { p.y = Math.max(me.groundY, Math.min(p.y, o.bot - 1.81)); me.vy = 0; }
         const house = !me.cave && W.houseAt(p.x, p.z);
         if (house && me.vy > 0) {
           const ceiling = ceilingAt(p.x, p.z, p.y - me.vy * dt);
@@ -10164,6 +10178,7 @@ function frame(now) {
       const vehicleView=ridingMob?.veh ? clamp(camDist*.14,.25,1.55) : 0;
       camera.lookAt(p.x, p.y + 1.3 - vehicleView, p.z);
     }
+    for (const a of others.values()) nearTag(a.tag, a); for (const o of mobs.values()) if (o.tag) nearTag(o.tag, o); nearTag(me.tag, me);
     if (me.tag) me.tag.visible = !fp && !ridingMob?.veh && camera.position.distanceToSquared(p) > 16;
     // тряска: торнадо рядом, землетрясение
     shake = 0;
@@ -10419,7 +10434,7 @@ function warmUp() {
     blkMat.forEach((m, k) => add(m, 1, k === 9 || k === 10 || k === 54 || k === 55 || k === 59 ? 1 : 0));
     add(L({ vertexColors: true, flatShading: true, side: two })); add(L({ flatShading: true, side: two })); add(L({})); add(L({}), 1, 1); add(L({ transparent: true, opacity: .5 })); add(L({ transparent: true, opacity: .5, side: two }));
     add(L({}, THREE.MeshPhongMaterial)); add(L({ transparent: true }, THREE.MeshPhongMaterial)); add(L({}, THREE.MeshBasicMaterial), 1, 1, false); add(L({ side: two }, THREE.MeshBasicMaterial), 1, 1, false); add(L({ map: tex, transparent: true }, THREE.MeshBasicMaterial), 0, 0, false); add(L({ map: tex, transparent: true, side: two }, THREE.MeshBasicMaterial), 0, 0, false);
-    add(L({ map: tex, transparent: true }, THREE.SpriteMaterial)); add(L({ transparent: true }, THREE.PointsMaterial)); add(L({}, THREE.LineBasicMaterial)); add(L({ transparent: true }, THREE.LineBasicMaterial));
+    add(L({ map: tex, transparent: true }, THREE.SpriteMaterial)); add(L({ map: tex, ...LABEL }, THREE.SpriteMaterial)); add(L({ transparent: true }, THREE.PointsMaterial)); add(L({}, THREE.LineBasicMaterial)); add(L({ transparent: true }, THREE.LineBasicMaterial));
     { const m = L({ flatShading: true }); addLampFill(m, 'avatar'); add(m); }
   }
   if (me) { warmQ = []; return; }

@@ -87,7 +87,10 @@ const CARGO_RES = ['wood', 'stone', 'dirt', 'sand', 'clay', 'coal', 'iron', 'gol
 const VNAMES = ['Фрося', 'Гоша', 'Луша', 'Митя', 'Зина', 'Кузя', 'Тоня', 'Савва', 'Нюра', 'Федя'];
 const PLOT = 9, PLOT_MIN = 4, PLOT_MAX = 24, PLOT_N = 10; // радиус участка по умолчанию, пределы, сколько замков на игрока
 const plotS = b => (b.s || (b.s = { r: PLOT, b: 1, d: 0 })); // b — кто строит: 0 только я, 1 я и друзья, 2 все; d — двери: 0 как стройка, 1 открыты всем
-const QUESTS = [['milk', 3, 4], ['egg', 3, 4], ['wool', 3, 4], ['fish', 2, 3], ['carrot', 3, 4], ['wheat', 4, 4], ['bread', 1, 4], ['apple', 4, 3], ['pumpkin', 1, 4], ['stone', 6, 3], ['wood', 6, 3]];                    // во что превращаются в прятках
+// сколько кристаллов в час можно получить за обычные занятия: [предел, «за что», считать случаи]
+const GCAP = { fish: [1, 'за рыбалку', 1], trade: [5, 'за торговлю', 0], quest: [12, 'за поручения жителей', 0], dig: [5, 'за раскопки', 0], ore: [10, 'в шахтах', 0], mob: [8, 'за врагов', 0], pet: [3, 'за уход за животными', 0], frog: [3, 'от лягушек', 0], job: [6, 'за работу', 0], cop: [10, 'за аресты', 0],
+  toro: [6, 'за корриду и родео', 0], small: [4, 'за мелкие находки', 0], chest: [8, 'из сундуков', 0], cure: [6, 'за лечение зомби', 0], party: [4, 'за танцы и фото', 0], look: [10, 'за открытия', 0], craft: [21, 'в мастерской', 0], hide: [12, 'за прятки', 0], mini: [24, 'за мини-игры', 0] };
+const QUESTS = [['milk', 3, 4], ['egg', 3, 4], ['wool', 3, 4], ['honey', 1, 3], ['carrot', 3, 4], ['wheat', 4, 4], ['bread', 1, 4], ['apple', 4, 3], ['pumpkin', 1, 4], ['stone', 6, 3], ['wood', 6, 3]];                    // во что превращаются в прятках
 const FOOD = { apple: 15, candy: 10, coconut: 20, milk: 20, fish: 8, grilled: 35, pie: 60, carrot: 10, pumpkin: 15, egg: 8, bread: 40, soup: 45, cake: 70, kebab: 50, ppie: 60, banana: 20, honey: 25, mushroom: 12, berry: 8, icecream: 40, hcake: 70, salad: 55, msoup: 50, beef: 5, pork: 5, mutton: 5, chicken: 4, venison: 6, rabbit: 4, bearm: 6, game: 3, steak: 45, cpork: 42, cmutton: 40, cchicken: 30, cvenison: 50, crabbit: 30, cbear: 60, cgame: 22, stew: 75, skewer: 55, blueberry: 8, currant: 8, jam: 40, pancake: 50, porridge: 45, juice: 30, bpie: 65, cookie: 25, smoothie: 50 };
 const ITEM_NAMES = { rubber: 'резина', copper: 'медь', oil: 'нефть', wheel: 'колёса', engine: 'мотор', fuel: 'канистра бензина', grass: 'трава', sand: 'песок', blueberry: 'черника', currant: 'смородина', jam: 'варенье', pancake: 'блины', porridge: 'каша', juice: 'яблочный сок', bpie: 'черничный пирог', cookie: 'печенье', smoothie: 'смузи', beef: 'говядина', pork: 'свинина', mutton: 'баранина', chicken: 'курятина', venison: 'оленина', rabbit: 'крольчатина', bearm: 'медвежатина', game: 'дичь', hide: 'шкура', steak: 'стейк', cpork: 'жареная свинина', cmutton: 'жареная баранина', cchicken: 'жареная курица', cvenison: 'жаркое из оленины', crabbit: 'тушёный кролик', cbear: 'медвежий окорок', cgame: 'жареная дичь', stew: 'рагу', skewer: 'шашлык из баранины', snow: 'снежки', sapling: 'саженец', diamond: 'алмаз', fossil: 'окаменелость', arrow: 'стрелы', coal: 'уголь', iron: 'железо', gold: 'золото', clay: 'глина', carrot: 'морковь', wheat: 'пшеница', pumpkin: 'тыква', egg: 'яйцо', wool: 'шерсть', seeds: 'семена', bread: 'хлеб', soup: 'суп', cake: 'торт', kebab: 'шашлык', ppie: 'тыквенный пирог', dirt: 'земля', gems: 'кристаллы', wood: 'дерево', stone: 'камень', apple: 'яблоко', candy: 'конфета', coconut: 'кокос', milk: 'молоко', fish: 'рыба', grilled: 'жареная рыба', pie: 'пирог', banana: 'банан', honey: 'мёд', mushroom: 'гриб', berry: 'ягоды', icecream: 'мороженое', hcake: 'медовик', salad: 'салат', msoup: 'грибной суп', butterfly: 'бабочка' };
 const SKIN_PRICE = [0, 15, 20, 20, 70, 12, 25, 150, 220, 18, 90, 10, 22, 18, 50, 70, 100, 16, 80, 14, 20, 60, 45, 55, 90, 40, 35, 85, 180, 250, 65, 30, 160, 300, 45, 40, 60, 30].map(priceUp).concat(extraSkins.map(v => v.p));
@@ -164,7 +167,7 @@ const censor = s => s.split(/(\s+)/).map(w => (hasBad(w) ? '*'.repeat(Math.min(w
 const COLORS = ['#ff5d8f', '#ffd166', '#4fc1c6', '#8f7aa8', '#7bd389', '#ff9a5a', '#5b8def', '#ffffff'];
 const FLOWER_COLORS = ['#ff5d8f', '#ffd166', '#ffffff', '#b57bff', '#ff9a5a', '#7af0ff'];
 const send = (ws, msg) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); };
-const pub = p => ({ sleep: !!p.sleep, id: p.id, name: p.name, color: p.color, hat: p.hat, skin: p.skin, x: p.x, y: p.y, z: p.z, ry: p.ry, role: p.role, wanted: p.wanted, gems: p.gems, cuffedBy: p.cuffedBy, jailed: p.jailUntil > Date.now() ? 1 : 0, riding: p.riding, hand: p.hand || '', acc: p.prof ? p.prof.accOn | 0 : 0, worn: p.prof?.worn || [], clan: p.clan || 0, lvl: p.prof ? lvlOf(p.prof.xp) : 1 });
+const pub = p => ({ sleep: !!p.sleep, id: p.id, name: p.name, color: p.color, hat: p.hat, skin: p.skin, x: p.x, y: p.y, z: p.z, ry: p.ry, role: p.role, wanted: p.wanted, gems: p.gems, cuffedBy: p.cuffedBy, jailed: p.jailUntil > Date.now() ? 1 : 0, riding: p.riding, hand: p.hand || '', acc: p.prof ? p.prof.accOn | 0 : 0, worn: p.prof?.worn || [], clan: p.clan || 0, lvl: p.prof ? lvlOf(p.prof.xp) : 1, ...(p.lh ? { lh: 1 } : {}) });
 const r2 = v => Math.round(v * 100) / 100;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 let nextId = 1;
@@ -254,6 +257,16 @@ class Room {
     p.gems = Math.max(0, n); p.prof.gems = p.gems; profDirty = true;
     this.broadcast({ t: 'gems', id: p.id, n: p.gems });
     this.broadcast({ t: 'lb', lb: this.leaderboard() });
+  }
+  // Кристаллы за мелкие дела: не больше предела в час на каждое. Счёт хранится в профиле — перезаход его не сбрасывает.
+  // ev — предел в случаях, а не в кристаллах. Возвращает, сколько выдано (0 — на этот час всё).
+  gainLeft(p, src) { const e = p.prof.gc && p.prof.gc[src]; return e && Date.now() - e[0] < 3600000 ? GCAP[src][0] - e[1] : GCAP[src][0]; }
+  gain(p, src, n) {
+    const now = Date.now(), [cap, name, ev] = GCAP[src], g = p.prof.gc && typeof p.prof.gc === 'object' ? p.prof.gc : (p.prof.gc = {}); let e = g[src];
+    if (!Array.isArray(e) || now - e[0] >= 3600000 || e[0] > now) e = g[src] = [now, 0, 0];
+    const k = ev ? (e[1] < cap ? n : 0) : Math.min(n, cap - e[1]);
+    if (k <= 0) { if (!e[2]) { e[2] = 1; profDirty = true; this.toast(p, `Кристаллы ${name} на этот час закончились. Новые — через ${Math.max(1, Math.ceil((e[0] + 3600000 - now) / 60000))} мин`); } return 0; }
+    e[1] += ev ? 1 : k; profDirty = true; this.setGems(p, p.gems + k); return k;
   }
   addItem(p, k, n) { if (n > 0 && k !== 'dirt') this.addXp(p, 1); p.inv[k] = Math.max(0, (p.inv[k] | 0) + n); profDirty = true; this.sendTo(p, { t: 'inv', inv: p.inv }); }
   sendHp(p) { this.sendTo(p, { t: 'hp', hp: Math.round(p.hp), food: Math.round(p.food) }); }
@@ -519,13 +532,13 @@ class Room {
     if (m.hp <= 0) {
       this.mobs.delete(m.id);
       this.broadcast({ t: 'mdie', id: m.id, x: r2(m.x), z: r2(m.z), k: m.kind });
-      if (HOST.has(m.kind) && Math.random() < .12) this.spawnGemNear(m.x, m.z, 0, 1.2);
+      if (HOST.has(m.kind) && by && Math.random() < .12) this.gain(by, 'mob', 1);
       if (BOSS.has(m.kind)) {
         for (let i = 0; i < 4; i++) this.spawnGemNear(m.x, m.z, 1, 4);
         const names = [];
         for (const id of m.hitters) { const p = this.byId(id); if (p) { this.setGems(p, p.gems + 10); this.addXp(p, 60); names.push(p.name); } }
         this.sys(`${{ 32: 'Снежный великан', 33: 'Кракен', 34: 'Пиратский корабль' }[m.kind] || 'Великан'} ${m.kind === 34 ? 'потоплен' : 'повержен'}! Герои: ${names.join(', ')} — каждому +10 кристаллов`);
-      } else if (by) { if (Math.random() < (by.role === 3 ? .5 : .25)) this.setGems(by, by.gems + 1); this.addXp(by, 4); }
+      } else if (by) { if (Math.random() < (by.role === 3 ? .5 : .25)) this.gain(by, 'mob', 1); this.addXp(by, 4); }
     }
   }
   spawnVehicle(kind, x, z, ry = 0, o = {}) {
@@ -666,7 +679,7 @@ class Room {
         for (const z of this.mobs.values()) if (z.kind === 3 && Math.hypot(z.x - m.x, z.z - m.z) < 1.5) this.damageMob(z, 30, null, c.dx, c.dz);
         if (c.t <= 0) {
           const tp = this.byId(c.tgt);
-          if (tp && !c.hit.has(tp.id) && c.min < 3.2) { this.setGems(tp, tp.gems + 1); this.broadcast({ t: 'fx', k: 'ole', x: tp.x, y: tp.y + 2.6, z: tp.z }); }
+          if (tp && !c.hit.has(tp.id) && c.min < 3.2) { this.gain(tp, 'toro', 1); this.broadcast({ t: 'fx', k: 'ole', x: tp.x, y: tp.y + 2.6, z: tp.z }); }
           m.charge = null; m.nextCharge = now + 1600;
         }
       } else if (m.flee && m.flee.until > now) {
@@ -865,10 +878,10 @@ class Room {
   }
   lookAround(me, now) {
     const W = this.W, t = W.townAt(me.x, me.z);
-    if (me.role === 19 && t && now - (me.cd.mayor || 0) > 90000) { me.cd.mayor = now; this.setGems(me, me.gems + 1); this.toast(me, 'Мэр: жители платят налог — +1 кристалл'); }
+    if (me.role === 19 && t && now - (me.cd.mayor || 0) > 90000) { me.cd.mayor = now; if (this.gain(me, 'job', 1)) this.toast(me, 'Мэр: жители платят налог — +1 кристалл'); }
     if (me.role === 20) {
       me.seen = me.seen || new Set(); const bi = W.biomeAt(me.x, me.z);
-      for (const k of ['b' + bi, t ? 't' + t.id : null]) if (k && !me.seen.has(k)) { me.seen.add(k); if (me.seen.size > 1) { this.setGems(me, me.gems + 2); this.addXp(me, 3); this.toast(me, k[0] === 't' ? 'Исследователь: новое поселение! +2 кристалла' : 'Исследователь: новый край — ' + W.BIOMES[bi].name + '! +2 кристалла'); } }
+      for (const k of ['b' + bi, t ? 't' + t.id : null]) if (k && !me.seen.has(k)) { me.seen.add(k); if (me.seen.size > 1) { this.addXp(me, 3); if (this.gain(me, 'look', 2)) this.toast(me, k[0] === 't' ? 'Исследователь: новое поселение! +2 кристалла' : 'Исследователь: новый край — ' + W.BIOMES[bi].name + '! +2 кристалла'); } }
     }
     if (this.tagG && (now > this.tagG.until || !this.byId(this.tagG.it))) { const it = this.byId(this.tagG.it); this.sys(`Салки окончены! Водил(а) в конце: ${it ? it.name : '—'}`); this.tagG = null; this.broadcast({ t: 'tag', it: 0 }); }
   }
@@ -1030,7 +1043,7 @@ class Room {
     cop.captive = 0; p.cuffedBy = 0; p.struggle = 0;
     p.jailUntil = now + secs * 1000;
     p.x = (S.cell.x0 + S.cell.x1) / 2; p.z = S.cell.z0 + 0.6 + Math.random() * (S.cell.z1 - S.cell.z0 - 1.2); p.y = this.W.ground(p.x, p.z);
-    this.setGems(cop, cop.gems + 2 + p.wanted);
+    this.gain(cop, 'cop', 2 + p.wanted);
     p.wanted = 0;
     this.broadcast({ t: 'wanted', id: p.id, w: 0 });
     this.sendTo(p, { t: 'tp', x: p.x, z: p.z });
@@ -1136,6 +1149,7 @@ class Room {
         this.pushChat({ t: 'chat', id: me.id, name: me.name, text });
         break;
       }
+      case 'lh': me.lh = m.v ? 1 : 0; this.broadcast({ t: 'lh', id: me.id, v: me.lh }); break; // рука с предметом
       case 'emote':
         if ([1, 2, 3, 4, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40].includes(m.e) && cool('emote', 300)) { this.broadcast({ t: 'emote', id: me.id, e: m.e }); if (m.e === 2) me.danceT = now; }
         break;
@@ -1194,7 +1208,7 @@ class Room {
         const f = [+me.x.toFixed(2), +me.z.toFixed(2), FLOWER_COLORS[Math.floor(Math.random() * FLOWER_COLORS.length)]];
         this.flowers.push(f); if (this.flowers.length > 300) this.flowers.shift();
         this.broadcast({ t: 'flower', f });
-        if (me.role === 13 && now - (me.cd.garden || 0) > 30000) { me.cd.garden = now; this.setGems(me, me.gems + 1); this.toast(me, 'Садовник: +1 кристалл за цветок'); }
+        if (me.role === 13 && now - (me.cd.garden || 0) > 30000) { me.cd.garden = now; if (this.gain(me, 'job', 1)) this.toast(me, 'Садовник: +1 кристалл за цветок'); }
         break;
       }
       case 'five': {
@@ -1273,7 +1287,7 @@ class Room {
           mob.buckDl = 0; mob.miss = 0; mob.rodeo++;
           mob.buckAt = now + Math.max(420, 1300 - mob.rodeo * 45) + Math.random() * 700;
           this.sendTo(me, { t: 'rodeo', n: mob.rodeo });
-          if (mob.rodeo % 3 === 0) { this.setGems(me, me.gems + 1); this.toast(me, `Родео: ${mob.rodeo} рывков! +1 кристалл`); }
+          if (mob.rodeo % 3 === 0) { if (this.gain(me, 'toro', 1)) this.toast(me, `Родео: ${mob.rodeo} рывков! +1 кристалл`); }
         } else if (++mob.miss >= 4) { mob.buckDl = now - 1; }
         break;
       }
@@ -1309,7 +1323,7 @@ class Room {
         if (Math.random() < .3) { this.addItem(me, 'seeds', 1); this.toast(me, '+1 семена'); }
         const fn = me.role === 13 ? 2 : 1;
         if (fruit && Math.random() < .75) { this.addItem(me, fruit, fn); this.toast(me, `+${fn} ${ITEM_NAMES[fruit]}`); }
-        if (Math.random() < .015) this.spawnGemNear(t.x, t.z, 1.6, 2.6);
+        if (Math.random() < .015 && this.gain(me, 'small', 1)) this.toast(me, 'С дерева упал кристалл! +1');
         break;
       }
       case 'fish': {
@@ -1461,12 +1475,12 @@ class Room {
             else if (o < (layer === 3 ? .3 : deep >= 8 ? .22 : .14)) { this.addItem(me, 'iron', 1); this.toast(me, '+1 железо'); }
             else if (o < .38) { this.addItem(me, 'coal', 1); this.toast(me, '+1 уголь'); }
             if (deep >= 6 && Math.random() < .035) { this.addItem(me, 'fossil', 1); this.toast(me, 'Окаменелость! Древняя ракушка (+1)'); }
-            if (deep >= 10 && Math.random() < .005) { const g = 2 + Math.floor(Math.random() * 4); this.setGems(me, me.gems + g); this.toast(me, `Жеода! Внутри кристаллы: +${g}`); fx('ole'); }
-            if (deep >= 15 && Math.random() < .002) { const g = 5 + Math.floor(Math.random() * 6); this.setGems(me, me.gems + g); this.addItem(me, 'gold', 2); this.sys(`${me.name} откапывает древний сундук: ${g} кристаллов!`); fx('ole'); }
+            if (deep >= 10 && Math.random() < .005) { const g = this.gain(me, 'dig', 2 + Math.floor(Math.random() * 3)); if (g) { this.toast(me, `Жеода! Внутри кристаллы: +${g}`); fx('ole'); } }
+            if (deep >= 15 && Math.random() < .002) { const g = this.gain(me, 'dig', 5); this.addItem(me, 'gold', 2); this.sys(`${me.name} откапывает древний сундук: ${g ? g + ' кристаллов и ' : ''}золото!`); fx('ole'); }
           }
           const luck = Math.random() * (miner ? .6 : 1) / (cur < -4 ? 1.3 : 1) * (tool === 'gpick' ? 1.8 : tool === 'ipick' ? 1.3 : 1); // мощной киркой копаешь быстрее — но находок на удар меньше
-          if (luck < .0015) { const g = 2 + Math.floor(Math.random() * 3); this.setGems(me, me.gems + g); this.toast(me, `Клад! +${g} кристаллов`); fx('ole'); }
-          else if (luck < .005) { this.setGems(me, me.gems + 1); this.toast(me, 'В земле кристалл! +1'); }
+          if (luck < .0015) { const g = this.gain(me, 'dig', 2 + Math.floor(Math.random() * 2)); if (g) { this.toast(me, `Клад! +${g} кристаллов`); fx('ole'); } }
+          else if (luck < .005) { if (this.gain(me, 'dig', 1)) this.toast(me, 'В земле кристалл! +1'); }
           // подземные сюрпризы: родник и прорыв лавы
           const volc = (bw[6] || 0) > .3, dry = (bw[3] || 0) > .5 || volc;
           if (!dry && deep >= 2.5 && deep < 10 && Math.random() < .045) { W.setDig(i, j, Math.round(v * 100) / 100); this.addFluid(i, j, 0, 1.4); this.toast(me, 'Подземный родник! Яму заливает водой'); fx('steam'); }
@@ -1530,8 +1544,9 @@ class Room {
       case 'work': {
         const R = WORKS[m.k]; if (!R || !cool('work', 300)) return;
         for (const [r, v] of Object.entries(R[0])) if ((me.inv[r] | 0) < v) return this.toast(me, `Не хватает: ${ITEM_NAMES[r]} (нужно ${v})`);
+        if (R[1] === 'gems' && this.gainLeft(me, 'craft') < R[2]) return this.toast(me, 'Мастерская пока не меняет вещи на кристаллы: лимит на этот час исчерпан');
         for (const [r, v] of Object.entries(R[0])) this.addItem(me, r, -v);
-        if (R[1] === 'gems') this.setGems(me, me.gems + R[2]); else this.addItem(me, R[1], R[2]);
+        if (R[1] === 'gems') this.gain(me, 'craft', R[2]); else this.addItem(me, R[1], R[2]);
         this.toast(me, `Готово: ${R[3]}`); this.broadcast({ t: 'anim', id: me.id, e: 9 });
         break;
       }
@@ -1566,7 +1581,7 @@ class Room {
       case 'release': {
         if (!(me.inv.butterfly > 0) || !cool('release', 800)) return;
         this.addItem(me, 'butterfly', -1); this.broadcast({ t: 'fx', k: 'butterfly', x: r2(me.x), y: r2(me.y + 1.5), z: r2(me.z) });
-        if (Math.random() < .08) { this.setGems(me, me.gems + 1); this.toast(me, 'Бабочка благодарит: +1 кристалл'); } else this.toast(me, 'Бабочка улетает ♥');
+        if (Math.random() < .08 && this.gain(me, 'small', 1)) this.toast(me, 'Бабочка благодарит: +1 кристалл'); else this.toast(me, 'Бабочка улетает ♥');
         break;
       }
       case 'magnet': {
@@ -1582,7 +1597,7 @@ class Room {
         for (const mob of this.mobs.values()) if (Math.hypot(mob.x - me.x, mob.z - me.z) < R) {
           if (mob.kind === 3) mob.calm = now + 8000; else { mob.angry = 0; mob.charge = null; if (Math.random() < .3) this.broadcast({ t: 'fx', k: 'hearts', x: mob.x, y: mob.y + 1.6, z: mob.z }); }
         }
-        if (me.role === 11 && now - (me.cd.busk || 0) > 90000 && [...this.players.values()].some(p => p !== me && Math.hypot(p.x - me.x, p.z - me.z) < R)) { me.cd.busk = now; this.setGems(me, me.gems + 1); this.toast(me, 'Слушатели довольны: +1 кристалл'); }
+        if (me.role === 11 && now - (me.cd.busk || 0) > 90000 && [...this.players.values()].some(p => p !== me && Math.hypot(p.x - me.x, p.z - me.z) < R)) { me.cd.busk = now; if (this.gain(me, 'job', 1)) this.toast(me, 'Слушатели довольны: +1 кристалл'); }
         break;
       }
       case 'hs': this.hsMsg(me, m, now); break;
@@ -1590,13 +1605,13 @@ class Room {
         const c = this.chests.get(m.id);
         if (!c || Math.hypot(c.x - me.x, c.z - me.z) > 3 || locked || !cool('chest', 500)) return;
         this.chests.delete(c.id); this.broadcast({ t: 'chest-', id: c.id, by: me.id });
-        if (me.role === 16) { this.setGems(me, me.gems + 3); this.toast(me, 'Пиратская удача: +3 кристалла'); }
+        if (me.role === 16) { const g = this.gain(me, 'chest', 3); if (g) this.toast(me, `Пиратская удача: +${g} кристалла`); }
         this.broadcast({ t: 'anim', id: me.id, e: 13 });
         const r = Math.random(), missing = Object.keys(TOOLS).filter(k => !this.hasTool(me, k));
         if (r < .3 && missing.length) { const k = missing[Math.floor(Math.random() * missing.length)]; me.prof.tools.push(k); if (DUR[k]) me.prof.dur[k] = DUR[k]; profDirty = true; this.sendTo(me, { t: 'tools', tools: me.prof.tools, dur: me.prof.dur, tn: me.prof.tn }); this.toast(me, `В сундуке: ${TOOLS[k].n}!`); }
         else if (r < .45 && !me.prof.treasure) this.giveTreasureMap(me);
         else if (r < .65) { for (const [k, n] of [['pie', 1], ['apple', 2], ['candy', 2], ['seeds', 3]]) this.addItem(me, k, n); this.toast(me, 'В сундуке еда и семена!'); }
-        else { const g = 2 + Math.floor(Math.random() * 2); this.setGems(me, me.gems + g); this.toast(me, `В сундуке ${g} кристаллов!`); }
+        else { const g = this.gain(me, 'chest', 2 + Math.floor(Math.random() * 2)); if (g) this.toast(me, `В сундуке ${g} кристаллов!`); else { this.addItem(me, 'iron', 2); this.toast(me, 'В сундуке железо: +2'); } }
         break;
       }
       case 'dbg': {
@@ -1635,7 +1650,7 @@ class Room {
       }
       case 'shell': {
         if (!cool('shell', 2500) || W.height(me.x, me.z) > -1 || me.y > -.4) return;
-        if (Math.random() < .3) { const r = Math.random(); if (r < .08) { this.setGems(me, me.gems + 1); this.toast(me, 'Ракушка с жемчужиной! +1 ✦'); } else { this.addXp(me, 3); this.toast(me, 'Нашёл красивую ракушку на дне'); } }
+        if (Math.random() < .3) { const r = Math.random(); if (r < .08 && this.gain(me, 'small', 1)) this.toast(me, 'Ракушка с жемчужиной! +1 ✦'); else { this.addXp(me, 3); this.toast(me, 'Нашёл красивую ракушку на дне'); } }
         break;
       }
       case 'path': { // тропинка: мотыгой (или лопатой) красим клетку земли 2×2 м под тропу; повторно — убрать
@@ -1795,7 +1810,7 @@ class Room {
       case 'kiss': {
         if (!mob || mob.kind !== 17) return; if (now - (me.cd.kiss || 0) < 20000) return toast('Лягушка смущена. Подожди немного');
         me.cd.kiss = now; anim(3); fx('hearts', mob.x, mob.y + .8, mob.z);
-        if (Math.random() < .15) { this.setGems(me, me.gems + 3); say(mob, 'Ква ♥'); this.sys(`${me.name} поцеловал(а) лягушку — и нашёл(ла) 3 кристалла!`); } else { say(mob, 'Ква?'); toast('Принцем лягушка не стала… но ей приятно'); }
+        if (Math.random() < .15 && this.gain(me, 'frog', 3)) { say(mob, 'Ква ♥'); this.sys(`${me.name} поцеловал(а) лягушку — и нашёл(ла) 3 кристалла!`); } else { say(mob, 'Ква?'); toast('Принцем лягушка не стала… но ей приятно'); }
         break;
       }
       case 'honey': {
@@ -2036,14 +2051,15 @@ class Room {
         if (m.stall === true) {
           if (mob || W.facilityAt(me.x, me.y, me.z)?.k !== 'stall') return;
         } else if (!mob || mob.kind !== 11 || Math.abs(me.y - mob.y) > 2.5) return;
-        const T = { milk: ['milk', 3, 1], egg: ['egg', 3, 1], fish: ['fish', 2, 1], wool: ['wool', 3, 1], pumpkin: ['pumpkin', 1, 1] };
+        const T = { milk: ['milk', 3, 1], egg: ['egg', 3, 1], wool: ['wool', 3, 1], pumpkin: ['pumpkin', 1, 1] };
+        if (m.op === 'fish') { if ((inv.fish | 0) < 2) return toast('Нужно 2 × ' + ITEM_NAMES.fish); this.addItem(me, 'fish', -2); this.addItem(me, 'bread', 1); if (mob) say(mob, 'По рукам!'); return toast('Обмен: 2 рыбы → хлеб'); }
         if (m.op === 'seeds' || m.op === 'bread') {
           if (me.gems < 1) return toast('Нужен 1 кристалл');
           this.setGems(me, me.gems - 1); this.addItem(me, m.op, m.op === 'seeds' ? 4 : 1); if (mob) say(mob, 'Спасибо!'); return toast(m.op === 'seeds' ? '+4 семена' : '+1 хлеб');
         }
         const t = T[m.op]; if (!Array.isArray(t)) return;
         if ((inv[t[0]] | 0) < t[1]) return toast(`Нужно ${t[1]} × ${ITEM_NAMES[t[0]]}`);
-        this.addItem(me, t[0], -t[1]); this.setGems(me, me.gems + t[2]); if (mob) say(mob, 'По рукам!'); toast(`Продано: ${t[1]} × ${ITEM_NAMES[t[0]]} → ${t[2]} ✦`);
+        if (!this.gain(me, 'trade', t[2])) return toast('Сейчас больше не покупают — приходи позже'); this.addItem(me, t[0], -t[1]); if (mob) say(mob, 'По рукам!'); toast(`Продано: ${t[1]} × ${ITEM_NAMES[t[0]]} → ${t[2]} ✦`);
         break;
       }
       case 'vtalk': {
@@ -2060,8 +2076,8 @@ class Room {
         if (!mob || mob.kind !== 11) return;
         const [it, n, rew] = QUESTS[(mob.id * 7 + mob.q) % QUESTS.length];
         if ((inv[it] | 0) < n) { say(mob, `Принеси ${n} × ${ITEM_NAMES[it]}`); return toast(`Задание от ${mob.name}: принеси ${n} × ${ITEM_NAMES[it]}. Награда: ${rew} ✦`); }
-        this.addItem(me, it, -n); this.setGems(me, me.gems + rew); this.addXp(me, 20); mob.q++;
-        say(mob, 'Вот спасибо!'); toast(`Задание выполнено: +${rew} кристаллов`); fx('hearts', mob.x, mob.y + 2, mob.z);
+        this.addItem(me, it, -n); const pay = this.gain(me, 'quest', rew); if (!pay) this.addItem(me, 'bread', 1); this.addXp(me, 20); mob.q++;
+        say(mob, 'Вот спасибо!'); toast(pay ? `Задание выполнено: +${pay} кристаллов` : 'Задание выполнено! Житель угостил тебя хлебом'); fx('hearts', mob.x, mob.y + 2, mob.z);
         break;
       }
       case 'harvest': {
@@ -2140,7 +2156,7 @@ class Room {
         this.mobs.delete(mob.id); anim(14);
         this.broadcast({ t: 'mdie', id: mob.id, x: r2(mob.x), z: r2(mob.z), cured: 1 });
         if (mob.wasV) { const v = this.spawnMob(11, mob.x, mob.z); v.name = mob.wasV; say(v, 'Спасибо, доктор!'); }
-        this.setGems(me, me.gems + 3);
+        this.gain(me, 'cure', 2);
         this.sys(`${me.name} вылечивает зомби — он снова житель!`);
         break;
       // ---- деревья, камни, костёр ----
@@ -2256,11 +2272,11 @@ class Room {
         for (let i = 0, n = 1 + Math.floor(Math.random() * 3); i < n; i++) {
           let r = Math.random() * tot, L = LOOT[0]; for (const l of LOOT) { r -= l[3]; if (r < 0) { L = l; break; } }
           const q = L[1] + Math.floor(Math.random() * (L[2] - L[1] + 1));
-          if (L[0] === 'gems') this.setGems(me, me.gems + q); else this.addItem(me, L[0], q);
+          if (L[0] === 'gems') { if (!this.gain(me, 'chest', q)) continue; } else this.addItem(me, L[0], q);
           got.push(`${q} ${L[0] === 'gems' ? 'кристаллы' : ITEM_NAMES[L[0]]}`);
         }
         if (Math.random() < .08) { const pool = ['knife', 'ipick', 'torch', 'compass'].filter(k => !this.hasTool(me, k)); if (pool.length) { const k = pool[Math.floor(Math.random() * pool.length)]; me.prof.tools.push(k); if (DUR[k]) me.prof.dur[k] = DUR[k]; this.sendTools(me); got.push(TOOLS[k].n); } }
-        toast('Вагонетка: ' + got.join(', ') + '!'); fx('ole', me.x, me.y + 1, me.z);
+        if (!got.length) return toast('Вагонетка пустая — кто-то успел раньше'); toast('Вагонетка: ' + got.join(', ') + '!'); fx('ole', me.x, me.y + 1, me.z);
         break;
       }
       case 'grass': {
@@ -2394,9 +2410,9 @@ class Room {
           this.oreHp.delete(key);
         }
         const back = rich ? 1200 : 120; this.ores.set(key, now + back * 1000); this.broadcast({ t: 'ore', id: m.id, i: n.i, s: back });
-        if (n.k === 1) { this.setGems(me, me.gems + 1); toast('Кристаллы! +1'); }
-        else if (n.k === 2) { const g = 2; this.setGems(me, me.gems + g); this.addItem(me, 'stone', 2); toast(`Золотая жила! +${g} кристаллов`); }
-        else { const st = (me.role === 10 ? 4 : 2) * (/pick/.test(me.hand) ? 2 : 1); this.addItem(me, 'stone', st); if (Math.random() < .03) { this.setGems(me, me.gems + 1); toast(`Руда: +${st} камня и кристалл!`); } else toast(`Руда: +${st} камня`); }
+        if (n.k === 1) { if (this.gain(me, 'ore', 1)) toast('Кристаллы! +1'); else { this.addItem(me, 'iron', 1); toast('+1 железо'); } }
+        else if (n.k === 2) { this.addItem(me, 'stone', 2); this.addItem(me, 'iron', 1); const g = this.gain(me, 'ore', 2); toast(g ? `Золотая жила! +${g} ✦, +1 железо` : 'Золотая жила! +1 железо'); }
+        else { const st = (me.role === 10 ? 4 : 2) * (/pick/.test(me.hand) ? 2 : 1); this.addItem(me, 'stone', st); if (Math.random() < .03 && this.gain(me, 'ore', 1)) toast(`Руда: +${st} камня и кристалл!`); else toast(`Руда: +${st} камня`); }
         fx('ole', n.x, me.y + 1, n.z);
         break;
       }
@@ -2404,7 +2420,7 @@ class Room {
         if (!pl) return;
         if (a === 'pillow') { const dx = pl.x - me.x, dz = pl.z - me.z, d = Math.hypot(dx, dz) || 1; this.sendTo(pl, { t: 'fling', dx: dx / d * .5, dz: dz / d * .5, up: 5, k: 'pillow' }); fx('feathers', pl.x, pl.y + 1.5, pl.z); }
         this.broadcast({ t: 'pair', a: me.id, b: pl.id, k: a });
-        if (a === 'selfie' && now - (me.cd.selfie || 0) > 300000) { me.cd.selfie = now; this.setGems(me, me.gems + 1); toast('Классное фото! +1 кристалл (раз в 5 минут)'); }
+        if (a === 'selfie' && now - (me.cd.selfie || 0) > 300000) { me.cd.selfie = now; if (this.gain(me, 'party', 1)) toast('Классное фото! +1 кристалл'); }
         break;
       case 'cake': {
         if (!pl) return;
@@ -2422,7 +2438,7 @@ class Room {
       case 'brush':
         if (!mob || mob.kind === 3) return; anim(13); fx('hearts', mob.x, mob.y + 1.6, mob.z); say(mob, mob.kind === 21 ? 'Мурр-мурр' : voice(mob.kind) + ' ♥');
         mob.angry = 0; mob.charge = null;
-        if (now - (me.cd.brush || 0) > 240000) { me.cd.brush = now; this.setGems(me, me.gems + 1); toast('Животное довольно: +1 кристалл'); }
+        if (now - (me.cd.brush || 0) > 240000) { me.cd.brush = now; toast(this.gain(me, 'pet', 1) ? 'Животное довольно: +1 кристалл' : 'Животное довольно ♥'); }
         break;
       case 'hug': case 'dance': case 'handshake':
         if (!pl) return;
@@ -2529,11 +2545,11 @@ class Room {
     const f = p.fish, W = this.W, cold = [2, 8].includes(W.biomeAt(f.x, f.z)), r = Math.random() * (f.good ? .8 : 1);
     let kind = r < .02 ? 5 : r < .05 ? 6 : r < .14 ? (cold ? 4 : 3) : r < .3 ? (cold ? 3 : 4) : r < .55 ? 2 : r < .85 ? 1 : 0;
     if (kind === 4 && !cold && Math.random() < .5) kind = 2;
-    const FISH = [0, 1, 1, 2, 3, 1, 0], GEM = [0, 0, 0, 0, 1, 5, 2];
+    const FISH = [0, 1, 1, 2, 3, 1, 0], GEM = [0, 0, 0, 0, 0, 3, 2]; // кристаллы — только за золотую рыбку или сундучок и не чаще раза в час
     p.fish = null;
     this.broadcast({ t: 'fishing', id: p.id, on: 0 });
     this.broadcast({ t: 'catch', id: p.id, kind, x: f.x, z: f.z });
-    if (GEM[kind]) this.setGems(p, p.gems + GEM[kind]);
+    if (GEM[kind]) this.gain(p, 'fish', GEM[kind]);
     if (FISH[kind]) this.addItem(p, 'fish', FISH[kind]);
     if (kind === 6) { const it = ['cake', 'honey', 'gold', 'iron', 'candy'][Math.floor(Math.random() * 5)]; this.addItem(p, it, 1); }
     if (kind === 5) this.sys(`${p.name} поймал(а) золотую рыбку!`);
@@ -2751,7 +2767,7 @@ class Room {
       if (!(now - (p.danceT || 0) < 3000)) continue;
       if (!this.blockObs(p.x, p.z).some(o => o.k === 18 && p.x > o.x0 - .2 && p.x < o.x1 + .2 && p.z > o.z0 - .2 && p.z < o.z1 + .2 && Math.abs(o.top - p.y) < .4)) continue;
       p.danceAcc = (p.danceAcc || 0) + 1;
-      if (p.danceAcc % 180 === 0) { this.setGems(p, p.gems + 1); this.toast(p, 'Зажигаешь на танцполе! +1 кристалл'); }
+      if (p.danceAcc % 180 === 0) { if (this.gain(p, 'party', 1)) this.toast(p, 'Зажигаешь на танцполе! +1 кристалл'); }
     }
     // голод, здоровье, буря
     for (const p of this.players.values()) {
@@ -2977,7 +2993,7 @@ class Room {
     const enemy = e.flags[1 - t], own = e.flags[t];
     if (!enemy.c && Math.hypot(enemy.x - p.x, enemy.z - p.z) < 2) { enemy.c = p.id; this.sys(`${p.name} схватил флаг ${t ? 'Розовых' : 'Бирюзовых'}!`); this.broadcast({ t: 'ev', ev: this.evPub() }); }
     if (enemy.c === p.id) { enemy.x = r2(p.x); enemy.z = r2(p.z);
-      if (!own.c && Math.hypot(own.bx - p.x, own.bz - p.z) < 3) { e.score[t]++; this.setGems(p, p.gems + 3); this.sys(`${p.name} приносит флаг! Счёт ${e.score[0]} : ${e.score[1]}`); enemy.c = 0; enemy.x = enemy.bx; enemy.z = enemy.bz; this.broadcast({ t: 'ev', ev: this.evPub() }); } }
+      if (!own.c && Math.hypot(own.bx - p.x, own.bz - p.z) < 3) { e.score[t]++; this.gain(p, 'mini', 3); this.sys(`${p.name} приносит флаг! Счёт ${e.score[0]} : ${e.score[1]}`); enemy.c = 0; enemy.x = enemy.bx; enemy.z = enemy.bz; this.broadcast({ t: 'ev', ev: this.evPub() }); } }
     // свой упавший флаг — вернуть
     if (!own.c && (own.x !== own.bx || own.z !== own.bz) && Math.hypot(own.x - p.x, own.z - p.z) < 2) { own.x = own.bx; own.z = own.bz; this.broadcast({ t: 'ev', ev: this.evPub() }); }
   }
@@ -2990,11 +3006,11 @@ class Room {
     if (e.k === 'ctf') {
       const [a, b] = e.score, win = a === b ? -1 : a > b ? 0 : 1;
       if (win < 0) this.sys(`Захват флага окончен вничью ${a} : ${b}`);
-      else { const names = []; for (const [id, t] of e.team) if (t === win) { const p = this.byId(id); if (p) { this.setGems(p, p.gems + 6); this.addXp(p, 25); names.push(p.name); } } this.sys(`Победили ${win ? 'Бирюзовые' : 'Розовые'} (${a} : ${b})! +6 кристаллов: ${names.join(', ')}`); }
+      else { const names = []; for (const [id, t] of e.team) if (t === win) { const p = this.byId(id); if (p) { this.gain(p, 'mini', 6); this.addXp(p, 25); names.push(p.name); } } this.sys(`Победили ${win ? 'Бирюзовые' : 'Розовые'} (${a} : ${b})! +6 кристаллов: ${names.join(', ')}`); }
       this.broadcast({ t: 'ev', ev: null }); return;
     }
     const top = [...e.sc].sort((a, b) => b[1] - a[1])[0], w = top && this.byId(top[0]);
-    if (w && top[1] > 0) { this.setGems(w, w.gems + 8); this.addXp(w, 30); this.sys(`Победитель мини-игры: ${w.name} (${Math.floor(top[1])}) — +8 кристаллов!`); }
+    if (w && top[1] > 0) { const g = this.gain(w, 'mini', 8); this.addXp(w, 30); this.sys(`Победитель мини-игры: ${w.name} (${Math.floor(top[1])})${g ? ` — +${g} кристаллов!` : ''}`); }
     else this.sys('Мини-игра окончена: победителя нет');
     this.broadcast({ t: 'ev', ev: null });
   }
@@ -3086,7 +3102,7 @@ class Room {
   hsFound(b, seeker) {
     const h = this.hs;
     h.hide.delete(b.id); h.seek.add(b.id);
-    this.setGems(seeker, seeker.gems + 2);
+    this.gain(seeker, 'hide', 2);
     this.broadcast({ t: 'found', a: seeker.id, b: b.id });
     this.sys(`Прятки: ${seeker.name} находит игрока ${b.name}! Теперь и он ищет. Осталось спрятанных: ${h.hide.size}`);
     this.hsSend(); this.hsCheck();
@@ -3097,7 +3113,7 @@ class Room {
   }
   hsFinish(win) {
     const h = this.hs;
-    if (win === 'hide') { for (const id of h.hide.keys()) { const p = this.byId(id); if (p) this.setGems(p, p.gems + 4); } this.sys(`Прятки окончены: не нашли ${h.hide.size} — каждому +4 кристалла!`); }
+    if (win === 'hide') { for (const id of h.hide.keys()) { const p = this.byId(id); if (p) this.gain(p, 'hide', 4); } this.sys(`Прятки окончены: не нашли ${h.hide.size} — каждому +4 кристалла!`); }
     else this.sys('Прятки окончены: всех нашли! Ищущие победили');
     h.seek.clear(); h.hide.clear(); h.ph = h.q.size >= 2 ? 'lobby' : 'idle'; h.end = h.ph === 'lobby' ? Date.now() + 20000 : 0;
     this.hsSend();
