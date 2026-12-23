@@ -5471,7 +5471,7 @@ const handlers = {
   buck() { buckUntil = performance.now() + 800; },
   rodeo(m) { rodeoN = m.n; buckUntil = 0; },
   hurt(m) {
-    const a = avatarById(m.id); if (!a) return; a.flash = .35;
+    const a = avatarById(m.id); if (!a) return; a.flash = .35; if (!a.mo?.m && !a.riding && !a.seat) playMove(a, 'hurt');
     if (a === me) { rumble(150, .6, .4); me.kx += m.dx * 6 * m.k; me.kz += m.dz * 6 * m.k; if (m.k) me.vy = Math.max(me.vy, 2.5 * m.k); const h = $('hurtFx'); h.style.transition = 'none'; h.style.opacity = .8; requestAnimationFrame(() => { h.style.transition = 'opacity .8s'; h.style.opacity = 0; }); }
   },
   faint(m) { const a = avatarById(m.id); if (a) burst(a.g.position.x, a.g.position.y + 1.5, a.g.position.z, { kind: 'g', ch: '✶', colors: ['#ffffff', '#ffd166'], n: 10, sp: 1.5, up: 2, g: 2, life: 1.2 }); if (m.id === myId) { banner('Без сил…', m.infected ? 'Укус! Теперь ты зомби. Врач может вылечить' : 'ты приходишь в себя у костра'); closeMenu(); } },
