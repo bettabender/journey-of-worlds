@@ -864,7 +864,11 @@ body.playing #acts.open button[data-a=help]{color:var(--aqua)}
 .slotHint{font-size:13px;color:var(--aqua);padding:6px 0 9px}
 #emoList{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:7px;min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
 #emoList button{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--edge);background:#193845;color:#f5fcff;position:relative;padding:8px 3px;font-size:13px;overflow-wrap:anywhere}
-#emoList span{font-size:26px}
+#emoList span{font-size:34px;width:min(100%,92px);aspect-ratio:1;display:grid;place-items:center}
+#emoList span canvas{width:100%;height:100%;display:block}
+#emoTabs{justify-content:center;margin-bottom:9px;flex-wrap:nowrap;overflow-x:auto}
+#emoTabs button{padding:7px 14px;font-size:14px;white-space:nowrap;border:1px solid var(--edge);background:#193845;color:#f5fcff}
+#emoTabs button[aria-pressed=true]{background:var(--sun);color:#2a1c33;border-color:var(--sun)}
 #emoList button:disabled{opacity:.59;cursor:default}
 #emoList button:enabled:hover{border-color:var(--aqua)}
 #emoList small{color:var(--sun)}
@@ -883,7 +887,9 @@ body.playing #acts.open button[data-a=help]{color:var(--aqua)}
  .slotHint{font-size:11px;padding:4px 0 6px}
  #emoList{grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:4px}
  #emoList button{font-size:11px}
- #emoList span{font-size:21px}
+ #emoList span{font-size:26px;width:min(100%,70px)}
+ #emoTabs{margin-bottom:5px}
+ #emoTabs button{padding:5px 8px;font-size:12px;flex:1}
  #dock #blockTools button.tool:has(small) span{display:none}
  #dock #blockTools button.tool:has(small) i{display:inline-block}
 }
@@ -891,6 +897,7 @@ body.playing #acts.open button[data-a=help]{color:var(--aqua)}
 body.tch #dock #blockTools button.tool i{display:inline-block}
 body.tch #dock #blockTools button.tool:last-child{display:none}
 body.tch #emoList kbd{display:none}
+@media(max-height:520px){#emotePicker .caseHead{margin-bottom:4px}#emotePicker .slotHint{padding:2px 0 4px}#emotePicker .slotStrip{max-width:300px}}
 #emoList strong{line-height:1.16}
 @media(max-width:480px){#emoList{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(pointer:coarse) and (min-width:380px) and (orientation:portrait){
@@ -1063,6 +1070,7 @@ body.tch #emoList kbd{display:none}
 
 <div id="emotePicker" class="modal" hidden><div class="card wide">
   <div class="caseHead"><h2>Эмоции</h2><small id="emoLevel"></small><button type="button" class="ghost close" aria-label="Закрыть">×</button></div>
+  <div id="emoTabs" class="caseTabs"></div>
   <div id="emoStrip" class="slotStrip"></div><div class="slotHint" id="emoHint" aria-live="polite"></div>
   <div id="emoList"></div>
 </div></div>
@@ -1231,6 +1239,7 @@ body.tch #emoList kbd{display:none}
 <script src="/shared.js"></script>
 <script src="/map.js"></script>
 <script src="/trees.js"></script>
+<script src="/moves.js"></script>
 <script src="/game.js"></script>
 </body>
 </html>

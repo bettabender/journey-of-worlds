@@ -91,6 +91,7 @@ const plotS = b => (b.s || (b.s = { r: PLOT, b: 1, d: 0 })); // b — кто с�
 const GCAP = { fish: [1, 'за рыбалку', 1], trade: [5, 'за торговлю', 0], quest: [12, 'за поручения жителей', 0], dig: [5, 'за раскопки', 0], ore: [10, 'в шахтах', 0], mob: [8, 'за врагов', 0], pet: [3, 'за уход за животными', 0], frog: [3, 'от лягушек', 0], job: [6, 'за работу', 0], cop: [10, 'за аресты', 0],
   toro: [6, 'за корриду и родео', 0], small: [4, 'за мелкие находки', 0], chest: [8, 'из сундуков', 0], cure: [6, 'за лечение зомби', 0], party: [4, 'за танцы и фото', 0], look: [10, 'за открытия', 0], craft: [21, 'в мастерской', 0], hide: [12, 'за прятки', 0], mini: [24, 'за мини-игры', 0] };
 const QUESTS = [['milk', 3, 4], ['egg', 3, 4], ['wool', 3, 4], ['honey', 1, 3], ['carrot', 3, 4], ['wheat', 4, 4], ['bread', 1, 4], ['apple', 4, 3], ['pumpkin', 1, 4], ['stone', 6, 3], ['wood', 6, 3]];                    // во что превращаются в прятках
+const DANCES = new Set([2, 32, 33, 41, 42, 43, 44, 45, 56]); // эмоции-танцы
 const FOOD = { apple: 15, candy: 10, coconut: 20, milk: 20, fish: 8, grilled: 35, pie: 60, carrot: 10, pumpkin: 15, egg: 8, bread: 40, soup: 45, cake: 70, kebab: 50, ppie: 60, banana: 20, honey: 25, mushroom: 12, berry: 8, icecream: 40, hcake: 70, salad: 55, msoup: 50, beef: 5, pork: 5, mutton: 5, chicken: 4, venison: 6, rabbit: 4, bearm: 6, game: 3, steak: 45, cpork: 42, cmutton: 40, cchicken: 30, cvenison: 50, crabbit: 30, cbear: 60, cgame: 22, stew: 75, skewer: 55, blueberry: 8, currant: 8, jam: 40, pancake: 50, porridge: 45, juice: 30, bpie: 65, cookie: 25, smoothie: 50 };
 const ITEM_NAMES = { rubber: 'резина', copper: 'медь', oil: 'нефть', wheel: 'колёса', engine: 'мотор', fuel: 'канистра бензина', grass: 'трава', sand: 'песок', blueberry: 'черника', currant: 'смородина', jam: 'варенье', pancake: 'блины', porridge: 'каша', juice: 'яблочный сок', bpie: 'черничный пирог', cookie: 'печенье', smoothie: 'смузи', beef: 'говядина', pork: 'свинина', mutton: 'баранина', chicken: 'курятина', venison: 'оленина', rabbit: 'крольчатина', bearm: 'медвежатина', game: 'дичь', hide: 'шкура', steak: 'стейк', cpork: 'жареная свинина', cmutton: 'жареная баранина', cchicken: 'жареная курица', cvenison: 'жаркое из оленины', crabbit: 'тушёный кролик', cbear: 'медвежий окорок', cgame: 'жареная дичь', stew: 'рагу', skewer: 'шашлык из баранины', snow: 'снежки', sapling: 'саженец', diamond: 'алмаз', fossil: 'окаменелость', arrow: 'стрелы', coal: 'уголь', iron: 'железо', gold: 'золото', clay: 'глина', carrot: 'морковь', wheat: 'пшеница', pumpkin: 'тыква', egg: 'яйцо', wool: 'шерсть', seeds: 'семена', bread: 'хлеб', soup: 'суп', cake: 'торт', kebab: 'шашлык', ppie: 'тыквенный пирог', dirt: 'земля', gems: 'кристаллы', wood: 'дерево', stone: 'камень', apple: 'яблоко', candy: 'конфета', coconut: 'кокос', milk: 'молоко', fish: 'рыба', grilled: 'жареная рыба', pie: 'пирог', banana: 'банан', honey: 'мёд', mushroom: 'гриб', berry: 'ягоды', icecream: 'мороженое', hcake: 'медовик', salad: 'салат', msoup: 'грибной суп', butterfly: 'бабочка' };
 const SKIN_PRICE = [0, 15, 20, 20, 70, 12, 25, 150, 220, 18, 90, 10, 22, 18, 50, 70, 100, 16, 80, 14, 20, 60, 45, 55, 90, 40, 35, 85, 180, 250, 65, 30, 160, 300, 45, 40, 60, 30].map(priceUp).concat(extraSkins.map(v => v.p));
@@ -136,6 +137,7 @@ const FILES = {
   '/shared.js': 'public/shared.js',
   '/map.js': 'public/map.js',
   '/trees.js': 'public/trees.js',
+  '/moves.js': 'public/moves.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
   '/logo.svg': 'public/logo.svg',
@@ -1155,7 +1157,7 @@ class Room {
       }
       case 'lh': me.lh = m.v ? 1 : 0; this.broadcast({ t: 'lh', id: me.id, v: me.lh }); break; // рука с предметом
       case 'emote':
-        if ([1, 2, 3, 4, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40].includes(m.e) && cool('emote', 300)) { this.broadcast({ t: 'emote', id: me.id, e: m.e }); if (m.e === 2) me.danceT = now; }
+        if ([1, 2, 3, 4, 21, 22, 23, 24, 25, 26].includes(m.e) || Number.isInteger(m.e) && m.e >= 28 && m.e <= 59) { if (!cool('emote', 300)) break; this.broadcast({ t: 'emote', id: me.id, e: m.e }); if (DANCES.has(m.e)) me.danceT = now; }
         break;
       case 'kick': {
         const dx = num(m.dx, -1, 1), dz = num(m.dz, -1, 1);
@@ -1365,7 +1367,7 @@ class Room {
         me.food = Math.min(100, me.food + FOOD[it]); me.hp = Math.min(100, me.hp + Math.round(FOOD[it] / 3));
         if (BUFFS[it]) { const [k, sec] = BUFFS[it]; me.buff = me.buff || {}; me.buff[k] = now + sec * 1000; this.sendTo(me, { t: 'buff', k, s: sec }); }
         this.sendHp(me);
-        this.broadcast({ t: 'anim', id: me.id, e: 10 });
+        this.broadcast({ t: 'anim', id: me.id, e: it === 'milk' ? 73 : 72 });
         break;
       }
       case 'act': this.act(me, m, now, locked); break;
@@ -1421,7 +1423,7 @@ class Room {
         const b = { k, o: me.uid, paid: cost, c: k === 10 ? (int(m.c, 0, 7) || 0) : k === 55 || EL.ATT.has(k) ? ac : ROT.has(k) ? (int(m.c, 0, 3) || 0) : 0, txt: k === 19 ? me.name : '', fr: [] }; if (k === 19) { let r = PLOT; while (r > PLOT_MIN && !this.plotRoom({ ...b, x: gx, z: gz }, r)) r--; b.s = { r, b: 1, d: 0, on: me.name }; } this.setBlock(gx, gy, gz, b);
         if (foot) { const fb = { k: 36, o: me.uid, paid: {}, c: b.c, txt: '', fr: [] }; this.setBlock(foot[0], gy, foot[1], fb); this.broadcast({ t: 'blk', b: this.bpub(fb) }); }
         if (k === 19) this.toast(me, `Участок радиусом ${b.s.r} м твой! Настройки: подойди к замку → E → «Настройки участка»`);
-        this.broadcast({ t: 'blk', b: this.bpub(b) });
+        this.broadcast({ t: 'blk', b: this.bpub(b) }); if (cool('bldA', 400)) this.broadcast({ t: 'anim', id: me.id, e: 69 });
         break;
       }
       case 'unplace': {
@@ -1431,7 +1433,7 @@ class Room {
         if (!b || Math.hypot((gx + .5) * BS - me.x, (gz + .5) * BS - me.z) > 9) return;
         if (Math.hypot((gx + .5) * BS, (gz + .5) * BS) < 7.5 && b.o !== me.uid) return;
         if (b.o !== me.uid && (b.k === 19 || !this.canEdit(me, (gx + .5) * BS, (gz + .5) * BS))) return this.toast(me, 'Это чужой участок с замком');
-        this.setBlock(gx, gy, gz, null); this.elDump(me, b);
+        this.setBlock(gx, gy, gz, null); this.elDump(me, b); if (cool('bldA', 400)) this.broadcast({ t: 'anim', id: me.id, e: 70 });
         { // вторая половина кровати
           let px = null, pz = null; if (b.k === 16) [px, pz] = this.bedFoot(b, gx, gz); else if (b.k === 36) { const a = (b.c | 0) * Math.PI / 2; px = gx + Math.round(Math.sin(a)); pz = gz + Math.round(Math.cos(a)); }
           const o = px === null ? null : this.blocks.get(this.bkey(px, gy, pz)); if (o && (o.k === 16 || o.k === 36) && o.k !== b.k) { this.setBlock(px, gy, pz, null); this.broadcast({ t: 'blk', b: [px, gy, pz, -1] }); for (const [r, v] of Object.entries(o.paid || {})) if (r !== 'gems') this.addItem(me, r, Math.floor(v * (o.o === me.uid ? 1 : .5))); }
@@ -1496,7 +1498,7 @@ class Room {
         this.broadcast({ t: 'dig', i, j, v: W.digs.get(key) || 0, l: layer, by: me.id, up: up ? 1 : 0 });
         if (!up) this.slide(i, j, me);
         this.flWake(i, j);
-        this.broadcast({ t: 'anim', id: me.id, e: tool === 'shovel' ? 17 : 9 });
+        this.broadcast({ t: 'anim', id: me.id, e: tool === 'shovel' ? 62 : 61 });
         break;
       }
       case 'shoot': {
@@ -1539,11 +1541,11 @@ class Room {
           if (k < 0) return this.toast(me, 'Тут нечего зачерпнуть — кликни по воде или лаве');
           if (k === 1 && tool !== 'ibucket') return this.toast(me, 'Деревянное ведро сгорит! Лаву носят в железном');
           if (f && f.k === k && f.w - g > .25) { f.w -= .5; const ch = new Map(); if (f.w - g < .03) { W.fluids.delete(key); ch.set(key, null); } else ch.set(key, f); this.flFlush(ch); this.flWake(i, j); }
-          setBk(k); this.broadcast({ t: 'fx', k: k ? 'snort' : 'splash', x: nx, y: g + .3, z: nz }); this.broadcast({ t: 'anim', id: me.id, e: 17 });
+          setBk(k); this.broadcast({ t: 'fx', k: k ? 'snort' : 'splash', x: nx, y: g + .3, z: nz }); this.broadcast({ t: 'anim', id: me.id, e: 83 });
           this.toast(me, k ? 'Ведро лавы! Осторожно — выливай подальше от себя' : 'Набрал(а) воды. Кликни по яме или земле — вылить');
         } else { // вылить
           if (bk === 1 && this.protectedAt(nx, nz, 3)) return this.toast(me, 'Здесь лаву лить нельзя — тут люди');
-          this.addFluid(i, j, bk, .7); setBk(-1); this.broadcast({ t: 'fx', k: bk ? 'snort' : 'splash', x: nx, y: g + .3, z: nz }); this.broadcast({ t: 'anim', id: me.id, e: 17 });
+          this.addFluid(i, j, bk, .7); setBk(-1); this.broadcast({ t: 'fx', k: bk ? 'snort' : 'splash', x: nx, y: g + .3, z: nz }); this.broadcast({ t: 'anim', id: me.id, e: 71 });
         }
         break;
       }
@@ -1553,7 +1555,7 @@ class Room {
         if (R[1] === 'gems' && this.gainLeft(me, 'craft') < R[2]) return this.toast(me, 'Мастерская пока не меняет вещи на кристаллы: лимит на этот час исчерпан');
         for (const [r, v] of Object.entries(R[0])) this.addItem(me, r, -v);
         if (R[1] === 'gems') this.gain(me, 'craft', R[2]); else this.addItem(me, R[1], R[2]);
-        this.toast(me, `Готово: ${R[3]}`); this.broadcast({ t: 'anim', id: me.id, e: 9 });
+        this.toast(me, `Готово: ${R[3]}`); this.broadcast({ t: 'anim', id: me.id, e: 68 });
         break;
       }
       case 'craft': {
@@ -1579,7 +1581,7 @@ class Room {
       }
       case 'net': {
         if (me.hand !== 'net' || locked || !cool('net', 2500)) return;
-        this.broadcast({ t: 'anim', id: me.id, e: 9 });
+        this.broadcast({ t: 'anim', id: me.id, e: 85 });
         if (this.night() || W.height(me.x, me.z) < .2) return this.toast(me, 'Бабочки летают днём над травой');
         if (Math.random() < .4) { this.addItem(me, 'butterfly', 1); this.addXp(me, 2); this.toast(me, 'Поймал(а) бабочку! Её можно отпустить в кармане'); } else this.toast(me, 'Мимо! Бабочка улетела');
         break;
@@ -1612,7 +1614,7 @@ class Room {
         if (!c || Math.hypot(c.x - me.x, c.z - me.z) > 3 || locked || !cool('chest', 500)) return;
         this.chests.delete(c.id); this.broadcast({ t: 'chest-', id: c.id, by: me.id });
         if (me.role === 16) { const g = this.gain(me, 'chest', 3); if (g) this.toast(me, `Пиратская удача: +${g} кристалла`); }
-        this.broadcast({ t: 'anim', id: me.id, e: 13 });
+        this.broadcast({ t: 'anim', id: me.id, e: 75 });
         const r = Math.random(), missing = Object.keys(TOOLS).filter(k => !this.hasTool(me, k));
         if (r < .3 && missing.length) { const k = missing[Math.floor(Math.random() * missing.length)]; me.prof.tools.push(k); if (DUR[k]) me.prof.dur[k] = DUR[k]; profDirty = true; this.sendTo(me, { t: 'tools', tools: me.prof.tools, dur: me.prof.dur, tn: me.prof.tn }); this.toast(me, `В сундуке: ${TOOLS[k].n}!`); }
         else if (r < .45 && !me.prof.treasure) this.giveTreasureMap(me);
@@ -1680,7 +1682,7 @@ class Room {
         if (this.crops.size > 1500) return this.toast(me, 'В мире слишком много грядок');
         const r = Math.random(), c = { id: this.cropId++, x: r2(x), z: r2(z), k: r < .45 ? 0 : r < .85 ? 1 : 2, g: 0 };
         this.crops.set(c.id, c); this.addItem(me, 'seeds', -1); this.blocksDirty = true;
-        this.broadcast({ t: 'crop', c: this.cpub(c) }); this.broadcast({ t: 'anim', id: me.id, e: 17 });
+        this.broadcast({ t: 'crop', c: this.cpub(c) }); this.broadcast({ t: 'anim', id: me.id, e: 63 });
         break;
       }
       case 'sign': {
@@ -1743,7 +1745,7 @@ class Room {
         if ((mob.loveCd || 0) > now) return toast('Ему пока не до этого — попробуй позже');
         const it = LOVE[mob.kind];
         if (me.role !== 17) { if (!(inv[it] > 0)) return toast(`Нужно: ${ITEM_NAMES[it] || it}`); this.addItem(me, it, -1); }
-        mob.love = now + 30000; mob.lover = me.id; anim(13); fx('hearts', mob.x, mob.y + 1.6, mob.z); if (VOICE[mob.kind]) say(mob, voice(mob.kind) + ' ♥');
+        mob.love = now + 30000; mob.lover = me.id; anim(74); fx('hearts', mob.x, mob.y + 1.6, mob.z); if (VOICE[mob.kind]) say(mob, voice(mob.kind) + ' ♥');
         toast('Сердечки! Покорми ещё одного такого же зверя рядом — появится малыш');
         break;
       }
@@ -1799,7 +1801,7 @@ class Room {
         this.sys(`${me.name} начинает салки! Водит ${pl.name} — убегайте! (2 минуты)`); break;
       }
       case 'pet':
-        if (!mob) return; anim(13);
+        if (!mob) return; anim(74);
         if (mob.kind === 3) { const dx = me.x - mob.x, dz = me.z - mob.z, d = Math.hypot(dx, dz) || 1; say(mob, 'Ррр!'); return this.hurt(me, 5, dx / d, dz / d, 'zombie', 1); }
         fx('hearts', mob.x, mob.y + 1.6, mob.z);
         if (mob.kind === 1 && me.role !== 12 && Math.random() < .25) { this.anger(mob, me); return toast('Бык не в настроении!'); }
@@ -1809,7 +1811,7 @@ class Room {
         break;
       case 'monkey': {
         if (!mob || mob.kind !== 19) return; if (now - (me.cd.monkey || 0) < 30000) return toast('Обезьянка пока занята своими делами');
-        me.cd.monkey = now; anim(13); say(mob, 'У-у-а-а!');
+        me.cd.monkey = now; anim(74); say(mob, 'У-у-а-а!');
         if (Math.random() < .5) { this.addItem(me, 'coconut', 1); toast('Обезьянка бросила тебе кокос!'); } else if (Math.random() < .5) { this.addItem(me, 'banana', 1); toast('Обезьянка поделилась бананом!'); } else toast('Обезьянка корчит рожицы и смеётся');
         break;
       }
@@ -1823,14 +1825,14 @@ class Room {
         if (!mob || mob.kind !== 15) return; if (!(me.inv.honey > 0)) return toast('Медведь хочет мёд. Найди улей на дереве в лесу');
         if (!mob.owner && this.petN(me) >= this.PETS) return toast('У тебя уже три питомца. Одного можно отпустить на волю: подойди к нему и открой меню');
         if (!mob.owner) { mob.hunt = 0; mob.hp0 = 0; mob.rage = 0; }
-        this.addItem(me, 'honey', -1); anim(13); mob.owner = mob.owner || me.id; mob.name = mob.name || 'Топтыжка'; say(mob, 'Ммм ♥'); toast('Медведь теперь твой друг — на нём можно ездить'); this.addXp(me, 10);
+        this.addItem(me, 'honey', -1); anim(80); mob.owner = mob.owner || me.id; mob.name = mob.name || 'Топтыжка'; say(mob, 'Ммм ♥'); toast('Медведь теперь твой друг — на нём можно ездить'); this.addXp(me, 10);
         break;
       }
       case 'milk': {
         if (!mob || (mob.kind !== 0 && mob.kind !== 18)) return;
         if (now < mob.milkT) return toast('Эту корову уже подоили. Попробуй позже');
         mob.milkT = now + 40000; const n = me.role === 4 ? 2 : 1;
-        this.addItem(me, 'milk', n); anim(11); say(mob, 'Муу!'); toast(`+${n} молоко`);
+        this.addItem(me, 'milk', n); anim(78); say(mob, 'Муу!'); toast(`+${n} молоко`);
         break;
       }
       case 'pstay': case 'pfollow': case 'pguard': {
@@ -1848,7 +1850,7 @@ class Room {
         for (const r of RAW) { const n = Math.min(left, inv[r] | 0); if (!n) continue; left -= n; this.addItem(me, r, -n); const c = COOKED[r], k = n * (me.role === 7 ? 2 : 1); give.push([c, k]); got.push(`+${k} ${ITEM_NAMES[c]}`); if (!left) break; }
         if (!got.length) return toast('Нет сырого мяса — поохоться на зверей или птиц');
         this.cookLater(me, 2.5 + (6 - left) * .8, 'мясо', () => { for (const [c, k] of give) this.addItem(me, c, k); this.toast(me, 'Мясо прожарилось: ' + got.join(', ')); });
-        anim(14); fx('steam', me.x, me.y + 1.5, me.z);
+        anim(77); fx('steam', me.x, me.y + 1.5, me.z);
         break;
       }
       case 'uproot': { // выкорчевать пень / убрать щебень — место освобождается навсегда
@@ -1858,7 +1860,7 @@ class Room {
         if (!o || Math.hypot(o.x - me.x, o.z - me.z) > 4) return;
         if (isR ? !/pick/.test(me.hand) : !['shovel', 'axe', 'iaxe'].includes(me.hand)) return toast(isR ? 'Щебень разгребают киркой' : 'Пень выкорчёвывают лопатой или топором');
         this.felled.delete(k); this.cleared.add(k); W.felled.add(k); this.blocksDirty = true;
-        this.broadcast({ t: 'clear', k, by: me.id }); anim(isR ? 9 : 17);
+        this.broadcast({ t: 'clear', k, by: me.id }); anim(isR ? 61 : 60);
         if (isR) { this.addItem(me, 'stone', 2); toast('Место расчищено: +2 камень'); }
         else { const sp = Math.random() < .75 ? 1 : 0; this.addItem(me, 'wood', 2); if (sp) this.addItem(me, 'sapling', 1); toast('Пень выкорчеван: +2 дерево' + (sp ? ', +1 саженец — посади где хочешь (карманы)' : '')); }
         break;
@@ -1874,7 +1876,7 @@ class Room {
         if ([...this.crops.values()].filter(c => c.k === 3).length >= 400) return toast('В мире уже очень много посаженных деревьев');
         const c = { id: this.cropId++, x: r2(x), z: r2(z), k: 3, g: 0 };
         this.crops.set(c.id, c); this.addItem(me, 'sapling', -1); this.blocksDirty = true; this.ptObs = null;
-        this.broadcast({ t: 'crop', c: this.cpub(c) }); anim(17); toast('Саженец посажен! Через несколько минут вырастет дерево');
+        this.broadcast({ t: 'crop', c: this.cpub(c) }); anim(64); toast('Саженец посажен! Через несколько минут вырастет дерево');
         break;
       }
       case 'feedgrass': {
@@ -1884,14 +1886,14 @@ class Room {
         this.addItem(me, 'grass', -1);
         mob.grassUntil = now + 30000;
         if (!mob.owner) { mob.follow = me.id; mob.followUntil = now + 12000; }
-        anim(13);
+        anim(80);
         fx('hearts', mob.x, mob.y + 1.3, mob.z);
         break;
       }
       case 'feed': {
         if (!mob) return;
         const it = food(); if (!it) return toast('Нужна еда: яблоко, конфета или кокос — потряси дерево');
-        this.addItem(me, it, -1); anim(13); fx('hearts', mob.x, mob.y + 1.6, mob.z);
+        this.addItem(me, it, -1); anim(80); fx('hearts', mob.x, mob.y + 1.6, mob.z);
         if (mob.kind === 23) { this.birdUp(mob, me.x, me.z, now); return toast('Птичка склевала крошки и упорхнула'); }
         if (HOST.has(mob.kind)) { mob.calm = now + 20000; say(mob, 'Ням…'); return toast('Чудище жуёт и 20 секунд никого не трогает'); }
         if (mob.kind === 11) return toast('Житель вежливо отказывается');
@@ -1910,7 +1912,7 @@ class Room {
         if (!this.blockObs(me.x, me.z).some(o => o.k === 44 && Math.hypot((o.x0 + o.x1) / 2 - me.x, (o.z0 + o.z1) / 2 - me.z) < 4)) return toast('Нужен верстак рядом');
         for (const [r, v] of Object.entries(P.cost)) if ((inv[r] | 0) < v) return toast(`Не хватает: ${ITEM_NAMES[r]} (нужно ${v})`);
         for (const [r, v] of Object.entries(P.cost)) this.addItem(me, r, -v);
-        this.addItem(me, m.p, 1); anim(9); fx('break', me.x, me.y + 1, me.z); toast(`Готово: ${P.n}!`);
+        this.addItem(me, m.p, 1); anim(68); fx('break', me.x, me.y + 1, me.z); toast(`Готово: ${P.n}!`);
         break;
       }
       case 'vbuild': { // верстак: собрать машину перед собой
@@ -1988,7 +1990,7 @@ class Room {
         if (mob.lock && mob.cown !== me.uid) return toast('Машина заперта хозяином');
         if (m.op === 'put') { let room = VEH[mob.kind].cargo - this.cargoN(mob), n = 0; for (const r of CARGO_RES) { const k = Math.min(inv[r] | 0, room); if (k > 0) { this.addItem(me, r, -k); mob.cargo[r] = (mob.cargo[r] | 0) + k; room -= k; n += k; } } toast(n ? `В кузов: ${n} шт. (свободно ${room})` : room ? 'Нечего грузить: кузов берёт сырьё' : 'Кузов полон'); }
         else { let n = 0; for (const [r, v] of Object.entries(mob.cargo)) { this.addItem(me, r, v); n += v; } mob.cargo = {}; toast(n ? `Из кузова: ${n} шт.` : 'Кузов пуст'); }
-        this.blocksDirty = true; anim(9); break;
+        this.blocksDirty = true; anim(79); break;
       }
       case 'vfuel': { // канистра или бензоколонка
         if (!mob || !isVeh(mob.kind) || !VEH[mob.kind].fuel || !cool('vfuel', 500)) return; const V = VEH[mob.kind];
@@ -2030,14 +2032,14 @@ class Room {
         if (!mob || mob.kind !== 4) return;
         if (now < mob.milkT) return toast('Шерсть ещё не отросла');
         mob.milkT = now + 60000; const n = (me.role === 4 ? 2 : 1) + (Math.random() < .5 ? 1 : 0);
-        this.addItem(me, 'wool', n); anim(11); say(mob, 'Бее!'); toast(`+${n} шерсть`);
+        this.addItem(me, 'wool', n); anim(81); say(mob, 'Бее!'); toast(`+${n} шерсть`);
         break;
       }
       case 'egg': {
         if (!mob || mob.kind !== 5) return;
         if (now < mob.milkT) return toast('Курица пока не снеслась');
         mob.milkT = now + 45000; const n = me.role === 4 ? 2 : 1;
-        this.addItem(me, 'egg', n); anim(13); say(mob, 'Ко-ко!'); toast(`+${n} яйцо`);
+        this.addItem(me, 'egg', n); anim(65); say(mob, 'Ко-ко!'); toast(`+${n} яйцо`);
         break;
       }
       case 'townWater': {
@@ -2050,7 +2052,7 @@ class Room {
         me.prof.bk = 0;
         profDirty = true;
         this.broadcast({ t: 'bk', id: me.id, v: 0 });
-        anim(17);
+        anim(83);
         toast('Ведро наполнено водой');
         break;
       }
@@ -2094,13 +2096,13 @@ class Room {
           if (c.g < 1) return toast(`Деревце растёт: ${Math.round(c.g * 100)}%`);
           if (!['axe', 'iaxe'].includes(me.hand)) return toast('Срубить дерево можно топором');
           this.crops.delete(c.id); this.blocksDirty = true; this.ptObs = null; this.broadcast({ t: 'crop-', id: c.id, fell: 1 });
-          this.addItem(me, 'wood', 4); const sp = Math.random() < .6 ? 1 : 0; if (sp) this.addItem(me, 'sapling', 1); anim(9); toast('+4 дерево' + (sp ? ', +1 саженец' : ''));
+          this.addItem(me, 'wood', 4); const sp = Math.random() < .6 ? 1 : 0; if (sp) this.addItem(me, 'sapling', 1); anim(60); toast('+4 дерево' + (sp ? ', +1 саженец' : ''));
           break;
         }
         if (c.g < 1) return toast(`Ещё не созрело: ${Math.round(c.g * 100)}%`);
         const it = ['carrot', 'wheat', 'pumpkin'][c.k], n = (c.k === 2 ? 1 : 2) * (me.role === 4 || me.role === 13 ? 2 : 1);
         this.crops.delete(c.id); this.blocksDirty = true; this.broadcast({ t: 'crop-', id: c.id });
-        this.addItem(me, it, n); this.addItem(me, 'seeds', 1 + (Math.random() < .5 ? 1 : 0)); anim(9); toast(`+${n} ${ITEM_NAMES[it]}, +семена`);
+        this.addItem(me, it, n); this.addItem(me, 'seeds', 1 + (Math.random() < .5 ? 1 : 0)); anim(66); toast(`+${n} ${ITEM_NAMES[it]}, +семена`);
         break;
       }
       case 'recipe': {
@@ -2111,7 +2113,7 @@ class Room {
         for (const [k, v] of Object.entries(R[0])) this.addItem(me, k, -v);
         const n = me.role === 7 ? 2 : 1, cnt = Object.values(R[0]).reduce((s, v) => s + v, 0), r = m.r;
         this.cookLater(me, Math.min(10, 2 + cnt * 1.4), R[1], () => { this.addItem(me, r, n); this.toast(me, `Готово: ${R[1]} ×${n}`); });
-        anim(14); fx('steam', me.x, me.y + 1.5, me.z);
+        anim(77); fx('steam', me.x, me.y + 1.5, me.z);
         break;
       }
       case 'door': case 'sleep': {
@@ -2129,7 +2131,7 @@ class Room {
             if (this.occupied(boxes)) return toast('В проходе кто-то стоит');
           }
           if (b.open) for (const p of this.players.values()) if (p.x > b.x * BS - .3 && p.x < (b.x + 1) * BS + .3 && p.z > b.z * BS - .3 && p.z < (b.z + 1) * BS + .3 && Math.abs(p.y - b.y * BS) < 2) return toast('В проходе кто-то стоит');
-          b.open = !b.open; b.obs = b.open ? null : blockBox(b.x, b.y, b.z, b.k, b.c); this.blocksDirty = true; this.broadcast({ t: 'blk', b: this.bpub(b) });
+          b.open = !b.open; b.obs = b.open ? null : blockBox(b.x, b.y, b.z, b.k, b.c); this.blocksDirty = true; this.broadcast({ t: 'blk', b: this.bpub(b) }); anim(76);
           { // вторая створка двойной двери открывается вместе
             const a0 = (b.c | 0) * Math.PI / 2, ux = Math.round(Math.cos(a0)), uz = Math.round(-Math.sin(a0));
             for (const s of [-1, 1]) { const o = this.blocks.get(this.bkey(b.x + ux * s, b.y, b.z + uz * s)); if (o && o.k === 12 && (o.c | 0) === (b.c | 0) && o.open !== b.open) { o.open = b.open; o.obs = o.open ? null : blockBox(o.x, o.y, o.z, o.k); this.broadcast({ t: 'blk', b: this.bpub(o) }); } }
@@ -2181,14 +2183,14 @@ class Room {
         if (a === 'chop' && o.k !== 5 && u.n + 1 >= (me.hand === 'iaxe' ? 2 : AX ? 3 : me.role === 6 ? 4 : 5)) { // дерево падает
           this.uses.delete(key); const tk = cx + ',' + cz + ',' + (m.i | 0); this.felled.set(tk, now + 300000); W.felled.add(tk);
           const dx = o.x - me.x, dz = o.z - me.z, d = Math.hypot(dx, dz) || 1, n = 3 + Math.floor(Math.random() * 3) + (AX ? 2 : 0);
-          this.addItem(me, 'wood', n); anim(9); toast(`Дерево падает! +${n} дерева`); if (AX) this.wear(me);
+          this.addItem(me, 'wood', n); anim(60); toast(`Дерево падает! +${n} дерева`); if (AX) this.wear(me);
           this.broadcast({ t: 'fell', cx, cz, i: m.i | 0, dx: dx / d, dz: dz / d, by: me.id }); this.blocksDirty = true;
           if (Math.random() < .3) { this.addItem(me, 'seeds', 1); }
           break;
         }
         if (a === 'mine' && u.n + 1 >= (me.hand === 'gpick' || me.hand === 'ipick' ? 2 : PK || me.role === 10 ? 3 : 5)) { // камень рассыпается
           this.uses.delete(key); this.felled.set(o.key, now + 360000); W.felled.add(o.key);
-          const n = 3 + Math.floor(Math.random() * 3) + (PK ? 2 : 0); this.addItem(me, 'stone', n); anim(9); toast(`Камень раскололся! +${n} камня`); if (PK) this.wear(me);
+          const n = 3 + Math.floor(Math.random() * 3) + (PK ? 2 : 0); this.addItem(me, 'stone', n); anim(61); toast(`Камень раскололся! +${n} камня`); if (PK) this.wear(me);
           const hi = o.y > 6; if (Math.random() < (hi ? .45 : .25)) { this.addItem(me, 'coal', 1); toast('+1 уголь'); } if (Math.random() < (hi ? .3 : .1)) { this.addItem(me, 'iron', 1); toast('+1 железо'); }
           this.broadcast({ t: 'crumble', cx, cz, i: o.i, by: me.id }); this.blocksDirty = true;
           break;
@@ -2197,9 +2199,9 @@ class Room {
         u.n++; this.uses.set(key, u); if (this.uses.size > 4000) this.uses.delete(this.uses.keys().next().value);
         const res = a === 'chop' ? 'wood' : 'stone', tool = a === 'chop' ? AX : PK;
         const n = (me.role === 6 || (a === 'mine' && me.role === 10) ? 2 : 1) * (tool ? 2 : 1) + (Math.random() < .3 ? 1 : 0);
-        this.addItem(me, res, n); anim(9); toast(`+${n} ${ITEM_NAMES[res]}`); if (tool) this.wear(me);
+        this.addItem(me, res, n); anim(a === 'chop' ? 60 : 61); toast(`+${n} ${ITEM_NAMES[res]}`); if (tool) this.wear(me);
         if (Math.random() < .3) { const x = a === 'chop' ? 'rubber' : 'copper'; this.addItem(me, x, 1); toast(`+1 ${ITEM_NAMES[x]}`); }
-        if (a === 'chop') this.broadcast({ t: 'shake', cx, cz, i: o.i, by: 0 }); else fx('dust', o.x, o.y + o.s * .6, o.z);
+        if (a === 'chop') this.broadcast({ t: 'shake', cx, cz, i: o.i, by: 0, w: me.id }); else fx('dust', o.x, o.y + o.s * .6, o.z);
         break;
       }
       case 'snowgrab': {
@@ -2207,7 +2209,7 @@ class Room {
         if (!(bw[2] > .35 || bw[8] > .35 || W.height(me.x, me.z) > 14)) return toast('Тут нет снега — снежки лепят в снежных горах и ледяном краю');
         if (!cool('snowgrab', 1200)) return;
         if ((inv.snow | 0) >= 40) return toast('Больше снежков в карман не влезет');
-        this.addItem(me, 'snow', 6); anim(17); toast('+6 снежков');
+        this.addItem(me, 'snow', 6); anim(83); toast('+6 снежков');
         break;
       }
       case 'cook': case 'pie': {
@@ -2216,12 +2218,12 @@ class Room {
         if (me.cookUntil > now) return toast('На огне уже что-то готовится — подожди');
         if (a === 'cook') { if (!inv.fish) return toast('Нет сырой рыбы — порыбачь у воды'); this.addItem(me, 'fish', -1); this.cookLater(me, 3, 'жареная рыба', () => { this.addItem(me, 'grilled', n); this.toast(me, `Готово: +${n} жареная рыба`); }); }
         else { if (!inv.apple || !inv.milk) return toast('Для пирога нужно яблоко и молоко'); this.addItem(me, 'apple', -1); this.addItem(me, 'milk', -1); this.cookLater(me, 7, 'пирог', () => { this.addItem(me, 'pie', n); this.toast(me, `Готово: +${n} пирог`); }); }
-        anim(14); fx('steam', me.x, me.y + 1.5, me.z);
+        anim(77); fx('steam', me.x, me.y + 1.5, me.z);
         break;
       }
       case 'warm':
         if (!this.nearFire(me.x, me.z) || now - (me.cd.warm || 0) < 8000) return;
-        me.cd.warm = now; me.hp = Math.min(100, me.hp + 15); this.sendHp(me); anim(14); toast('Тепло! +15 здоровья');
+        me.cd.warm = now; me.hp = Math.min(100, me.hp + 15); this.sendHp(me); anim(77); toast('Тепло! +15 здоровья');
         break;
       // ---- игроки ----
       case 'rps': {
@@ -2273,7 +2275,7 @@ class Room {
         if (now - last < 600000) return toast(`Ты уже обыскал эту вагонетку. Загляни через ${Math.ceil((600000 - (now - last)) / 60000)} мин`);
         if (!me.prof.cart || typeof me.prof.cart !== 'object') me.prof.cart = {}; me.prof.cart[ck] = now; profDirty = true;
         for (const k of Object.keys(me.prof.cart)) if (now - me.prof.cart[k] > 600000) delete me.prof.cart[k];
-        this.broadcast({ t: 'fx', k: 'dust', x: me.x, y: me.y + .8, z: me.z }); anim(9);
+        this.broadcast({ t: 'fx', k: 'dust', x: me.x, y: me.y + .8, z: me.z }); anim(84);
         if (Math.random() < .35) return toast(['Вагонетка пустая — кто-то успел раньше', 'Пусто… только пыль и паутина', 'Ничего нет. Попробуй в другой шахте'][Math.floor(Math.random() * 3)]);
         const LOOT = [['coal', 2, 5, 30], ['iron', 1, 3, 22], ['stone', 3, 6, 18], ['gold', 1, 2, 10], ['arrow', 3, 8, 8], ['bread', 1, 2, 7], ['gems', 1, 3, 6], ['clay', 2, 4, 6], ['diamond', 1, 1, 2], ['fossil', 1, 1, 3]];
         const tot = LOOT.reduce((s, l) => s + l[3], 0), got = [];
@@ -2299,7 +2301,7 @@ class Room {
         this.blocksDirty = true;
         this.broadcast({ t: 'grass', key: g.key, ms: 150000 });
         this.addItem(me, 'grass', 1);
-        anim(17);
+        anim(66);
         toast('+1 трава');
         break;
       }
@@ -2349,7 +2351,7 @@ class Room {
         const cx = int(m.cx, -9999, 9999), cz = int(m.cz, -9999, 9999); if (cx === null || cz === null || !cool('bush', 500)) return;
         const bu = (W.chunk(cx, cz).bushes || [])[m.i | 0]; if (!bu || Math.hypot(bu.x - me.x, bu.z - me.z) > 3) return;
         if (this.cleared.has(bu.key)) return; if ((this.bushT.get(bu.key) || 0) > now) return toast('Ягоды ещё не выросли');
-        this.bushT.set(bu.key, now + 240000); this.broadcast({ t: 'bush', key: bu.key, s: 240 }); anim(9);
+        this.bushT.set(bu.key, now + 240000); this.broadcast({ t: 'bush', key: bu.key, s: 240 }); anim(66);
         if (bu.k === 0) { this.addItem(me, 'wood', 1); if (Math.random() < .35) this.addItem(me, 'seeds', 1); toast('Набрал веточек'); }
         else { const it = ['', 'berry', 'blueberry', 'currant'][bu.k], n = 2 + Math.floor(Math.random() * 3); this.addItem(me, it, n); toast(`+${n} ${ITEM_NAMES[it]}`); }
         break;
@@ -2360,7 +2362,7 @@ class Room {
         if (!['axe', 'iaxe'].includes(me.hand)) return toast('Куст вырубают топором (карман — I)');
         if (!this.canEdit(me, bu.x, bu.z)) return toast('Это чужой участок');
         this.cleared.add(bu.key); W.felled.add(bu.key); this.wear(me);
-        this.broadcast({ t: 'clear', k: bu.key, by: me.id }); anim(17);
+        this.broadcast({ t: 'clear', k: bu.key, by: me.id }); anim(60);
         const sp = Math.random() < .3; this.addItem(me, 'wood', 1); if (sp) this.addItem(me, 'seeds', 1);
         if (bu.k && !((this.bushT.get(bu.key) || 0) > now)) { const it = ['', 'berry', 'blueberry', 'currant'][bu.k]; this.addItem(me, it, 1); }
         toast('Куст вырублен: +1 дерево' + (sp ? ', +1 семена' : ''));
@@ -2380,7 +2382,7 @@ class Room {
           this.addItem(me, k, -n); d.k = k; d.n = n;
         }
         { const wl = this.W.waterLevel(d.x, d.z); if (wl !== null && d.y < wl - .4) d.y = r2(wl - .4); } // вещи в воде всплывают
-        this.drops.set(d.id, d); this.broadcast({ t: 'drop', d });
+        this.drops.set(d.id, d); this.broadcast({ t: 'drop', d }); anim(69);
         break;
       }
       case 'pickup': {
@@ -2390,14 +2392,14 @@ class Room {
           else { me.prof.tools.push(k); if (DUR[k]) me.prof.dur[k] = d.dur || DUR[k]; }
           profDirty = true; this.sendTools(me); toast(`Подобрал: ${TOOLS[k].n}`);
         } else { this.addItem(me, d.k, d.n); toast(`Подобрал: ${d.n} ${ITEM_NAMES[d.k] || d.k}`); }
-        this.drops.delete(d.id); this.broadcast({ t: 'drop-', id: d.id, by: me.id });
+        this.drops.delete(d.id); this.broadcast({ t: 'drop-', id: d.id, by: me.id }); anim(65);
         break;
       }
       case 'gemhit': { // откалываем кристалл киркой
         const g = this.gems.get(m.id | 0); if (!g || !g.h || me.riding || Math.hypot(g.x - me.x, g.z - me.z) > 3) return;
         const pw = this.hasTool(me, me.hand) && PICK_POW[me.hand]; if (!pw) return toast('Кристалл крепко сидит в земле — возьми в руки кирку (карман — I)');
         if (!cool('gemhit', 550)) return;
-        anim(9); this.wear(me); g.h = Math.max(0, g.h - pw - (me.role === 10 ? 1 : 0));
+        anim(61); this.wear(me); g.h = Math.max(0, g.h - pw - (me.role === 10 ? 1 : 0));
         if (g.h) return this.broadcast({ t: 'gemhit', id: g.id, h: g.h });
         this.gems.delete(g.id); this.broadcast({ t: 'gem-', id: g.id, by: me.id });
         this.setGems(me, me.gems + 1); toast('Кристаллы! +1');
@@ -2411,7 +2413,7 @@ class Room {
         const pw = this.hasTool(me, me.hand) && PICK_POW[me.hand], rich = n.k === 1 || n.k === 2;
         if (!pw && (rich || me.role !== 10)) return toast('Руду добывают киркой (карман — I)');
         if (!cool('gemhit', 550)) return;
-        anim(9); if (pw) this.wear(me);
+        anim(61); if (pw) this.wear(me);
         if (rich) { // кристаллы и золотая жила — за несколько ударов
           const h = (this.oreHp.get(key) ?? VEIN_HP) - pw - (me.role === 10 ? 1 : 0);
           if (h > 0) { this.oreHp.set(key, h); return this.broadcast({ t: 'orehit', id: m.id, i: n.i, x: r2(n.x), y: r2(me.y), z: r2(n.z) }); }
@@ -2444,7 +2446,7 @@ class Room {
         else { fx('hearts', mob.x, mob.y + 1.6, mob.z); say(mob, voice(mob.kind) + ' ♪'); this.broadcast({ t: 'fx', k: 'mdance', id: mob.id, x: mob.x, y: mob.y, z: mob.z }); }
         break;
       case 'brush':
-        if (!mob || mob.kind === 3) return; anim(13); fx('hearts', mob.x, mob.y + 1.6, mob.z); say(mob, mob.kind === 21 ? 'Мурр-мурр' : voice(mob.kind) + ' ♥');
+        if (!mob || mob.kind === 3) return; anim(74); fx('hearts', mob.x, mob.y + 1.6, mob.z); say(mob, mob.kind === 21 ? 'Мурр-мурр' : voice(mob.kind) + ' ♥');
         mob.angry = 0; mob.charge = null;
         if (now - (me.cd.brush || 0) > 240000) { me.cd.brush = now; toast(this.gain(me, 'pet', 1) ? 'Животное довольно: +1 кристалл' : 'Животное довольно ♥'); }
         break;

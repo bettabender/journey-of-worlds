@@ -83,7 +83,10 @@ const ITEMS = [['rubber', 'Резина', '🟤'], ['copper', 'Медь', '🟠'
 const FOODS = ['bpie', 'pancake', 'smoothie', 'porridge', 'jam', 'juice', 'cookie', 'blueberry', 'currant', 'stew', 'skewer', 'cbear', 'cvenison', 'steak', 'cpork', 'cmutton', 'cchicken', 'crabbit', 'cgame', 'beef', 'pork', 'mutton', 'chicken', 'venison', 'rabbit', 'bearm', 'game', 'hcake', 'salad', 'msoup', 'icecream', 'honey', 'banana', 'berry', 'mushroom', 'cake', 'soup', 'ppie', 'kebab', 'bread', 'pie', 'grilled', 'coconut', 'apple', 'carrot', 'pumpkin', 'milk', 'egg', 'candy', 'fish'];
 const WOOL = ['#f4eef8', '#ff5d8f', '#ffd166', '#7bd389', '#4fc1c6', '#5b8def', '#b57bff', '#3a3a4a'];
 
-const EMOS = [[1, 'Привет', 1], [2, 'Танец', 1], [3, 'Сердечки', 1], [4, 'Сесть', 1], [21, 'Смеяться', 1], [25, 'Лечь на траву', 1], [28, 'Поклон', 1], [29, 'Аплодисменты', 1], [34, 'Пожать плечами', 1], [22, 'Плакать', 2], [23, 'Злиться', 2], [35, 'Думать', 2], [36, 'Зевнуть', 2], [38, 'Фейспалм', 2], [24, 'Сальто', 3], [30, 'Отжимания', 3], [37, 'Победа!', 3], [39, 'Чихнуть', 3], [26, 'Махать флагом', 4], [32, 'Робот-танец', 4], [40, 'Зарядка', 4], [31, 'Медитация', 5], [33, 'Брейк-данс', 6]];
+const EMOS = [ // номер, имя, уровень, раздел: 0 — привет, 1 — танцы, 2 — чувства, 3 — шутки и трюки
+  [1, 'Привет', 1, 0], [2, 'Танец', 1, 1], [3, 'Сердечки', 1, 2], [4, 'Сесть', 1, 3], [21, 'Смеяться', 1, 2], [25, 'Лечь на траву', 1, 3], [28, 'Поклон', 1, 0], [29, 'Аплодисменты', 1, 0], [34, 'Пожать плечами', 1, 2], [57, 'Сюда!', 1, 0], [58, 'Нет-нет', 1, 0], [54, 'Дай пять!', 1, 0], [46, 'Честь', 1, 0],
+  [22, 'Плакать', 2, 2], [23, 'Злиться', 2, 2], [35, 'Думать', 2, 2], [36, 'Зевнуть', 2, 2], [38, 'Фейспалм', 2, 2], [44, 'Цыплёнок', 2, 1], [51, 'Смотреть вдаль', 2, 3], [47, 'Показать силу', 2, 3], [24, 'Сальто', 3, 3], [30, 'Отжимания', 3, 3], [37, 'Победа!', 3, 2], [39, 'Чихнуть', 3, 2], [45, 'Гитара в воздухе', 3, 1], [52, 'Подбросить монетку', 3, 3], [55, 'Подкрасться', 3, 3], [56, 'Диско', 3, 1],
+  [26, 'Махать флагом', 4, 0], [32, 'Робот-танец', 4, 1], [40, 'Зарядка', 4, 3], [42, 'Маятник', 4, 1], [48, 'Упасть со смеху', 4, 2], [50, 'Зомби-походка', 4, 3], [31, 'Медитация', 5, 2], [41, 'Волна', 5, 1], [59, 'Пройтись колесом', 5, 3], [53, 'Прыжок победы', 5, 2], [33, 'Брейк-данс', 6, 1], [43, 'Шаффл', 6, 1], [49, 'Парить', 8, 3]];
 let tDur = {}, tSpare = {}, dropMode = false; const drops = new Map(), bushT = new Map(), bushMesh = new Map();
 // с какого уровня открываются вещи и сколько они служат (как на сервере)
 const TLV = { ...Object.fromEntries(Object.entries(instruments).map(([k,v]) => [k,v.lv])), skate: 2, boat: 2, sled: 2, net: 2, kite: 2, drum: 2, sling: 2, bucket: 2, knife: 2, compass: 2, lamp: 3, camera: 3, pogo: 3, club: 3, ssword: 3, spear: 3, binoc: 3, bow: 4, iaxe: 4, ipick: 4, shield: 4, magnet: 4, parachute: 4, hotair: 5, ibucket: 5, isword: 5, crossbow: 6, hammer: 6, gpick: 7, gsword: 7, dsword: 9, salmon: 2, slipper: 3, dagg: 4, baxe: 5, iwand: 5, fwork: 6, fsword: 7, lwand: 8 };
@@ -2320,8 +2323,17 @@ function halfGeo(geo, y) {
   h = [1, -1].map(side => { // сторона: 1 — верх, -1 — низ; у сгиба половинки чуть заходят друг в друга
     const cut = y - side * .025, keep = []; for (let i = 0; i < n; i += 3) if ([0, 1, 2].some(q => (P.getY(i + q) - cut) * side > 1e-4)) keep.push(i);
     const g = new THREE.BufferGeometry(); for (const [name, at] of Object.entries(src.attributes)) { const w = at.itemSize, A = new Float32Array(keep.length * 3 * w); keep.forEach((i, t) => { for (let q = 0; q < 3; q++) for (let c = 0; c < w; c++) { let v = at.array[(i + q) * w + c]; if (name === 'position' && c === 1) v = side > 0 ? Math.max(v, cut) : Math.min(v, cut); A[(t * 3 + q) * w + c] = v; } }); g.setAttribute(name, new THREE.BufferAttribute(A, w)); }
-    g.src = geo; return g; });
+    capHalf(g, y, cut, side); g.src = geo; return g; });
   m.set(k, h); return h;
+}
+// Срез половинки закрываем полусферой с центром в суставе: согнутый локоть и колено остаются круглыми, а не пустыми внутри.
+function capHalf(g, y, cut, side) {
+  const P = g.attributes.position; let x0 = 9, x1 = -9, z0 = 9, z1 = -9, n = 0; for (let i = 0; i < P.count; i++) if (Math.abs(P.getY(i) - cut) < 1e-4) { const x = P.getX(i), z = P.getZ(i); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); n++; }
+  const rx = (x1 - x0) / 2, rz = (z1 - z0) / 2; if (n < 6 || rx < .02 || rz < .02 || rx > .3 || rz > .3) return;
+  const c = new THREE.SphereGeometry(1, 8, 3, 0, Math.PI * 2, side > 0 ? Math.PI / 2 : 0, Math.PI / 2).toNonIndexed(), Q = c.attributes.position, m = Q.count, h = Math.min(rx, rz);
+  for (const [name, at] of Object.entries(g.attributes)) { const w = at.itemSize, A = new Float32Array(at.array.length + m * w); A.set(at.array); const src = c.attributes[name];
+    for (let i = 0; i < m; i++) for (let q = 0; q < w; q++) A[at.array.length + i * w + q] = name === 'position' ? (q === 0 ? (x0 + x1) / 2 + Q.getX(i) * rx * .985 : q === 1 ? y + Q.getY(i) * h : (z0 + z1) / 2 + Q.getZ(i) * rz * .985) : name === 'normal' ? src.array[i * 3 + q] : src && name === 'uv' ? src.array[i * w + q] : at.array[q];
+    g.setAttribute(name, new THREE.BufferAttribute(A, w)); }
 }
 function bendLimbs(a) { // режем руки, ноги и одежду на них по локтю и колену
   for (const [L, J] of [[a.arms, a.elbows], [a.legs, a.knees]]) L.forEach((pv, i) => { const j = J[i];
@@ -2334,7 +2346,8 @@ function bendLimbs(a) { // режем руки, ноги и одежду на н
     each(pv, j.hold, j.position.y); });
 }
 function sideArms(a) { // с какой стороны рука с предметом: по умолчанию правая
-  const q = a.lh ? 1 : -1; a.hs = q; a.arms.forEach((p, i) => { p.position.x = Math.abs(p.position.x) * (i ? q : -q); }); a.toolG.scale.x = a.handG.scale.x = a.toolBody.scale.x = q;
+  const q = a.lh ? 1 : -1; a.hs = q; a.armX = Math.abs(a.arms[0].position.x); a.armY = a.armY || a.arms[0].position.y; a.arms.forEach((p, i) => { p.position.x = a.armX * (i ? q : -q); });
+  a.mfit = { ax: a.armX, ay: a.armY, hip: a.legs[0].position.y, hx: Math.abs(a.legs[0].position.x), mid: 1, cz: Math.max(0, (a.chest || .4) - .42), hz: Math.max(0, (a.fit?.rz || .34) - .34) }; a.toolG.scale.x = a.handG.scale.x = a.toolBody.scale.x = q;
 }
 function makeAvatar(p, preview = false) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
@@ -3543,27 +3556,105 @@ function say(obj, text, dur = 6) {
   obj.bubble = textSprite(text, { size: 30, bg: 'rgba(255,255,255,.95)', fg: '#2a1240', maxW: 320 });
   obj.bubble.position.y = (obj.bubbleY || 2.85) + obj.bubble.scale.y / 2; obj.g.add(obj.bubble); obj.bubbleT = dur;
 }
-const EMOTE_T = { 27: 2, 28: 1.4, 29: 2, 30: 3, 31: 5, 32: 3.2, 33: 2.6, 34: 1.2, 35: 2.5, 36: 3, 37: 2.2, 38: 1.6, 39: 1.2, 40: 3, 21: 2, 22: 2.5, 23: 1.6, 24: .9, 25: 8, 26: 1.4, 1: 1.6, 2: 2.2, 3: 1.6, 5: .9, 6: .45, 7: .6, 8: .4, 9: .9, 10: 1.3, 11: 1.4, 12: 1.6, 13: 1.1, 14: 1.2, 15: .4, 16: 1, 17: .5, 18: 1.6, 19: 1.2, 20: 1.4 };
-function emote(a, e) {
-  if (e === 4) { a.sit = true; return; }
-  a.sit = false; a.emote = e; a.emoteT = EMOTE_T[e] || 1;
-  const p = a.g.position;
-  if (e === 3) burst(p.x, p.y + 1.8, p.z, { kind: 'g', ch: '♥', colors: ['#ff5d8f'], n: 7, sp: .8, up: 1.5, g: 0, life: 1.8 });
-  if (e === 12) burst(p.x, p.y + 2.2, p.z, { kind: 'g', ch: '♥', colors: ['#ff5d8f', '#ff8fc8'], n: 5, sp: .6, up: 1.2, g: 0, life: 1.5 });
-  if (e === 10) burst(p.x, p.y + 1.5, p.z, { kind: 'g', ch: '•', colors: ['#ffd166', '#ffffff'], n: 5, sp: .8, up: 1, g: 5, life: .6, size: .25 });
-  if (e === 21) burst(p.x, p.y + 2.1, p.z, { kind: 'g', ch: 'ха', colors: ['#ffd166'], n: 4, sp: .8, up: 1.2, g: 0, life: 1.4, size: .5 });
-  if (e === 22) burst(p.x, p.y + 1.6, p.z, { kind: 'g', ch: '💧', colors: ['#4fc1c6'], n: 8, sp: .6, up: .5, g: 5, life: 1, size: .3 });
-  if (e === 29) burst(p.x, p.y + 2, p.z, { kind: 'g', ch: '👏', colors: ['#ffffff'], n: 3, sp: .5, up: 1.2, g: 0, life: 1.5, size: .45 });
-  if (e === 31) burst(p.x, p.y + 1, p.z, { kind: 'g', ch: '✦', colors: ['#b57bff', '#7af0ff', '#ffffff'], n: 12, sp: 1.2, up: .8, g: -.3, life: 3, size: .3 });
-  if (e === 34 || e === 35) burst(p.x, p.y + 2.3, p.z, { kind: 'g', ch: e === 34 ? '?' : '💭', colors: ['#ffffff'], n: 1, sp: .1, up: .5, g: 0, life: 1.6, size: .6 });
-  if (e === 36) burst(p.x, p.y + 2.2, p.z, { kind: 'g', ch: 'Z', colors: ['#c8d8ff'], n: 4, sp: .4, up: .7, g: -.2, life: 2.6, size: .45 });
-  if (e === 37) burst(p.x, p.y + 2.5, p.z, { kind: 'g', ch: '■', colors: ['#ff5d8f', '#ffd166', '#7bd389', '#4fc1c6', '#b57bff'], n: 24, sp: 3, up: 4, g: 6, life: 1.8, size: .22 });
-  if (e === 39) setTimeout(() => burst(a.g.position.x, a.g.position.y + 1.6, a.g.position.z, { kind: 'g', ch: '💦', colors: ['#7af0ff'], n: 6, sp: 1.5, up: .6, g: 4, life: .8, size: .3 }), 600);
-  if (e === 23) burst(p.x, p.y + 2.2, p.z, { kind: 'g', ch: '💢', colors: ['#ff3b5c'], n: 3, sp: .4, up: .6, g: 0, life: 1.2, size: .55 });
+// ---------- движения: эмоции, работа, бой. Позы — в moves.js, здесь их ход во времени и перенос на героя ----------
+const MP = Moves.newPose(), mvQ = new THREE.Quaternion(), qBase = [0, 0, 0, 1], qMix = [0, 0, 0, 1], IDQ = new THREE.Quaternion();
+for (const n of ['castrod', 'fishwait', 'fishbite']) Moves.M[n].fish = 1; for (const n of 'fblr') Moves.M['dodge.' + n].full = 1; for (const n in Moves.M) if (n.startsWith('block.')) Moves.M[n].blk = 1;
+const BLADE_ROLE = new Set([3, 6, 16, 18]), BODY_TOOL = new Set(['guitar', 'drum']);
+const weaponOf = a => (a.hand ? Moves.clsOf(a.hand) : BLADE_ROLE.has(a.role) ? 'sword' : 'fist'); // класс оружия для поз боя
+// Запустить движение: имя из Moves.M (можно без класса: 'atk1', 'block'). q.speed — во сколько раз быстрее, q.dur — за сколько секунд сыграть (для петель — сколько держать).
+function playMove(a, name, q) {
+  let m = Moves.M[Moves.pick(name, q?.cls || weaponOf(a))]; if (!m || a.sleep) return null;
+  if (m.flat && m.alt && !(a.sit || a.riding) && !lieRoom(a, m)) m = Moves.M[m.alt];
+  const s = a.mo || (a.mo = { m: null, t: 0, v: 1, end: 0, w: 0, lo: 1, k: 20, age: 0, fx: 0, ev: 0, stop: false, at: 0, hid: false, dirty: false, sh: [0, 0, 0, 0, 0, 0], face: { eye: 1, brow: 0, tilt: 0, mouth: 0, smile: 1 }, gt: 0, gy: 0, gp: 0, grip: 'aim' });
+  s.m = m; s.t = s.age = s.fx = 0; s.ev = m.every ? m.every[0] * .5 : 0; s.stop = false; s.at = performance.now(); s.grip = m.grip || Moves.gripOf(a.hand || (weaponOf(a) === 'sword' ? 'wsword' : ''));
+  s.z = 0; s.v = m.loop ? q?.speed || 1 : q?.dur ? m.T / q.dur : q?.speed || 1; s.end = m.loop ? q?.dur || 1e9 : m.hold ? 1e9 : m.T; s.gt = 0;
+  a.emote = m.name; a.emoteT = Math.max(.05, (s.end - s.t) / s.v); return s;
 }
-const FLAT_E = new Set([25, 30, 33]), emoBox = new THREE.Box3();
+function stopMove(a) { if (a.mo?.m) a.mo.stop = true; } // плавно выйти (петли block, charge, bowdraw и лежачий down)
+function hitWait(a) { const s = a && a.mo; if (!s || !s.m || s.m.hit === undefined || s.stop) return 0; return Math.max(0, (s.m.hit - s.t) / s.v * 1000); } // мс до удара
+function onHit(a, f) { const w = hitWait(a); if (w > 15) setTimeout(f, w); else f(); }
+// Номер эмоции или действия → движение. Удар сам продолжает серию из трёх.
+function emote(a, e, q) {
+  if (e === 4) { stopMove(a); a.sit = true; return; }
+  if (a === me && (e === 9 || e === 13 || e === 17) && a.mo?.m && performance.now() - a.mo.at < 40) return; // только что начато более точное движение
+  let n; if (e === 8) { const t = performance.now(), c = a.cmb || (a.cmb = { n: 0, t: 0 }); c.n = t - c.t < 1000 ? c.n % 3 + 1 : 1; c.t = t; n = 'atk' + c.n; } else n = Moves.byId(e, a.hand);
+  if (!n) return; const s = playMove(a, n, q); if (!s) return;
+  if (!s.m.sit && !a.seat) a.sit = false;
+}
+// Движение по сообщению сервера: своё уже сыграно в момент нажатия, у чужих не начинаем его заново
+function srvMove(a, e, m) {
+  const s = a.mo, now = performance.now(); if (s && s.m && now - s.at < (a === me ? 900 : 350)) { if (a === me || s.m.name === Moves.byId(e, a.hand)) return; }
+  if (a === me && s && now - s.at < 900 && s.t > 0) return; emote(a, e, m && (m.d || m.v) ? { dur: m.d, speed: m.v } : undefined);
+}
+// то, что раньше ждало ответа сервера, начинаем сразу
+const PRE_MOVE = { chop: 60, mine: 61, ore: 61, gemhit: 61, harvest: 66, bush: 66, grass: 66, bushcut: 60, tplant: 64, milk: 78, shear: 81, egg: 65, pet: 74, brush: 74, love: 74, monkey: 74, feed: 80, feedgrass: 80, honey: 80, cook: 77, pie: 77, roast: 77, recipe: 77, warm: 77, cart: 84, snowgrab: 83, townWater: 83, pickup: 65, drop: 69, vpart: 68, fetch: 7, door: 76, vcargo: 79 };
+function preMove(o) {
+  if (!me || me.riding || me.mo?.m && performance.now() - me.mo.at < 120) return;
+  const e = o.t === 'act' ? (o.a === 'uproot' ? (String(o.k).startsWith('r:') ? 61 : 60) : PRE_MOVE[o.a]) : o.t === 'eat' ? (DRINKS.has(o.item) ? 73 : 72) : o.t === 'chest' ? 75 : o.t === 'shake' ? 82 : o.t === 'craft' ? 68 : 0;
+  if (e) emote(me, e);
+}
+const DRINKS = new Set(['milk']);
+function lieRoom(a, m) { // есть ли место лечь: пробуем землю за спиной (или вокруг)
+  if (!W || a.quiet) return true; const p = a.g.position, ry = a.g.rotation.y, sx = Math.sin(ry), sz = Math.cos(ry), D = m.flat === -2 ? [[-.9, 0], [.9, 0], [0, .9], [0, -.9]] : m.flat < 0 ? [[-.45, 0], [-.9, 0], [.6, 0]] : [[.6, 0], [1.1, 0], [-.5, 0]];
+  for (const [f, q] of D) if (Math.abs(groundAt(p.x + sx * f + sz * q, p.z + sz * f - sx * q, p.y + 1.2) - p.y) > .4) return false; return true;
+}
+function dropMove(a) { const s = a.mo; if (!s) return; s.m = null; s.w = 0; a.emoteT = 0; moveClean(a, s); }
+function moveHide(a, s, on) { s.hid = on; a.toolG.visible = !on; a.handG.visible = !on && !a.hand; if (BODY_TOOL.has(a.hand)) a.toolBody.visible = !on; }
+function moveClean(a, s) { // вернуть плечи и предмет на место
+  s.dirty = false; if (s.hid) moveHide(a, s, false); a.toolG.quaternion.copy(IDQ); a.handG.quaternion.copy(IDQ); s.sh.fill(0);
+  a.arms.forEach((p, i) => { p.position.set(a.armX * (i ? a.hs : -a.hs), a.armY, 0); p.scale.y = 1; });
+}
+// шаг движения: время, вес, искры; в MP остаётся готовая поза. Возвращает вес 0..1
+function stepMove(a, s, dt, now, moving, air, swim) {
+  const m = s.m; if (s.z > 0) s.z -= dt * 1000; else s.t += dt * s.v; s.age += dt; const left = (s.end - s.t) / s.v, out = m.out;
+  if (!m.act && !m.up && !m.go && s.age > .3 && ((moving && a.spd > 1.4) || swim || (air && !m.air) || a.riding)) s.stop = true; // пошёл — эмоция прервалась
+  if (m.hold && moving) s.stop = true;
+  const goal = s.stop || left < out ? 0 : 1; s.w = clamp(s.w + (goal ? dt / m.in : -dt / out), 0, 1);
+  if ((goal === 0 && s.w <= 0) || left <= 0) { s.m = null; s.w = 0; a.emoteT = 0; return 0; }
+  a.emoteT = Math.max(.01, Math.min(left, 99)); s.k = Math.min(36, m.k0 + s.age * 90);
+  const free = m.full && !swim ? 1 : moving || swim || a.riding || a.sit || (air && !m.air && !m.act) ? 0 : 1; if (s.age <= dt * 1.5 && s.w < .4) s.lo = free; else s.lo = clamp(s.lo + (free ? dt : -dt) * 7, 0, 1);
+  // сглаживание чуть отстаёт, поэтому у действий поза берётся с упреждением
+  const tt = m.act && !m.loop ? Math.min(m.T, s.t + .024 * s.v) : s.t, P = Moves.pose(m.name, Math.min(1, tt / m.T), tt, now, a.seed, MP); a.mfit.held = !!a.hand && !m.two; Moves.solve(P, a.mfit, s.grip);
+  if (m.flat && W && !a.quiet && s.lo > 0 && Math.abs(P.lean) > .5) { // лежим по склону и не проваливаемся
+    if (--s.gt <= 0) { s.gt = 12; const p = a.g.position, ry = a.g.rotation.y, sx = Math.sin(ry), sz = Math.cos(ry), h = m.flat > 0 ? 1 : -.75, f = m.flat > 0 ? -.5 : .7, gh = groundAt(p.x + sx * h, p.z + sz * h, p.y + .8), gf = groundAt(p.x + sx * f, p.z + sz * f, p.y + .8); s.gy = clamp((gh * Math.abs(f) + gf * Math.abs(h)) / (Math.abs(h) + Math.abs(f)) - p.y, -.4, .5); s.gp = clamp(Math.atan2(gh - gf, h - f), -.4, .4); }
+    const q = Math.min(1, (Math.abs(P.lean) - .5) / .6); P.lean -= s.gp * q; P.by += s.gy * q;
+  }
+  const F = s.face; F.eye = P.eye; F.brow = P.brow; F.tilt = P.tilt; F.mouth = P.mouth; F.smile = P.smile;
+  const hide = (m.two || m.flat) && !m.keep && s.w > .35 && !s.stop; if (hide !== s.hid) moveHide(a, s, hide);
+  if (m.fx) while (s.fx < m.fx.length && s.t >= m.fx[s.fx][0]) moveFx(a, m.fx[s.fx++][1]);
+  if (m.every && s.t >= s.ev && left > .4) { s.ev += m.every[0]; moveFx(a, m.every[1]); }
+  s.dirty = true; return s.w * s.w * (3 - 2 * s.w);
+}
+function moveArms(a, s, w, k, l, r, lz, rz) { // плечи и предмет в руке, у левши — зеркально
+  const h = a.hs, P = MP, sh = s.sh;
+  Moves.slerp(qMix, Moves.qe(qBase, l, 0, lz), P.qL, w); a.arms[0].quaternion.slerp(mvQ.set(qMix[0], qMix[1] * h, qMix[2] * h, qMix[3]), k);
+  Moves.slerp(qMix, Moves.qe(qBase, r, 0, rz), P.qR, w); a.arms[1].quaternion.slerp(mvQ.set(qMix[0], qMix[1] * h, qMix[2] * h, qMix[3]), k);
+  for (let i = 0; i < 3; i++) { sh[i] += (P.sL[i] * w - sh[i]) * k; sh[3 + i] += (P.sR[i] * w - sh[3 + i]) * k; }
+  const p0 = a.arms[0].scale, p1 = a.arms[1].scale; p0.y += (1 + (P.stL - 1) * w - p0.y) * k; p1.y += (1 + (P.stR - 1) * w - p1.y) * k;
+  a.arms[0].position.set((sh[0] - a.armX) * h, a.armY + sh[1], sh[2]); a.arms[1].position.set((sh[3] + a.armX) * h, a.armY + sh[4], sh[5]);
+  mvQ.set(P.qT[0], P.qT[1] * h, P.qT[2] * h, P.qT[3]).slerp(IDQ, 1 - w); a.toolG.quaternion.slerp(mvQ, k); a.handG.quaternion.copy(a.toolG.quaternion);
+}
+// искры и звуки движений: немного и вовремя
+const FX_G = (n, ch, colors, o) => ({ kind: 'g', ch, colors, n, sp: .6, up: 1, g: 0, life: 1.2, size: .3, ...o });
+const MOVE_FX = { // [вверх, вперёд, частицы, звук]
+  hearts: [1.9, .3, FX_G(3, '♥', ['#ff5d8f', '#ff8fb8'], { up: 1.1, life: 1.6, size: .42 })], ha: [2.1, .2, FX_G(2, 'ха', ['#ffd166'], { up: .9, size: .42, life: 1.1 })], clap: [1.25, .6, FX_G(3, '✦', ['#ffffff', '#ffe9a8'], { sp: 1.1, up: .8, life: .5, size: .22 }), 'cushion'],
+  tear: [1.5, .4, FX_G(2, '•', ['#7ad4ff', '#bfeaff'], { sp: .9, up: 1.1, g: 6, life: .7, size: .24 })], mad: [2.15, 0, FX_G(3, '✹', ['#ff5a4a', '#ff9a5a'], { sp: .9, up: .8, life: .8, size: .34 })], stomp: [.1, 0, FX_G(4, '•', ['#d8c8a8', '#ffffff'], { sp: 1.6, up: .8, g: 4, life: .45, size: .3 }), 'land'],
+  note: [1.9, 0, FX_G(1, '♪', ['#ffd166', '#b57bff', '#7af0ff'], { sp: .9, up: .9, life: 1.3, size: .4 })], what: [2.25, 0, FX_G(1, '?', ['#ffffff'], { sp: .1, up: .5, size: .55 })], dots: [2.2, 0, FX_G(3, '•', ['#ffffff'], { sp: .35, up: .5, life: 1.3, size: .34 })], idea: [2.3, 0, FX_G(1, '!', ['#ffd166'], { sp: .05, up: .5, life: 1, size: .62 }), 'pop'],
+  zzz: [2.1, .1, FX_G(2, 'z', ['#d8e4ff'], { sp: .4, up: .6, g: -.2, life: 1.7, size: .4 })], slap: [1.6, .5, FX_G(3, '✦', ['#ffffff'], { sp: 1, up: .6, life: .4, size: .24 }), 'cushion'], spit: [1.45, .6, FX_G(8, '•', ['#bfeaff', '#ffffff'], { sp: 1.6, up: .7, g: 4, life: .5, size: .22 }), 'pop'],
+  puff: [.1, 0, FX_G(6, '•', ['#e8dcc4', '#ffffff'], { sp: 1.7, up: .7, g: 2, life: .5, size: .34 }), 'land'], conf: [2.3, 0, { n: 18, sp: 2.4, up: 4, g: 6, life: 1.7 }, 'pop'], stars: [2.4, 0, FX_G(9, '★', ['#ffd166', '#ffffff', '#ff8fc8'], { sp: 2.6, up: 2, g: 3, life: 1, size: .36 }), 'whoosh'],
+  shine: [1.7, .3, FX_G(3, '✦', ['#ffffff', '#ffe9a8'], { sp: .8, up: .7, life: .6, size: .34 })], calm: [.9, 0, FX_G(3, '✦', ['#c8a8ff', '#a8f0ff'], { sp: 1.2, up: .6, g: -.2, life: 1.8, size: .22 })], cluck: [2.05, .2, FX_G(1, '♪', ['#ffd166'], { sp: .5, up: .8, size: .36 })], brr: [2.1, 0, FX_G(2, '•', ['#8fd07a', '#5a9a4a'], { sp: .6, up: .8, life: 1, size: .36 })],
+  soil: [.1, .6, FX_G(5, '•', ['#8a5a32', '#6a4a2a'], { sp: 1, up: 1.6, g: 8, life: .45, size: .26 })], spark: [.95, .75, FX_G(4, '✦', ['#ffe08a', '#ffffff'], { sp: 1.4, up: 1.2, g: 5, life: .35, size: .2 }), 'place'], crumb: [1.4, .5, FX_G(3, '•', ['#ffd166', '#e8b07a'], { sp: .6, up: .7, g: 6, life: .45, size: .2 })], steam: [1.1, .7, FX_G(2, '•', ['#ffffff', '#e8eef4'], { sp: .2, up: .9, g: -.4, life: 1.1, size: .42 })],
+  slam: [.1, 1.2, FX_G(10, '•', ['#d8c8a8', '#ffffff', '#b8a888'], { sp: 3, up: 1.6, g: 6, life: .55, size: .4 }), 'thud'], magic: [1.3, 1, FX_G(5, '✦', ['#bff0ff', '#e8c8ff', '#ffffff'], { sp: 1.2, up: .7, life: .5, size: .26 })]
+};
+MOVE_FX.hi = [1.95, .1, FX_G(2, '✦', ['#ffe9a8', '#ffffff'], { sp: .9, up: .6, life: .7, size: .24 })];
+function moveFx(a, k) {
+  if (a.quiet) return; // фигурка для картинки
+  const p = a.g.position, ry = a.g.rotation.y; if (a !== me && me && Math.hypot(p.x - me.g.position.x, p.z - me.g.position.z) > 45) return;
+  if (k === 'coin') { const c = glyph('●', '#ffcf4a', .26), T = .88; c.position.set(p.x + Math.sin(ry) * .45 - Math.cos(ry) * .3 * -a.hs, p.y + 1.25, p.z + Math.cos(ry) * .45 + Math.sin(ry) * .3 * -a.hs); scene.add(c); parts.push({ m: c, vx: 0, vy: 9 * T / 2, vz: 0, g: 9, life: T, t: 0, spin: 0 }); sfx('coin', p); return; }
+  const f = MOVE_FX[k]; if (!f) return; const up = Math.abs(a.body.rotation.x) > 1 && f[0] > 1 ? .7 : f[0]; burst(p.x + Math.sin(ry) * f[1], p.y + up, p.z + Math.cos(ry) * f[1], f[2]); if (f[3]) sfx(f[3], p);
+}
 function restAvatar(a, on) {
-  a.sleep = !!on; a.sleepT = 0;
+  a.sleep = !!on; a.sleepT = 0; dropMove(a);
   a.sit = a.wasAir = false; a.emoteT = a.emote = a.spd = a.squash = a.mv = a.vy = a.kx = a.kz = 0;
   a.lx = a.lpx = a.g.position.x; a.lz = a.lpz = a.g.position.z;
   a.body.position.set(0, 0, 0); a.body.rotation.set(0, 0, 0); a.body.scale.setScalar(1);
@@ -3599,11 +3690,12 @@ function sleepPose(a, dt) {
 // Вид от первого лица: своё тело, руки, ноги и предмет видны, голова и всё, что у самых глаз, — на слое 1 (только в тени).
 const fpV = new THREE.Vector3(), fpC = new THREE.Vector3(), fpS = {};
 function fpBody() {
-  const on = fp && !me.sleep, car = me.inVehiclePose, b = me.body, tool = on && !car && !me.riding && !!me.hand && !FP_BOTH.has(me.hand) && me.emoteT <= 0;
-  const all = on && (me.propK >= 0 || (!car && (Math.abs(b.rotation.x) > .5 || Math.abs(b.rotation.y) > .5 || (me.emoteT > 0 && me.emote === 24)))); // плывём, лежим, крутимся — тело закрыло бы обзор
+  const on = fp && !me.sleep, car = me.inVehiclePose, b = me.body, tool = on && !car && !me.riding && !!me.hand && !FP_BOTH.has(me.hand) && (me.emoteT <= 0 || !!me.mo?.m?.act);
+  const all = on && (me.propK >= 0 || (!car && ((me.emoteT > 0 && !!me.mo?.m && !me.mo.m.up && !me.mo.m.act) || Math.abs(b.rotation.x) > .5 || Math.abs(b.rotation.y) > .5 )) && !(me.emoteT > 0 && me.mo?.m?.act && !me.mo.m.flat && !me.mo.m.air)); // плывём, лежим, крутимся — тело закрыло бы обзор
   if (!me.sleep) {
-    if (!car) b.position.z = on ? .07 - Math.sin(b.rotation.x) * 1.15 : 0;
-    const arm = me.arms[1]; q = tool ? clamp(1 + fpPitch, .3, 1) : 0; arm.position.z = q * .62; arm.position.y = 1.08 + q * .2; // рука с предметом перед глазами; смотришь вниз — возвращается к плечу
+    if (!car) b.position.z = on ? .07 - Math.sin(b.rotation.x) * 1.15 : me.bz || 0;
+    const arm = me.arms[1]; q = tool ? clamp(1 + fpPitch, .3, 1) : 0; me.fq = (me.fq || 0) + (q - (me.fq || 0)) * .3; arm.position.z = me.fq * .62 + (me.mo?.sh[5] || 0); const up = on && !car && me.mo?.m?.act && !me.mo.stop ? .3 * clamp(1 + fpPitch, .3, 1) : 0; me.fh = (me.fh || 0) + (up - (me.fh || 0)) * .3; if (me.fh < .002) me.fh = 0;
+    arm.position.y = me.armY + me.fq * .2 + me.fh + (me.mo?.sh[4] || 0); me.arms[0].position.y = me.armY + me.fh + (me.mo?.sh[1] || 0); // удар идёт перед глазами, а не под нижней панелью; рука с предметом перед глазами; смотришь вниз — возвращается к плечу
   }
   if (!on && !fpS.on) return;
   if (fpS.on === on && fpS.all === all && fpS.hand === me.hand && ++fpS.n < 15) return;
@@ -3619,14 +3711,18 @@ function fpBody() {
 }
 const FP_BOTH = new Set(['skate', 'sled', 'boat', 'pogo', 'hotair', 'parachute', 'guitar', 'drum', 'flute', 'harp', 'chimes', 'pipes', 'xylo', 'kite']);
 // Мимика: говорит, смеётся, пугается в прыжке, морщится от удара, грустит при малом здоровье.
-const FACE_FUN = new Set([1, 2, 5, 11, 17, 21, 23, 32, 34, 37]);
 function stepFace(a, dt, now) {
   const hm = a.hd.children[0], on = a.skin < 12 && hm.visible && a.eyes.visible && a.eyes.scale.x === 1 && a.eyes.position.z < .36; a.face.visible = on; if (!on) return;
-  const hurt = a.flash > 0, talk = a.bubbleT > 0 && a.bubble, fun = a.emoteT > 0 && FACE_FUN.has(a.emote), sad = a === me && hp < 30, far = a.wasAir && a.vy < -6;
-  const o = hurt ? .8 : far ? 1.05 : talk ? .35 + Math.abs(Math.sin(now / 95 + a.seed) * Math.sin(now / 230)) * .8 : fun ? .8 : 0;
+  const hurt = a.flash > 0, talk = a.bubbleT > 0 && a.bubble, mw = a.mo && a.mo.m ? a.mo.w : 0, F = a.mo?.face, sad = a === me && hp < 30, far = a.wasAir && a.vy < -6;
+  if (mw > .02 && !hurt) { // лицо движения
+    const m = F.mouth, k = Math.min(1, dt * 18), low = F.smile < 0; a.mouth.visible = m > .12; a.smile.visible = !a.mouth.visible; a.smile.rotation.z = low ? Math.PI : 0; a.smile.position.y = low ? -.165 : -.075;
+    if (a.mouth.visible) a.mouth.scale.set(low ? .95 : 1.3, m, 1);
+    a.brows.forEach((b, i) => { b.position.y += (.155 + F.brow * mw - b.position.y) * k; b.rotation.z += ((i ? 1 : -1) * F.tilt * mw - b.rotation.z) * k; }); return;
+  }
+  const o = hurt ? .8 : far ? 1.05 : talk ? .35 + Math.abs(Math.sin(now / 95 + a.seed) * Math.sin(now / 230)) * .8 : 0;
   a.mouth.visible = o > 0; a.smile.visible = !o; a.smile.rotation.z = sad ? Math.PI : 0; a.smile.position.y = sad ? -.165 : -.075;
-  if (o) a.mouth.scale.set(fun ? 1.35 : .9, o, 1);
-  const up = far || fun ? .035 : hurt ? -.02 : 0, tilt = hurt ? .5 : sad ? -.4 : 0, k = Math.min(1, dt * 12);
+  if (o) a.mouth.scale.set(.9, o, 1);
+  const up = far ? .035 : hurt ? -.02 : 0, tilt = hurt ? .5 : sad ? -.4 : 0, k = Math.min(1, dt * 12);
   a.brows.forEach((b, i) => { const q = i ? 1 : -1; b.position.y += (.155 + up - b.position.y) * k; b.rotation.z += (q * tilt - b.rotation.z) * k; });
 }
 function animAvatar(a, dt, now) {
@@ -3648,66 +3744,23 @@ function animAvatar(a, dt, now) {
   let by = moving ? Math.abs(Math.sin(a.phase)) * (.05 + run * .08) : Math.sin(now / 600 + a.seed) * .012, lean = moving ? .05 + run * .18 : 0, sway = moving ? Math.sin(a.phase) * .05 : 0;
   let le = moving ? -.35 - run * .7 : -.12, re = le, lk = 0, rk = 0; // локти (минус — вперёд) и колени (плюс — назад)
   if (moving) { lk = Math.max(0, Math.sin(a.phase + 2.2)) * amp * 1.1; rk = Math.max(0, Math.sin(a.phase + 2.2 + Math.PI)) * amp * 1.1; }
-  let spin = 0, lz = .06, rz = -.06, headX = moving ? Math.sin(a.phase * 2) * .04 : 0, headY = 0;
+  let bx = 0, bz = 0, flip = 0, legLz = 0, legRz = 0, headZ = 0, sq = 0;
+  let spin = 0, lz = -.07, rz = .07, headX = moving ? Math.sin(a.phase * 2) * .04 : 0, headY = 0;
   if (!moving && !air && a !== me) headY = Math.sin(now / 2300 + a.seed) * .4 * (Math.sin(now / 5300 + a.seed) > .2 ? 1 : 0);
-  if (air) { l = -2.6; r = -2.3; legL = -.9; legR = .35; lean = .08; lz = .3; rz = -.3; }
-  if (swim) { l = -2.4 + Math.sin(a.phase) * .9; r = -2.4 - Math.sin(a.phase) * .9; legL = Math.sin(a.phase * 1.3) * .5; legR = -legL; by = -.25 + Math.sin(a.phase * .5) * .05; lean = moving ? .6 : .1; }
-  if (a.sit || a.riding) { by = -.38; legL = legR = -1.5; l = r = -.5; lean = 0; if (a.riding) { legL = legR = -1.2; lz = .2; rz = -.2; l = r = -.9; by = -.3; } }
+  if (air) { l = -2.6; r = -2.3; legL = -.9; legR = .35; lk = .9; rk = .7; lean = .08; lz = -.35; rz = .35; le = re = -.35; }
+  if (swim) { l = -2.4 + Math.sin(a.phase) * .9; r = -2.4 - Math.sin(a.phase) * .9; legL = Math.sin(a.phase * 1.3) * .5; legR = -legL; by = -.25 + Math.sin(a.phase * .5) * .05; lean = moving ? .6 : .1; le = -.25 - Math.max(0, Math.cos(a.phase)) * .6; re = -.25 - Math.max(0, -Math.cos(a.phase)) * .6; lk = rk = .35; }
+  if (a.sit && !a.seat && !a.riding) { // на земле ноги вперёд, на стуле — вниз
+    const ry = a.g.rotation.y, hang = W && groundAt(p.x + Math.sin(ry) * .55, p.z + Math.cos(ry) * .55, p.y) < p.y - .2;
+    by = -.2; legL = -1.32 - Math.sin(now / 700 + a.seed) * .04; legR = -1.32; lk = rk = hang ? 1.2 : .12; l = r = hang ? -.75 : .35; le = re = hang ? -.35 : -.1; lz = hang ? .05 : -.3; rz = -lz; lean = hang ? 0 : -.1;
+  } else if (a.sit || a.riding) { by = -.38; legL = legR = -1.5; l = r = -.5; lean = 0; if (a.riding) { legL = legR = -1.2; lz = .2; rz = -.2; l = r = -.9; by = -.3; } }
   if (a.role === 8 && !(a.emoteT > 0) && !a.riding) { l = -1.5 + Math.sin(a.phase) * .15; r = -1.5 - Math.sin(a.phase) * .15; lz = .05; rz = -.05; headX = .25; sway += Math.sin(now / 400 + a.seed) * .06; }
-  if (a.cuffedBy) { l = r = .75; lz = -.25; rz = .25; }
-  if (a.fish) { const f = a.fish, c = Math.min(1, f.cast); r = c < .35 ? -1.2 - c / .35 * 1.6 : -2.8 + Math.min(1, (c - .35) / .3) * 1.6; l = -.3; if (f.bite) { r += Math.sin(now / 45) * .12; l = -.9; lean = -.12; } }
-  else if (a.hand === 'guitar') { l = -1.65; r = -1.18; lz = .08; rz = -.37; }
+  if (a.cuffedBy) { l = r = .75; lz = .25; rz = -.25; le = re = -.2; }
+  if (a.fish) { const f = a.fish, w = f.bite ? 'fishbite' : f.cast < 1.5 ? 'castrod' : 'fishwait', c = a.mo?.m; if (!c || (c.fish && c.name !== w)) playMove(a, w); }
+  else if (a.mo?.m?.fish) a.mo.stop = true;
+  if (a.hand === 'guitar') { l = -1.65; r = -1.18; lz = .08; rz = -.37; }
   else if (a.hand === 'umbrella') { r = -1.28; rz = -.03; }
-  else if (a.hand && a.hand !== 'skate' && a.hand !== 'guitar') r = Math.min(r, -.35);
-  if (a.hand === 'skate' && moving && !air) { legL = legR = 0; l = r = -.3; lz = .6; rz = -.6; lean = .1; by = 0; sway = Math.sin(now / 400) * .06; }
-  if (a.emoteT > 0) {
-    a.emoteT -= dt; const t = a.emoteT, e = a.emote;
-    if (e === 1) { r = -2.7 + Math.sin(now / 90) * .35; rz = -.3 + Math.sin(now / 90) * .15; l = -.25; lz = .55; sway = Math.sin(now / 180) * .07; headX = -.1; by = Math.abs(Math.sin(now / 180)) * .04; }
-    if (e === 2) { const b2 = now / 140, sg = Math.floor(now / 560) % 4; by = Math.abs(Math.sin(b2)) * .18; legL = Math.sin(b2) * .5; legR = -legL; sway = Math.sin(b2 / 2) * .12; headX = Math.sin(b2) * .1;
-      if (sg === 0) { l = r = -2.8 + Math.sin(b2) * .3; lz = .4 + Math.sin(b2) * .3; rz = -lz; } else if (sg === 1) { r = -2.9; rz = -.2; l = -.3 + Math.sin(b2) * .2; lz = .5; lean = .1; } else if (sg === 2) { l = -1.4 + Math.sin(b2) * .8; r = -1.4 - Math.sin(b2) * .8; } else { spin = (now % 560) / 560 * 6.283; l = r = -2.6; lz = .3; rz = -.3; } }
-    if (e === 3) { l = r = -2.7; lz = .75; rz = -.75; sway = Math.sin(now / 300) * .08; headX = -.1; }
-    if (e === 5) { l = r = -2.9; lz = .25; rz = -.25; by = .1; }
-    if (e === 6) { l = r = -1.5; lean = .25; }
-    if (e === 7) { r = -2.2; }
-    if (e === 8) { r = -1.6 + Math.sin(t / .4 * Math.PI) * -.6; rz = -.5; lean = .2; }
-    if (e === 9) { const s = Math.abs(Math.sin(now / 140)); l = r = -2.8 + s * 2; lz = .3; rz = -.3; lean = .15 + s * .1; }
-    if (e === 10) { r = -2.2 + Math.abs(Math.sin(now / 150)) * .5; rz = .35; headX = .1; }
-    if (e === 11) { by = -.35; legL = legR = -1.2; l = -1.3 + Math.sin(now / 110) * .3; r = -1.3 - Math.sin(now / 110) * .3; lean = .3; }
-    if (e === 12) { l = r = -1.5; lz = .9; rz = -.9; lean = .1; }
-    if (e === 13) { r = -1.3 + Math.sin(now / 160) * .25; lean = .15; }
-    if (e === 14) { l = r = -1.2 + Math.sin(now / 200) * .15; lean = .1; }
-    if (e === 15) { legR = -1.4; lean = -.1; }
-    if (e === 16) { r = -1.3 + Math.sin(now / 80) * .15; }
-    if (e === 17) { const s = Math.sin(now / 130); l = r = -1 + s * .5; lean = .35 + s * .1; }
-    if (e === 18) { lean = -.2; l = r = -.4; lz = .5; rz = -.5; sway = Math.sin(now / 50) * .12; by = Math.abs(Math.sin(now / 90)) * .08; }
-    if (e === 19) { lean = .8; l = r = .1; }
-    if (e === 20) { l = -1.67; r = -1.1 + Math.sin(now / 60) * .26; lz = .08; rz = -.42; }
-    if (e === 21) { lean = -.25; l = r = -.6; lz = .4; rz = -.4; by = Math.abs(Math.sin(now / 80)) * .1; headX = -.3; }
-    if (e === 22) { lean = .3; l = r = -2.3; lz = .6; rz = -.6; headX = .4; by = Math.sin(now / 120) * .03; }
-    if (e === 23) { l = r = -.3; lz = .5; rz = -.5; legR = Math.abs(Math.sin(now / 90)) * -.8; by = Math.abs(Math.sin(now / 90)) * .06; }
-    if (e === 27) { l = r = -1.35; lz = .15; rz = -.15; lean = .3; sway = Math.sin(now / 45) * .05; by = -.05; }
-    if (e === 28) { const u = clamp(1 - t / 1.4, 0, 1), s2 = Math.sin(u * Math.PI); lean = s2 * 1.05; r = -1.1 * s2; rz = .9 * s2; l = .25 * s2; headX = .2 * s2; }
-    if (e === 29) { const c = Math.abs(Math.sin(now / 85)); l = r = -1.35; lz = -.42 + c * .5; rz = -lz; headX = .05; by = c * .03; }
-    if (e === 30) { lean = 1.45; by = -.58 + Math.abs(Math.sin(now / 320)) * .25; l = r = -1.6 + Math.abs(Math.sin(now / 320)) * .4; lz = .25; rz = -.25; legL = legR = 0; }
-    if (e === 31) { by = .3 + Math.sin(now / 600) * .1; legL = legR = -1.45; l = r = -.45; lz = .9; rz = -.9; headX = .05; lean = 0; }
-    if (e === 32) { const s2 = Math.floor(now / 260) % 4; l = [-1.57, 0, -1.57, -.8][s2]; r = [0, -1.57, -.8, -1.57][s2]; lz = s2 === 2 ? .9 : .1; rz = s2 === 3 ? -.9 : -.1; headY = [.5, -.5, 0, .3][s2]; legL = s2 & 1 ? -.35 : 0; legR = s2 & 1 ? 0 : -.35; by = 0; lean = 0; sway = 0; }
-    if (e === 33) { lean = -1.45; by = -.55; spin = now / 110; legL = Math.sin(now / 90) * 1.2; legR = -legL; l = r = -2.9; lz = .3; rz = -.3; }
-    if (e === 34) { l = r = -.55; lz = .95; rz = -.95; by = .05; headX = -.08; sway = .08; }
-    if (e === 35) { r = -2.05; rz = .6; l = -.5; lz = .55; headX = .18; headY = .3; sway = Math.sin(now / 800) * .03; }
-    if (e === 36) { if (t > 1.8) { l = r = -2.9; lz = .45; rz = -.45; lean = -.2; headX = -.35; } else { lean = .12; headX = .45; l = r = 0; lz = .1; rz = -.1; by = -.03; } }
-    if (e === 37) { const s2 = Math.abs(Math.sin(now / 130)); l = r = -2.95; lz = .5 + s2 * .2; rz = -lz; by = s2 * .38; legL = -s2 * .5; legR = -s2 * .2; }
-    if (e === 38) { r = -2.25; rz = .62; headX = .48; lean = .22; l = -.15; sway = Math.sin(now / 300) * .04; }
-    if (e === 39) { if (t > .55) { lean = -.3; headX = -.45; l = r = -.9; lz = .4; rz = -.4; } else { lean = .45; headX = .5; l = r = -.5; } }
-    if (e === 40) { const s2 = Math.abs(Math.sin(now / 220)); l = r = 0; lz = .25 + 2.7 * s2; rz = -lz; by = s2 * .25; }
-    if (e === 25) { lean = -1.45; by = -.62; l = -2.9; r = -2.9; lz = .3; rz = -.3; legL = legR = 0; }
-    if (e === 26) { r = -2.6 + Math.sin(now / 90) * .9; rz = -.5; lean = .15; }
-  }
-  if (a.act || a.blk) { const q = actPose(a, now, moving); if (q) { l = q.l ?? l; r = q.r ?? r; lz = q.lz ?? lz; rz = q.rz ?? rz; le = q.le ?? le; re = q.re ?? re; lean = q.lean ?? lean; by += q.by || 0; sway += q.sway || 0; spin = q.spin || 0; headX = q.headX ?? headX; headY = q.headY ?? headY; if (!moving || q.legs) { legL = q.legL ?? legL; legR = q.legR ?? legR; lk = q.lk ?? lk; rk = q.rk ?? rk; } } }
-  if (a.emoteT > 0 && FLAT_E.has(a.emote) && W && !a.riding) { // нет места лечь — садимся
-    const ry = a.g.rotation.y, sx = Math.sin(ry), sz = Math.cos(ry), dirs = a.emote === 33 ? [[sx, sz], [-sx, -sz], [sz, -sx], [-sz, sx]] : [lean < 0 ? [-sx, -sz] : [sx, sz]];
-    let room = true; for (const [ux, uz] of dirs) for (const d of [.6, 1.2, 1.8]) if (groundAt(p.x + ux * d, p.z + uz * d, p.y + 1.5) > p.y + .3) room = false;
-    if (!room) { by = -.38; legL = legR = -1.5; l = r = -.5; lz = .3; rz = -.3; lean = 0; spin = 0; }
-  }
+  else if (a.hand && a.hand !== 'skate' && !a.fish) { r = Math.min(r, -.35); re = Math.min(re, -.3); }
+  if (a.hand === 'skate' && moving && !air) { legL = legR = 0; l = r = -.3; lz = -.75; rz = .75; lk = rk = .3; lean = .1; by = 0; sway = Math.sin(now / 400) * .06; }
   if (a.hand === 'boat' && swim) { by = .1; legL = legR = -1.4; lean = 0; }
   if (a.pogo && !a.sit && !a.riding && !swim) {
     const compression = .105 * clamp(1 - (p.y - gy) / .42, 0, 1);
@@ -3716,18 +3769,21 @@ function animAvatar(a, dt, now) {
     legL = legR = -.24; lean = .04; sway = 0;
   }
   if (a === me && fp && a.hand && !a.riding && !a.sit && !FP_BOTH.has(a.hand) && !(a.emoteT > 0) && !a.fish) r = Math.min(r, -1.15) + (moving ? Math.sin(a.phase) * .06 : 0); // предмет держим перед собой
-  const k = Math.min(1, dt * 14);
-  b.position.y += (by - b.position.y) * Math.min(1, dt * 15);
-  if (a.float && !a.riding && !a.sit) by += .35 + Math.sin(now / 450 + a.seed) * .12;
-  b.rotation.x += (lean - b.rotation.x) * Math.min(1, dt * 8); b.rotation.y = spin;
-  { const ry = a.g.rotation.y, w = wrap(ry - (a.lry ?? ry)) / Math.max(dt, 1e-3); a.lry = ry; a.turn += (clamp(moving ? w * sp : 0, -40, 40) - a.turn) * Math.min(1, dt * 7); b.rotation.z = sway - a.turn * .006; stepFace(a, dt, now); } // в повороте тело наклоняется внутрь
-  if (a.emoteT > 0 && a.emote === 24) { const t = 1 - a.emoteT / .9; b.rotation.x = -t * 6.283; b.position.y = Math.sin(t * Math.PI) * 1.4; }
-  if (a.emoteT > 0 && W && !a.riding && !swim) { // не проваливаться в землю и блоки
-    const tl = a.toolBody && a.toolBody.parent ? a.toolBody : null; if (tl) tl.visible = false;
-    a.g.updateMatrixWorld(true); emoBox.setFromObject(b); if (tl) tl.visible = true;
-    if (isFinite(emoBox.min.y)) { const cx = (emoBox.min.x + emoBox.max.x) / 2, cz = (emoBox.min.z + emoBox.max.z) / 2, fl = Math.max(gy, groundAt(cx, cz, p.y + .5), groundAt(emoBox.min.x, emoBox.min.z, p.y + .5), groundAt(emoBox.max.x, emoBox.max.z, p.y + .5)) + .02;
-      if (emoBox.min.y < fl) b.position.y += fl - emoBox.min.y; }
+  if (a.blk) { if (!a.mo?.m || a.mo.stop && a.mo.m.blk) playMove(a, 'block'); } else if (a.mo?.m?.blk) a.mo.stop = true;
+  const mo = a.mo, mw = mo && mo.m ? stepMove(a, mo, dt, now, moving, air, swim) : 0, hs = a.hs;
+  if (mw > 0) { // поза движения поверх обычной: ноги и корпус на ходу остаются за ходьбой
+    const m = mo.m, P = MP, lo = mw * mo.lo, mid = mw * (mo.lo + (1 - mo.lo) * (a.sit || a.riding ? .3 : m.act ? .45 : .3));
+    le += (-P.le - le) * mw; re += (-P.re - re) * mw;
+    legL += (P.legL - legL) * lo; legR += (P.legR - legR) * lo; legLz = P.legLz * lo; legRz = P.legRz * lo; lk += (P.lk - lk) * lo; rk += (P.rk - rk) * lo;
+    bx = P.bx * lo; bz = P.bz * lo; by += (P.by - by) * lo; sq = P.sq * lo; lean += (P.lean - lean) * mid; flip = lo < 1 ? wrap(P.flip) * lo : P.flip; spin = mid < 1 ? wrap(P.spin) * mid : P.spin; sway += (P.sway - sway) * mid + (lo < 1 ? wrap(P.roll) * lo : P.roll);
+    headX += (P.headX - headX) * mw; headY += (P.headY - headY) * mw; headZ = P.headZ * mw;
   }
+  const k = mw > 0 ? Math.min(1, dt * mo.k) : Math.min(1, dt * 14);
+  b.position.y += (by - b.position.y) * (mw > 0 ? k : Math.min(1, dt * 15));
+  a.bz = (a.bz || 0) + (bz - (a.bz || 0)) * k; b.position.z = a.bz; b.position.x += (bx * hs - b.position.x) * k;
+  if (a.float && !a.riding && !a.sit) by += .35 + Math.sin(now / 450 + a.seed) * .12;
+  b.rotation.x = wrap(b.rotation.x + wrap(lean + flip - b.rotation.x) * (mw > 0 ? k : Math.min(1, dt * 8))); b.rotation.y = mw > 0 ? wrap(b.rotation.y + wrap(spin * hs - b.rotation.y) * k) : spin;
+  { const ry = a.g.rotation.y, w = wrap(ry - (a.lry ?? ry)) / Math.max(dt, 1e-3); a.lry = ry; a.turn += (clamp(moving ? w * sp : 0, -40, 40) - a.turn) * Math.min(1, dt * 7); const z = sway * hs - a.turn * .006; b.rotation.z = mw > 0 ? wrap(b.rotation.z + wrap(z - b.rotation.z) * k) : z; stepFace(a, dt, now); } // в повороте тело наклоняется внутрь
   if (a.kite) {
     const ry = a.g.rotation.y, wd = 4 + wCur * 1.6, wx = Math.cos(windA) * wd, wz = Math.sin(windA) * wd, lx = wx * Math.cos(ry) - wz * Math.sin(ry), lzz = wx * Math.sin(ry) + wz * Math.cos(ry);
     kiteV.set(lx + Math.sin(now / 900 + a.seed) * .5, 6 + wCur * .9 + Math.sin(now / 700 + a.seed) * .5, lzz); a.kite.position.lerp(kiteV, Math.min(1, dt * 2));
@@ -3748,15 +3804,21 @@ function animAvatar(a, dt, now) {
   for (const s of a.spins) s.o.rotation[s.ax] = s.sway ? Math.sin(now / 900 + a.seed) * s.sway : (now / 1000 * s.v) % 6.283;
   if (a.skinWings) { const f = Math.sin(now / (air ? 90 : 400)) * (air ? .6 : .15); a.skinWings[0].rotation.y = .3 + f; a.skinWings[1].rotation.y = -.3 - f; }
   if (a.wings) { const f = Math.sin(now / (air ? 90 : 400)) * (air ? .6 : .15); a.wings[0].rotation.y = .3 + f; a.wings[1].rotation.y = -.3 - f; }
-  if (a.squash > 0) { a.squash = Math.max(0, a.squash - dt * 1.4); } b.scale.set(1 + a.squash * .5, 1 - a.squash, 1 + a.squash * .5);
-  a.hd.rotation.x += (headX - a.hd.rotation.x) * k; a.hd.rotation.y += (headY - a.hd.rotation.y) * Math.min(1, dt * 3);
-  a.blinkT -= dt; if (a.blinkT < 0) a.blinkT = 2 + Math.random() * 4; a.eyes.scale.y = (a.eyeScaleY || 1) * (a.blinkT < .12 ? .1 : 1);
+  if (a.squash > 0) { a.squash = Math.max(0, a.squash - dt * 1.4); } sq += a.squash; b.scale.set(1 + sq * .5, 1 - sq, 1 + sq * .5);
+  a.hd.rotation.x += (headX - a.hd.rotation.x) * k; a.hd.rotation.y += (headY * hs - a.hd.rotation.y) * (mw > 0 ? k : Math.min(1, dt * 3)); a.hd.rotation.z += (headZ * hs - a.hd.rotation.z) * k;
+  a.blinkT -= dt; if (a.blinkT < 0) a.blinkT = 2 + Math.random() * 4; a.eyes.scale.y = (a.eyeScaleY || 1) * Math.min(a.blinkT < .12 ? .1 : 2, mw > 0 ? 1 + (mo.face.eye - 1) * mw : 1);
   a.torso.scale.set(a.tS.x, a.tS.y * (1 + Math.sin(now / 700 + a.seed) * .02), a.tS.z);
-  a.arms[0].rotation.x += (l - a.arms[0].rotation.x) * k; a.arms[1].rotation.x += (r - a.arms[1].rotation.x) * k;
-  a.arms[0].rotation.z += (lz * a.hs - a.arms[0].rotation.z) * k; a.arms[1].rotation.z += (rz * a.hs - a.arms[1].rotation.z) * k;
+  if (mw > 0) moveArms(a, mo, mw, k, l, r, lz, rz);
+  else {
+    if (mo && mo.dirty) moveClean(a, mo);
+    a.arms[0].rotation.x += (l - a.arms[0].rotation.x) * k; a.arms[1].rotation.x += (r - a.arms[1].rotation.x) * k;
+    a.arms[0].rotation.z += (lz * hs - a.arms[0].rotation.z) * k; a.arms[1].rotation.z += (rz * hs - a.arms[1].rotation.z) * k; a.arms[0].rotation.y *= 1 - k; a.arms[1].rotation.y *= 1 - k;
+  }
   a.elbows[0].rotation.x += (le - a.elbows[0].rotation.x) * k; a.elbows[1].rotation.x += (re - a.elbows[1].rotation.x) * k;
-  a.knees[0].rotation.x += (lk - a.knees[0].rotation.x) * k; a.knees[1].rotation.x += (rk - a.knees[1].rotation.x) * k;
-  a.legs[0].rotation.x += (legL - a.legs[0].rotation.x) * k; a.legs[1].rotation.x += (legR - a.legs[1].rotation.x) * k;
+  { // левая нога по счёту позы — та, что под рукой без предмета
+    const i = hs > 0 ? 0 : 1, L = a.legs[i], R = a.legs[1 - i], kl = a.knees[i], kr = a.knees[1 - i];
+    kl.rotation.x += (lk - kl.rotation.x) * k; kr.rotation.x += (rk - kr.rotation.x) * k; L.rotation.x += (legL - L.rotation.x) * k; R.rotation.x += (legR - R.rotation.x) * k; L.rotation.z += (legLz * hs - L.rotation.z) * k; R.rotation.z += (legRz * hs - R.rotation.z) * k;
+  }
   if (a.flash > 0) { a.flash -= dt; a.mB.emissive.setRGB(Math.max(0, a.flash) * 2.5, 0, 0); } else a.mB.emissive.set(a.baseEm);
   if (a.rainbow) { a.mB.color.setHSL((now / 3000 + a.seed) % 1, .75, .6); a.mL.color.setHSL((now / 3000 + a.seed + .15) % 1, .7, .75); a.mD.color.setHSL((now / 3000 + a.seed + .3) % 1, .7, .45); }
   if (a.bubble) { a.bubbleT -= dt; if (a.bubbleT <= 0) { dropSprite(a.bubble); a.bubble = null; } }
@@ -3827,7 +3889,7 @@ function stepFish(a, p, now) {
   f.cast = Math.min(1.5, f.cast + dt * 1.6);
   rodTipPos(a, p, _tip);
   // заброс: поплавок летит дугой от кончика удочки
-  const fly = clamp((f.cast - .35) / .55, 0, 1), bob = f.bob.position;
+  const fly = clamp((f.cast - .55) / .55, 0, 1), bob = f.bob.position;
   if (fly < 1) {
     bob.set(_tip.x + (f.x - _tip.x) * fly, _tip.y + (f.wy - _tip.y) * fly + Math.sin(fly * Math.PI) * 1.8, _tip.z + (f.z - _tip.z) * fly);
     f.bob.rotation.set(fly * 9, 0, 0);
@@ -4805,7 +4867,7 @@ const SND_MSG = {
   fx: m => { if (m.k === 'cure') sfx('heal', m); if (m.k === 'dust') sfx('dig', m); if (m.k === 'ole') sfx('levelup'); },
 };
 const NET_SND = { chop: 'chop', mine: 'mine', ore: 'mine', shake: 'rustle', eat: 'eat', door: 'door', cook: 'crackle', recipe: 'crackle', harvest: 'rustle', warm: 'crackle', milk: 'pop', shear: 'rustle', egg: 'pop', hit: 'hit', kick: 'hit', firework: 'whoosh', buy: 'coin', buyacc: 'coin', craft: 'place', equip: 'click', plantc: 'dig' };
-function netSound(o) { if (!SND.ctx) return; const k = o.t === 'act' ? o.a : o.t; if (NET_SND[k]) sfx(NET_SND[k]); }
+function netSound(o) { if (!SND.ctx) return; const k = o.t === 'act' ? o.a : o.t; if (NET_SND[k]) onHit(k === 'chop' || k === 'mine' || k === 'ore' ? me : null, () => sfx(NET_SND[k])); }
 const chestGeo = new THREE.BoxGeometry(.9, .55, .6), lidGeo = new THREE.BoxGeometry(.92, .2, .62), chestM = lam(0x9a5a2a), chestGold = new THREE.MeshPhongMaterial({ color: 0xffc93c, emissive: 0x553300 });
 function addChest(c) {
   if (chests.has(c.id)) return;
@@ -4848,9 +4910,10 @@ $('resourceDrop').onclick = () => {
 };
 // Быстрый доступ. На устройстве хранится только порядок ячеек.
 let dockMode='items', pinSlot=-1, pins=[], lastPortrait='', lastRow='';
-const emojiById=new Map(EMOS.map(([id],i)=>[id,['👋','💃','💖','🪑','😂','🌿','🙇','👏','🤷','😢','😠','🤔','🥱','🤦','🤸','💪','✌️','🤧','🚩','🤖','🏃','🧘','🕺'][i]||'🙂']));
+const EMOJI={1:'👋',2:'💃',3:'💖',4:'🪑',21:'😂',22:'😢',23:'😠',24:'🤸',25:'🌿',26:'🚩',28:'🙇',29:'👏',30:'💪',31:'🧘',32:'🤖',33:'🕺',34:'🤷',35:'🤔',36:'🥱',37:'✌️',38:'🤦',39:'🤧',40:'🏃',41:'🌊',42:'⏱️',43:'👟',44:'🐤',45:'🎸',46:'🫡',47:'🏋️',48:'🤣',49:'🪽',50:'🧟',51:'🔭',52:'🪙',53:'🏆',54:'🖐️',55:'🤫',56:'🪩',57:'🫴',58:'🙅',59:'🎡'};
+const emojiById=new Map(EMOS.map(([id])=>[id,EMOJI[id]||'🙂']));
 const emoteById=new Map(EMOS.map(entry=>[entry[0],entry]));
-const defaultEmotes=EMOS.slice(0,8).map(([id])=>id);
+const defaultEmotes=[1,2,3,4,21,25,28,29];
 let emoteSlots=defaultEmotes.slice(),emoEdit=-1,blockEdit=-1;
 function loadShortcuts(){
   function read(suffix,defaults,valid,legacy){
@@ -4893,36 +4956,76 @@ function shortcutStrip(isEmote){
   hint.textContent=sel<0?tr('Для замены нажми на ячейку, затем выбери ниже'):
     tr(isEmote?'Выбери эмоцию для ячейки':'Выбери блок для ячейки')+' '+(sel+1);
 }
+// Меню эмоций: разделы и плитки с фигуркой самого героя. Фигурки рисуются по одной за кадр и только пока меню открыто.
+const EMO_TABS=['Частые','Привет','Танцы','Чувства','Шутки'],EMO_N=112;
+// в какой момент движение узнаётся лучше всего (секунды)
+const EMO_AT={1:.75,2:2.2,3:.9,21:.9,22:1.2,23:.7,24:.47,25:3,26:1.1,28:.95,29:.95,30:.8,31:3,32:2.7,33:1.9,34:.8,35:1,36:1.1,37:.6,38:.9,39:.9,40:1.5,41:1.6,42:2.4,43:.8,44:.7,45:2.9,46:.9,47:.9,48:1.9,49:3,50:1.3,51:1.3,52:.7,53:.65,54:1,55:1.3,56:.8,57:.7,58:.65,59:.45};
+const emoPics=new Map();let emoTab=0,emoRecent=[],emoDoll=null,emoSig='',emoRaf=0,emoQ=[];
+const emoLook=()=>JSON.stringify([me.skin,me.worn,myHat,me.role,me.color,me.hs]);
 function openEmotes(slot=-1){
   if(!me||me.sleep)return;
   if(document.pointerLockElement)document.exitPointerLock();
   closeMenu();emoEdit=Number.isInteger(slot)?slot:-1;
+  try{const r=JSON.parse(localStorage.getItem(pinKey()+'-emoused'));if(Array.isArray(r))emoRecent=r.filter(id=>emoteById.has(id)).slice(0,10);}catch{}
+  if(emoLook()!==emoSig){emoSig=emoLook();emoPics.clear();emoDrop();}
   $('emotePicker').hidden=false;
   renderEmotes();
   $('emoList').scrollTop=0;
 }
+function emoUsed(id){
+  emoRecent=[id,...emoRecent.filter(v=>v!==id)].slice(0,10);
+  try{localStorage.setItem(pinKey()+'-emoused',JSON.stringify(emoRecent));}catch{}
+}
+function emoteList(){
+  if(emoTab)return EMOS.filter(e=>e[3]===emoTab-1);
+  const ids=[...new Set([...emoRecent,...emoteSlots,...defaultEmotes])].slice(0,18);
+  return ids.map(id=>emoteById.get(id)).filter(e=>e[2]<=myLvl);
+}
+function setEmoTab(i){emoTab=(i+EMO_TABS.length)%EMO_TABS.length;renderEmotes();$('emoList').scrollTop=0;}
 function renderEmotes(){
   if($('emotePicker').hidden)return;
   $('emoLevel').textContent=tr('Уровень')+' '+myLvl;
   shortcutStrip(true);
-  const el=$('emoList');el.replaceChildren();
-  EMOS.forEach(([id,n,lv],i)=>{
-    const b=labelNode('button','');b.type='button';b.disabled=lv>myLvl;
-    b.append(labelNode('span',emojiById.get(id)),labelNode('strong',tr(n)));
+  const tabs=$('emoTabs');
+  if(!tabs.children.length)EMO_TABS.forEach((n,i)=>{const b=labelNode('button',tr(n));b.type='button';b.onclick=()=>setEmoTab(i);tabs.append(b);});
+  [...tabs.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===emoTab));
+  const el=$('emoList');el.replaceChildren();emoQ=[];
+  emoteList().forEach(([id,n,lv],i)=>{
+    const b=labelNode('button',''),pic=labelNode('span',emojiById.get(id)),lock=lv>myLvl;b.type='button';b.disabled=lock;
+    b.append(pic,labelNode('strong',tr(n)));
     const at=emoteSlots.indexOf(id);
     if(at>=0)b.append(labelNode('small','◆ '+(at+1)));
-    if(lv>myLvl)b.append(labelNode('small','🔒 '+tr('Уровень')+' '+lv));
+    if(lock)b.append(labelNode('small','🔒 '+tr('Уровень')+' '+lv));
     if(i<10)b.append(labelNode('kbd',(i+1)%10));
     b.onclick=()=>{
-      if(lv>myLvl)return;
+      if(lock)return;
       if(emoEdit>=0){
         replaceShortcut(emoteSlots,emoEdit,id);emoEdit=-1;lastRow='';
         showBelt('emotes');
-      }else doEmote(id);
+      }else{emoUsed(id);doEmote(id);}
       $('emotePicker').hidden=true;
     };
+    if(emoPics.has(id))showIcon(pic,emoPics.get(id));else emoQ.push([id,pic]);
     el.append(b);
   });
+  if(emoQ.length&&!emoRaf)emoRaf=requestAnimationFrame(emoStep);
+}
+function emoStep(){
+  emoRaf=0;
+  if(!me||$('emotePicker').hidden){emoQ=[];emoDrop();return;}
+  const q=emoQ.shift();if(!q){emoDrop();return;}
+  if(!emoDoll)emoDoll=previewAvatar(me.skin,me.worn,true); // первый кадр — только сборка фигурки
+  else try{const cv=document.createElement('canvas');emoPose(emoDoll,q[0]);if(renderModel(emoDoll.g,cv,EMO_N,true)){emoPics.set(q[0],cv);if(q[1].isConnected)showIcon(q[1],cv);}q[2]=1;}catch(e){q[2]=1;console.warn(e);}
+  if(!q[2])emoQ.unshift(q);
+  emoRaf=requestAnimationFrame(emoStep);
+}
+function emoDrop(){if(emoDoll){disposeModel(emoDoll.g);emoDoll=null;}}
+function emoPose(a,id){
+  a.quiet=true;dropMove(a);a.sit=id===4;a.g.position.set(0,0,0);a.g.rotation.set(0,0,0);let now=1000;
+  for(let i=0;i<12;i++)animAvatar(a,.05,now+=50);
+  if(id!==4){playMove(a,id);const T=EMO_AT[id]||.8;for(let t=0;t<T;t+=1/30)animAvatar(a,1/30,now+=33);}
+  a.eyes.scale.y=Math.max(a.eyes.scale.y,.1);a.tag&&(a.tag.visible=false);
+  a.g.rotation.set(.1,id===25||id===48?-.95:-.42,0);
 }
 
 const pinKey=()=> 'isle-belt-'+(sessName||me.name||'').toLowerCase();
@@ -5006,7 +5109,7 @@ function drawBelt(){
     const b=labelNode('button','','cell face');b.type='button';b.title=tr(n);b.disabled=myLvl<lv;
     b.setAttribute('aria-label',b.title);b.append(labelNode('b',i+1,'kn'),labelNode('span',emojiById.get(id)),labelNode('small',tr(id===25?'Лечь':id===29?'Хлопать':n)));
     b.oncontextmenu=e=>{e.preventDefault();openEmotes(i);};
-    b.onclick=()=>{closeMenu();doEmote(id);};row.append(b);
+    b.onclick=()=>{closeMenu();emoUsed(id);doEmote(id);};row.append(b);
   });
 }
 function drawDoll(){
@@ -5316,7 +5419,7 @@ const handlers = {
   },
   chat(m) { addLog(m); const a = avatarById(m.id); if (a) { window.__rawText = !!m.id; say(a, m.text); window.__rawText = false; } },
   emote(m) { const a = others.get(m.id); if (a) emote(a, m.e); },
-  anim(m) { const a = avatarById(m.id); if (a) emote(a, m.e); },
+  anim(m) { const a = avatarById(m.id); if (a) srvMove(a, m.e, m); },
   'gem+'(m) { addGem(m.g); },
   'gem-'(m) { const g = gemMeshes.get(m.id); if (g) { if (m.by) burst(g.position.x, g.position.y, g.position.z, { kind: 'g', ch: '✦', colors: ['#7af0ff'], n: 8, sp: 2, up: 3, g: 6, life: .9 }); scene.remove(g); gemMeshes.delete(m.id); } },
   gemhit(m) { const g = gemMeshes.get(m.id); if (!g) return; const p = g.position; g.userData.h = m.h; g.scale.setScalar(.7 + m.h * .03); burst(p.x, p.y + .6, p.z, { kind: 'g', ch: '•', colors: ['#7af0ff', '#d8fbff'], n: 7, sp: 2.2, up: 2.5, g: 9, life: .6, size: .3 }); sfx('mine', p); },
@@ -5402,11 +5505,11 @@ const handlers = {
   },
   pair(m) {
     const a = avatarById(m.a), b = avatarById(m.b); if (!a || !b) return;
-    const e = { hug: 12, dance: 2, handshake: 16, give: 7, tickle: 13, selfie: 1, bow: 19, cake: 7, pillow: 26, rps: 8, arm: 27, teach: 35, joke: 21, bouquet: 7 }[m.k];
+    const e = { hug: 12, dance: 2, handshake: 16, give: 79, tickle: 74, selfie: 1, bow: 19, cake: 79, pillow: 6, rps: 68, arm: 27, teach: 35, joke: 21, bouquet: 79 }[m.k];
     emote(a, e); if (!['give', 'tickle', 'cake', 'pillow', 'bouquet', 'teach'].includes(m.k)) emote(b, e);
     if (m.k === 'arm') setTimeout(() => { const w = avatarById(m.w); if (w) emote(w, 37); }, 1900);
     if (m.k === 'bouquet') { emote(b, 3); const q2 = b.g.position; burst(q2.x, q2.y + 1.8, q2.z, { kind: 'g', ch: '✿', colors: ['#ff8fc8', '#ffd166', '#ffffff', '#b57bff'], n: 12, sp: 1.2, up: 2, g: 2, life: 1.6, size: .4 }); }
-    if (m.k === 'teach') { emote(b, 10); const q2 = b.g.position; burst(q2.x, q2.y + 2.2, q2.z, { kind: 'g', ch: '★', colors: ['#ffd166', '#7af0ff'], n: 8, sp: 1, up: 1.5, g: 0, life: 1.4 }); }
+    if (m.k === 'teach') { emote(b, 29); const q2 = b.g.position; burst(q2.x, q2.y + 2.2, q2.z, { kind: 'g', ch: '★', colors: ['#ffd166', '#7af0ff'], n: 8, sp: 1, up: 1.5, g: 0, life: 1.4 }); }
     const q = b.g.position;
     if (m.k === 'tickle') { emote(b, 18); floatAt(q.x, q.y + 2.6, q.z, 'Ха-ха-ха!', '#ffd166'); }
     if (m.k === 'selfie') { const pp = a.g.position; burst((pp.x + q.x) / 2, Math.max(pp.y, q.y) + 2.4, (pp.z + q.z) / 2, { kind: 'g', ch: '✶', colors: ['#ffffff'], n: 12, sp: 3, up: 1, g: 0, life: .5 }); if (a === me || b === me) { const t = $('tint'); t.style.transition = 'none'; t.style.background = '#fff'; t.style.opacity = .9; setTimeout(() => { t.style.transition = 'opacity 1s'; t.style.opacity = 0; }, 80); toast('Щёлк! Фото с ' + (a === me ? b : a).name); } }
@@ -5423,7 +5526,7 @@ const handlers = {
   goal(m) { setScore(m.score); burst(m.x, 2, m.z, { n: 60, sp: 6, up: 9, g: 12, life: 2.2 }); banner('ГОЛ!', (m.team ? 'Бирюзовые' : 'Розовые') + (m.by ? ' · удар: ' + m.by : '')); },
   push(m) { const a = avatarById(m.a), b = avatarById(m.b); if (a) emote(a, 6); if (b === me) { me.kx = m.dx * 11; me.kz = m.dz * 11; me.vy = Math.max(me.vy, 5); toast('Тебя толкнули: ' + nameOf(m.a)); } },
   gift(m) {
-    const a = avatarById(m.a), b = avatarById(m.b); if (a && b) { emote(a, 7); const q = b.g.position; burst(q.x, q.y + 2, q.z, { kind: 'g', ch: '◆', colors: ['#7af0ff'], n: 6, sp: 1, up: 2, g: 2, life: 1.2 }); }
+    const a = avatarById(m.a), b = avatarById(m.b); if (a && b) { emote(a, 79); const q = b.g.position; burst(q.x, q.y + 2, q.z, { kind: 'g', ch: '◆', colors: ['#7af0ff'], n: 6, sp: 1, up: 2, g: 2, life: 1.2 }); }
     if (b === me) toast('Подарок от ' + nameOf(m.a) + ': кристалл'); if (a === me) toast('Кристалл подарен: ' + nameOf(m.b));
   },
   role(m) { const a = avatarById(m.id); if (a) { a.role = m.r; restyle(a); } if (m.id === myId) toast('Теперь ты: ' + ROLES[m.r].n.toLowerCase()); },
@@ -5468,19 +5571,19 @@ const handlers = {
   proj(m) { addProj(m); },
   splat(m) { endProj(m, false); },
   hit(m) { endProj(m, true); const b = avatarById(m.id); if (b) { if (m.o) floatAt(b.g.position.x, b.g.position.y + 3, b.g.position.z, 'Попадание!', '#ffffff'); if (b === me) { const l = Math.hypot(m.vx, m.vz) || 1; me.kx = m.vx / l * 5; me.kz = m.vz / l * 5; if (m.o) toast('В тебя попал снежок: ' + nameOf(m.o)); } } },
-  fell(m) { fellTree(m); const a = avatarById(m.by); if (a) emote(a, 9); },
+  fell(m) { const a = avatarById(m.by); if (a) srvMove(a, 60); onHit(a, () => fellTree(m)); },
   clear(m) {
     if (m.k.startsWith('bu:')) { // вырубленный куст
       cleared.add(m.k); W.felled.add(m.k); const [cx, cz, i] = m.k.slice(3).split(',').map(Number), bu = W.chunk(cx, cz).bushes?.[i];
       rebuildTreeChunk(cx, cz); if (bu) { burst(bu.x, bu.y + .5, bu.z, { kind: 'g', ch: '•', colors: ['#5a9a4a', '#3a7a3a', '#8a5a32'], n: 14, sp: 2.5, up: 3, g: 10, life: .9, size: .35 }); sfx('chop', bu); }
-      const a = avatarById(m.by); if (a) emote(a, 17); return;
+      const a = avatarById(m.by); if (a) srvMove(a, 60); return;
     }
     cleared.add(m.k); W.felled.add(m.k); const isR = m.k.startsWith('r:'), [cx, cz, i] = (isR ? m.k.slice(2) : m.k).split(',').map(Number), o = isR ? W.chunk(cx, cz).rocks[i] : W.chunk(cx, cz).trees[i];
     rebuildTreeChunk(cx, cz); if (o) { burst(o.x, o.y + .4, o.z, { kind: 'g', ch: '•', colors: isR ? ['#a8a8b8', '#6a6a7a'] : ['#8a5a32', '#5a3a22', '#6a4a2a'], n: 14, sp: 2.5, up: 3, g: 10, life: .9, size: .35 }); sfx(isR ? 'mine' : 'chop', o); }
-    const a = avatarById(m.by); if (a) emote(a, isR ? 9 : 17);
+    const a = avatarById(m.by); if (a) srvMove(a, isR ? 61 : 60);
   },
   pmode(m) { petMode.set(m.id, { s: m.s, g: m.g }); },
-  crumble(m) { crumbleRock(m); const a = avatarById(m.by); if (a) emote(a, 9); },
+  crumble(m) { const a = avatarById(m.by); if (a) srvMove(a, 61); onHit(a, () => crumbleRock(m)); },
   swing(m) { const a = avatarById(m.id); if (!a) return; const ry = a.g.rotation.y, P = a.g.position; burst(P.x + Math.sin(ry) * 1.4, P.y + 1.2, P.z + Math.cos(ry) * 1.4, { kind: 'g', ch: m.k === 'hammer' || m.k === 'club' ? '✸' : '⟋', colors: m.k === 'dsword' ? ['#7af0ff', '#ffffff'] : m.k === 'gsword' ? ['#ffd23a', '#ffffff'] : ['#ffffff', '#dde4ff'], n: 4, sp: 1.6, up: .4, g: 0, life: .3, size: .55 }); if (a === me || Math.hypot(P.x - me.g.position.x, P.z - me.g.position.z) < 20) sfx(m.k === 'hammer' || m.k === 'club' ? 'thud' : 'swish'); },
   bk(m) { const a = avatarById(m.id); if (a) { a.bk = m.v; if (a.hand === 'bucket' || a.hand === 'ibucket') restyle(a); } },
   fl(m) {
@@ -5493,11 +5596,12 @@ const handlers = {
   regrow(m) {
     if (m.k) { W.felled.delete(m.k); const isR = m.k.startsWith('r:'), [cx, cz, i] = (isR ? m.k.slice(2) : m.k).split(',').map(Number); rebuildTreeChunk(cx, cz); const o = isR ? W.chunk(cx, cz).rocks[i] : W.chunk(cx, cz).trees[i]; if (o) burst(o.x, o.y + 1, o.z, { kind: 'g', ch: isR ? '✦' : '✿', colors: isR ? ['#c8c4d0', '#ffffff'] : ['#7bc47a', '#ffffff'], n: 8, sp: 1, up: 1.5, g: 0, life: 1.2, size: .4 }); return; }
     const t = W.chunk(m.cx, m.cz).trees[m.i]; W.felled.delete(m.cx + ',' + m.cz + ',' + m.i); rebuildTreeChunk(m.cx, m.cz); if (t) burst(t.x, t.y + 1.5, t.z, { kind: 'g', ch: '✿', colors: ['#7bc47a', '#ffffff'], n: 8, sp: 1, up: 1.5, g: 0, life: 1.2, size: .4 }); },
-  shake(m) {
-    const t = W.chunk(m.cx, m.cz).trees[m.i]; if (!t) return;
-    const a = avatarById(m.by); TREES.hit(t, m.cx, m.cz, !m.by, a ? a.g.position : whoNear(t, 4)); // by = 0 — удар топором
-    if (t.k === 5) burst(t.x, t.y + 4 * t.s, t.z, { kind: 'g', ch: '✦', colors: ['#ffffff', '#ffd1e6'], n: 8, sp: 1.6, up: .5, g: 3, life: 1.4, size: .4 });
-    if (a) emote(a, 6);
+  shake(m) { // дерево вздрагивает, когда топор дошёл до ствола; by = 0 — удар топором
+    const t = W.chunk(m.cx, m.cz).trees[m.i], who = avatarById(m.w || m.by); if (!t) return; if (m.by && who) srvMove(who, 82);
+    onHit(who, () => {
+      TREES.hit(t, m.cx, m.cz, !m.by, who ? who.g.position : whoNear(t, 4));
+      if (t.k === 5) burst(t.x, t.y + 4 * t.s, t.z, { kind: 'g', ch: '✦', colors: ['#ffffff', '#ffd1e6'], n: 8, sp: 1.6, up: .5, g: 3, life: 1.4, size: .4 });
+    });
   },
   fishing(m) { const a = avatarById(m.id); if (a) { if (m.on) startFish(a, m.x, m.z); else stopFish(a); } if (m.id === myId && !m.on) $('hookBtn').hidden = true; if (m.id === myId && m.on) { $('hookBtn').hidden = false; $('hookBtn').className = ''; $('hookBtn').textContent = '🎣 Смотать'; } },
   bite(m) {
@@ -5577,7 +5681,7 @@ addEventListener('pagehide', () => { if (ws) ws.close(); });
 const net = o => {
   if (connectionLost.open) return;
   if (me?.sleep && o.t !== 'chat' && !(o.t === 'act' && o.a === 'wake')) return;
-  netSound(o); if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+  preMove(o); netSound(o); if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const rockets = [];
 const FW = [['#ff5d8f', '#ffd166'], ['#7af0ff', '#ffffff'], ['#b57bff', '#ff8fc8'], ['#7bd389', '#ffe08a'], ['#ff9a5a', '#ffffff']];
 
@@ -6759,7 +6863,7 @@ function turnC(k, x, y, z) {
 }
 function buildClick(nx, ny, erase, quiet) {
   build.wipe = erase; const t = buildTarget(nx, ny); build.wipe = false; if (!t) return quiet ? 0 : toast('Слишком далеко — подойди ближе');
-  if (erase || build.erase) { if (t.remove) { net({ t: 'unplace', x: t.remove[0], y: t.remove[1], z: t.remove[2] }); if (!quiet) emote(me, 9); } else if (!quiet) toast('Тут нечего убирать — наведи на блок'); return; }
+  if (erase || build.erase) { if (t.remove) { net({ t: 'unplace', x: t.remove[0], y: t.remove[1], z: t.remove[2] }); if (!quiet) emote(me, 70); } else if (!quiet) toast('Тут нечего убирать — наведи на блок'); return; }
   if (!canAfford(build.k)) { if (!quiet || !build.poorT || performance.now() - build.poorT > 3000) { build.poorT = performance.now(); toast('Не хватает: ' + needTxt(build.k) + '. Руби деревья и копай камни (E)'); } return; }
   const [x, y, z] = t.place, p = me.g.position;
   const hang = build.k === 55 || (IslandWorld.EL.ATT.has(build.k) && hangC(build.k, t) > 0);
@@ -6769,7 +6873,7 @@ function buildClick(nx, ny, erase, quiet) {
   else if (ROT_B.has(build.k)) { bc = turnC(build.k, x, y, z);
     if (build.k === 12) for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = blockData.get(bkey(x + nx, y, z + nz)); if (!n || n.k !== 12) continue; const na = (n.c | 0) * Math.PI / 2; if (Math.abs(Math.round(Math.cos(na))) === Math.abs(nx)) { bc = n.c | 0; break; } } // рядом дверь — ставим в пару
   }
-  net({ t: 'place', x, y, z, k: build.k, c: bc }); if (!quiet) emote(me, 13);
+  net({ t: 'place', x, y, z, k: build.k, c: bc }); if (!quiet) emote(me, 69);
 }
 
 // ================= действия =================
@@ -6834,7 +6938,7 @@ function fHit(heavy) {
   net({ t: 'hit', h: heavy ? 1 : 0, ry: +(fp ? wrap(camYaw + Math.PI) : ry).toFixed(2) }); FT.next = now + cd + 15; FT.want = 0;
 }
 function fDown() { FT.down = performance.now(); FT.chg = 0; }
-function fUp() { const c = FT.chg; FT.down = FT.chg = 0; if (!me) return; if (c) { me.act = null; if (performance.now() - c > 260) fHit(true); } }
+function fUp() { const c = FT.chg; FT.down = FT.chg = 0; if (!me) return; if (c) { if (me.mo?.m?.name.startsWith('charge')) stopMove(me); if (performance.now() - c > 260) fHit(true); } }
 function fBlk(on) {
   if (on && !canBlock()) return; if (!!FT.blk === on) return; const now = performance.now(); FT.sta = staNow(now); FT.staT = now; FT.blk = on ? now : 0; me.blk = on; net({ t: 'block', v: on ? 1 : 0 }); if (on) fAimAt(3);
 }
@@ -6848,11 +6952,12 @@ function fDir() { // куда катиться: куда идём, а если �
   if (Math.hypot(ix, iy) < .15) { const ry = me.g.rotation.y; return [-Math.sin(ry), -Math.cos(ry)]; } return [-Math.sin(camYaw) * iy + Math.cos(camYaw) * ix, -Math.cos(camYaw) * iy - Math.sin(camYaw) * ix];
 }
 function fRoll(a, dx, dz) {
-  const ry = a.g.rotation.y, f = dx * Math.sin(ry) + dz * Math.cos(ry), s = dx * Math.cos(ry) - dz * Math.sin(ry); act(a, 'dodge', .42, { dir: Math.abs(f) >= Math.abs(s) ? (f > 0 ? 'f' : 'b') : s > 0 ? 'l' : 'r' });
+  const ry = a.g.rotation.y, f = dx * Math.sin(ry) + dz * Math.cos(ry), s = dx * Math.cos(ry) - dz * Math.sin(ry); act(a, 'dodge.' + (Math.abs(f) >= Math.abs(s) ? (f > 0 ? 'f' : 'b') : s > 0 ? 'l' : 'r'), .5);
   const p = a.g.position; burst(p.x, p.y + .15, p.z, { kind: 'g', ch: '☁', colors: ['#d8d0c0', '#efe8da'], n: 4, sp: 1.2, up: .7, g: 0, life: .5, size: .45 }); sfx('swish', p);
 }
-// поза действия поверх ходьбы; hold — держать, пока не сменят
-function act(a, n, d, o) { a.act = { n, t: performance.now(), d: d * 1000, o: o || {}, z: 0 }; a.emoteT = 0; a.sit = false; }
+function act(a, n, d) { // удар, перекат, отбив: пока идёт, герой смотрит туда же
+  const s = playMove(a, n, { dur: d }); if (!s) return null; a.sit = false; a.actT = n === 'charge' ? 0 : performance.now() + d * 1000; return s;
+}
 // след клинка: серп, который раскрывается вслед за ударом
 const arcGeo = (r0, A) => { const N = 28, P = [], I = []; for (let i = 0; i <= N; i++) { const a = -A + 2 * A * i / N, q = 1 - (1 - r0) * Math.cos(a / A * 1.5); P.push(Math.sin(a) * q, 0, Math.cos(a) * q, Math.sin(a), 0, Math.cos(a)); if (i < N) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g; };
 const slashM = [], slashG = [arcGeo(.7, 1.25), arcGeo(.55, 1.75)];
@@ -6876,11 +6981,6 @@ function fStep(dt, now) { // раз в кадр
   if (touch) { const c = canBlock() || !!FT.near && !build.on && !inCar(); if (blkBtn.hidden === c) { blkBtn.hidden = dgBtn.hidden = !c; document.body.classList.toggle('fight', c); } }
 }
 function fFace(dt) { const p = me.g.position, q = FT.near.g.position; if (Math.hypot(q.x - p.x, q.z - p.z) > 8) return false; me.g.rotation.y += wrap(Math.atan2(q.x - p.x, q.z - p.z) - me.g.rotation.y) * Math.min(1, dt * 12); return true; }
-// временная связка с позами: имя действия → наклон рук, ног и корпуса
-function actPose(a, now, moving) {
-  const A = a.act, M = window.Moves; if (A) { if (A.z > 0) { A.t += Math.min(A.z, 16); A.z -= 16; } if (now - A.t > A.d) a.act = null; } const B = a.act; if (!B && !a.blk) return null;
-  const n = B ? B.n : 'block', u = B ? clamp((now - B.t) / B.d, 0, 1) : 1; return M ? M.pose(n, u, B ? (now - B.t) / 1000 : now / 1000, now, a.seed, { ...(B ? B.o : {}), moving }) : null;
-}
 // вопрос «да / нет»
 function ask1(title, text, yes, fn) {
   const bg = document.createElement('div'); bg.className = 'modal ask1'; const c = document.createElement('div'); c.className = 'card'; const h = document.createElement('h2'), p = document.createElement('p'), b = document.createElement('button'), n = document.createElement('button');
@@ -6903,9 +7003,9 @@ function mobFx(o, dt, now) {
 function fightMsg(m) {
   const now = performance.now(), k = m.k;
   if (k === 'sta') { FT.sta = m.v; FT.staT = now; if (!m.b && FT.blk && !m.v) { FT.blk = 0; me.blk = false; } return; }
-  if (k === 'dn') {
+  if (k === 'dn') { const by = m.n && !m.dl ? avatarById(m.p) : null; if (by && hitWait(by) > 15) { m.dl = 1; return onHit(by, () => fightMsg(m)); }
     const o = mobs.get(m.id), mine = m.p === myId, x = m.x, y = m.y, z = m.z; if (!me || Math.hypot(x - me.g.position.x, z - me.g.position.z) > 45) return; if (o) { o.hitT = .2; if (m.n) o.hold = now + (m.n > 2 ? 95 : 45); }
-    const top = y + (o ? (o.bubbleY || 2) * (o.g.scale.x || 1) : 2) * .85; if (mine || m.n) dmgNum(x, top, z, m.d, m.c, m.n > 2); if (!m.n) return; const a = avatarById(m.p); if (a?.act) a.act.z = m.n > 2 ? 95 : 50;
+    const top = y + (o ? (o.bubbleY || 2) * (o.g.scale.x || 1) : 2) * .85; if (mine || m.n) dmgNum(x, top, z, m.d, m.c, m.n > 2); if (!m.n) return; const a = avatarById(m.p); if (a?.mo?.m?.atk) a.mo.z = m.n > 2 ? 95 : 50;
     const ry = a ? a.g.rotation.y : 0; burst(x - Math.sin(ry) * .4, y + 1, z - Math.cos(ry) * .4, { kind: 'g', ch: m.c || m.n > 2 ? '✸' : '✦', colors: m.c ? ['#ffb03a', '#fff2c0'] : ['#ffffff', '#ffe9b0'], n: m.n > 2 ? 9 : 5, sp: m.n > 2 ? 4 : 2.8, up: 1.6, g: 7, life: .32, size: m.n > 2 ? .5 : .34 }); if (mine) { sfx(m.n > 2 || m.c ? 'thud' : 'hit', { x, y, z }); rumble(m.n > 2 ? 110 : 55, m.n > 2 ? .6 : .25, .4); } return;
   }
   if (k === 'stn') { const o = mobs.get(m.id); if (o) { o.stnT = now + m.ms; o.wuT = o.windT = 0; } return; }
@@ -6914,7 +7014,8 @@ function fightMsg(m) {
   if (k === 'pko') { const o = mobs.get(m.id); if (o) { o.st = 7; sfx('dull', o.g.position); } return; }
   if (k === 'pup2') { const o = mobs.get(m.id); if (o) { burst(o.g.position.x, o.g.position.y + 1, o.g.position.z, { kind: 'g', ch: '♥', colors: ['#ff5d8f', '#ffd166'], n: 8, sp: 1, up: 2, g: 1, life: 1.2 }); sfx('gem', o.g.position); } return; }
   const a = avatarById(m.id); if (!a) return; const p = a.g.position;
-  if (k === 'atk') { act(a, m.n === 4 ? 'heavyatk' : 'atk' + m.n, Math.max(.24, Math.min(.62, WCD[m.h] / 1000)) * (m.n > 2 ? 1.25 : 1), { cls: wCls(m.h), hand: m.h }); if (m.h || m.n > 2) fSlash(a, m.n, m.h); if (a === me || p.distanceTo(me.g.position) < 20) sfx(wCls(m.h) === 'heavy' ? 'thud' : 'swish', p); return; }
+  if (k === 'atk') { const s = act(a, m.n === 4 ? 'heavyatk' : 'atk' + m.n, Math.max(.26, Math.min(.66, WCD[m.h] / 1000)) * (m.n > 2 ? 1.3 : 1.05)); if (s) s.t = Math.max(0, s.m.hit - (m.n > 2 ? .17 : .12) * s.v); // замах уже сыграла сеть — до удара остаётся чуть-чуть
+    if (m.h || m.n > 2) setTimeout(() => fSlash(a, m.n, m.h), Math.max(0, hitWait(a) - 70)); if (a === me || p.distanceTo(me.g.position) < 20) sfx(wCls(m.h) === 'heavy' ? 'thud' : 'swish', p); return; }
   if (k === 'blk') { if (a !== me) a.blk = !!m.v; else if (!m.v && FT.blk && now - FT.blk > 400) { FT.blk = 0; a.blk = false; } return; }
   if (k === 'pry') { const ry = a.g.rotation.y; act(a, 'parry', .34); sfx('hit', p); burst(p.x + Math.sin(ry) * .8, p.y + 1.2, p.z + Math.cos(ry) * .8, { kind: 'g', ch: '✦', colors: ['#fff', '#7af0ff', '#ffe08a'], n: 16, sp: 4.5, up: 2, g: 6, life: .45, size: .42 }); floatAt(p.x, p.y + 2.6, p.z, 'Отбив!', '#7af0ff'); if (a === me) rumble(90, .3, .9); return; }
   if (k === 'bhit') { const ry = a.g.rotation.y; sfx('dull', p); burst(p.x + Math.sin(ry) * .7, p.y + 1.1, p.z + Math.cos(ry) * .7, { kind: 'g', ch: '•', colors: ['#fff', '#cfd8ff'], n: 5, sp: 2, up: 1, g: 7, life: .35, size: .3 }); return; }
@@ -7291,6 +7392,7 @@ addEventListener('keydown', e => {
   if(!$('emotePicker').hidden){
     if(e.code==='KeyO')$('emotePicker').hidden=true;
     if(!e.repeat&&/^Digit[0-9]$/.test(e.code))$('emoList').children[(+e.code.slice(-1)||10)-1]?.click();
+    if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();setEmoTab(emoTab+(e.code==='ArrowLeft'?-1:1));}
     return;
   }
   if(e.code==='KeyB'&&!$('palette').hidden){$('palette').hidden=true;return;}
@@ -10048,7 +10150,7 @@ function frame(now) {
         const base = ridingMob ? ({ 1: 7.5, 6: 6, 7: 13, 14: 12, 15: 8, 18: 9.5 }[ridingMob.kind] || 8.5) : (keys.ShiftLeft || keys.ShiftRight ? 10 : 6.5);
         const snow = me.hand === 'sled' && !ridingMob && !swim && [2, 8].includes(W.biomeAt(p.x, p.z));
         const sp = base * (swim ? (me.hand === 'boat' ? 1.5 : .5) : 1) * (food <= 0 ? .7 : 1) * (me.hand === 'skate' && !ridingMob && !swim ? 1.45 : 1) * (buffs.speed > now && !ridingMob ? 1.35 : 1) * (snow ? 1.5 : 1) * (me.role === 14 && !ridingMob ? 1.2 : 1) * (FT.blk ? .5 : FT.chg ? .6 : 1); sx = mx * sp * dt; sz = mz * sp * dt;
-        if (!fp && !(me.act && me.act.n !== 'charge') && !(FT.blk && FT.near && fFace(dt))) { const want = Math.atan2(mx, mz); me.g.rotation.y += wrap(want - me.g.rotation.y) * Math.min(1, dt * 12); }
+        if (!fp && !(me.actT > now) && !(FT.blk && FT.near && fFace(dt))) { const want = Math.atan2(mx, mz); me.g.rotation.y += wrap(want - me.g.rotation.y) * Math.min(1, dt * 12); }
       }
       if (fp && !car) me.g.rotation.y = camYaw + Math.PI;
       me.g.rotation.y = wrap(me.g.rotation.y);
