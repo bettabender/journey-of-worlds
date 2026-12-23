@@ -5955,24 +5955,23 @@ function emo(g, ch, x, y, px) { // эмодзи рисуются в картин
   g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
 }
 function drawMarkers(g, toPx, scale, o) { // d — плотность экрана, все размеры значков умножаются на неё
-  const L = o.L || {}, on = k => L[k] !== false, d = o.d, w = o.w, h = o.h, big = o.big; let x, y;
+  const d = o.d, w = o.w, h = o.h; let x, y;
   const at = (X, Z, m = 12) => { [x, y] = toPx(X, Z); m *= d; return x > -m && y > -m && x < w + m && y < h + m; };
   const dot = (r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r * d, 0, 7); g.fill(); g.stroke(); };
   g.strokeStyle = '#2a1240'; g.lineWidth = d;
   if (at(W.portal.x, W.portal.z)) dot(3.5, '#b57bff');
-  if (on('res') && scale > .3 * d) for (const t of o.vis) for (const q of t.mines) if (at(q[0], q[1])) emo(g, '⛏', x, y, (big ? 14 : 10) * d);
-  if (on('build')) for (const c of crops.values()) if (at(c.x, c.z)) { const e = Math.max(2 * d, .8 * scale); g.fillStyle = c.st === 3 ? '#ffd166' : '#4f9a4a'; g.fillRect(x - e / 2, y - e / 2, e, e); }
-  if (on('res')) for (const c of chests.values()) if (at(c.x, c.z)) { g.fillStyle = '#ffd166'; g.fillRect(x - 3.5 * d, y - 2.5 * d, 7 * d, 5 * d); g.strokeRect(x - 3.5 * d, y - 2.5 * d, 7 * d, 5 * d); }
-  const zoomed = big && scale > 1.1 * d;
+  if (scale > .3 * d) for (const t of o.vis) for (const q of t.mines) if (at(q[0], q[1])) emo(g, '⛏', x, y, 10 * d);
+  for (const c of crops.values()) if (at(c.x, c.z)) { const e = Math.max(2 * d, .8 * scale); g.fillStyle = c.st === 3 ? '#ffd166' : '#4f9a4a'; g.fillRect(x - e / 2, y - e / 2, e, e); }
+  for (const c of chests.values()) if (at(c.x, c.z)) { g.fillStyle = '#ffd166'; g.fillRect(x - 3.5 * d, y - 2.5 * d, 7 * d, 5 * d); g.strokeRect(x - 3.5 * d, y - 2.5 * d, 7 * d, 5 * d); }
   for (const q of mobs.values()) {
-    const hz = HOSTILE.has(q.kind); if (hz ? !on('zombies') : !on('animals')) continue; if (!at(q.g.position.x, q.g.position.z)) continue;
+    const hz = HOSTILE.has(q.kind); if (!at(q.g.position.x, q.g.position.z)) continue;
     const e = MOB_E[q.kind], car = q.kind >= 24 && !hz;
-    if (e && (zoomed || car && scale > .25 * d)) { if (hz) { g.globalAlpha = .55; dot(9, '#ff3a2a'); g.globalAlpha = 1; } emo(g, e, x, y, (car ? big ? 16 : 12 : q.kind === 10 ? 20 : 14) * d); continue; }
-    if (!big || scale > .12 * d || q.owner) dot(q.kind === 10 ? 5 : q.kind === 2 || q.kind === 5 || q.kind === 23 ? 1.7 : 2.4, hz ? '#ff3a2a' : q.kind === 11 ? '#7bd389' : q.owner ? '#ff8fc8' : q.kind === 1 ? '#3a2418' : '#ffffff');
+    if (e && car && scale > .25 * d) { if (hz) { g.globalAlpha = .55; dot(9, '#ff3a2a'); g.globalAlpha = 1; } emo(g, e, x, y, 12 * d); continue; }
+    dot(q.kind === 10 ? 5 : q.kind === 2 || q.kind === 5 || q.kind === 23 ? 1.7 : 2.4, hz ? '#ff3a2a' : q.kind === 11 ? '#7bd389' : q.owner ? '#ff8fc8' : q.kind === 1 ? '#3a2418' : '#ffffff');
   }
   if (myBed && at((myBed[0] + .5) * BS, (myBed[2] + .5) * BS)) emo(g, '🛏', x, y, 14 * d);
-  if (on('towns')) { // подписи городов не налезают друг на друга
-    const put = [], fs = (big ? 11.5 : 9.5) * d, list = []; for (const t of MT.towns.values()) if ((t[5] || scale > .16 * d) && Math.max(Math.abs(t[1]), Math.abs(t[2])) < IslandWorld.WORLD_R && at(t[1], t[2], 60)) list.push([t, x, y]);
+  { // подписи городов не налезают друг на друга
+    const put = [], fs = 9.5 * d, list = []; for (const t of MT.towns.values()) if ((t[5] || scale > .16 * d) && Math.max(Math.abs(t[1]), Math.abs(t[2])) < IslandWorld.WORLD_R && at(t[1], t[2], 60)) list.push([t, x, y]);
     list.sort((a, b) => b[0][5] - a[0][5]); g.font = `700 ${fs}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; window.__rawText = true;
     for (const [t, X, Y0] of list) { const nm = (window.LANG === 'en' ? t[4] : t[3]) + (t[5] ? ' ★' : ''), tw = t.tw ||= nm.length * .62, hw = tw * fs / 2 + 4 * d, Y = Y0 - 12 * d; if (put.some(q => Math.abs(q[0] - X) < q[2] + hw && Math.abs(q[1] - Y) < fs * 1.5)) continue; put.push([X, Y, hw]); g.lineWidth = 3.2 * d; g.strokeStyle = '#2a1240'; g.fillStyle = '#ffe8a0'; g.strokeText(nm, X, Y); g.fillText(nm, X, Y); }
     window.__rawText = false;
@@ -5984,7 +5983,7 @@ function drawMarkers(g, toPx, scale, o) { // d — плотность экран
   if (evState && evState.ctf) evState.ctf.f.forEach(([fx, fz], t) => { if (at(fx, fz)) flag(t ? '#4fc1c6' : '#ff5d8f'); });
   for (const t of tors.values()) if (at(t.g.position.x, t.g.position.z)) { g.strokeStyle = '#4a4458'; g.lineWidth = 2 * d; g.beginPath(); for (let i = 0; i < 18; i++) { const a = i * .7 + performance.now() / 200, r = (1 + i * .35) * d; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.stroke(); }
   g.strokeStyle = '#2a1240'; g.lineWidth = 1.5 * d;
-  if (on('players')) for (const a of others.values()) if (at(a.g.position.x, a.g.position.z)) dot(4.5, a.color);
+  for (const a of others.values()) if (at(a.g.position.x, a.g.position.z)) dot(4.5, a.color);
   [x, y] = toPx(me.g.position.x, me.g.position.z);
   g.save(); g.translate(x, y); g.scale(d, d); g.rotate(-me.g.rotation.y + Math.PI); g.fillStyle = '#ffd166'; g.strokeStyle = '#2a1240'; g.lineWidth = 2;
   g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath(); g.fill(); g.stroke(); g.restore();
@@ -5999,8 +5998,8 @@ function drawMini() {
   g.save(); g.scale(d, d); drawMarks(g, (x, z) => { const [a, b] = toPx(x, z); return [a / d, b / d]; }, n / d); g.restore();
 }
 // ---- большая карта: перетаскивание, масштаб, метки, слои ----
-const MV = { cx: 0, cz: 0, ppm: .6, follow: true, ptrs: new Map(), down: null, pinch: null, hover: null, pop: null };
-const LAYERS = Object.assign({ players: true, animals: true, zombies: true, build: true, towns: true, res: true, grid: false }, (() => { try { return JSON.parse(localStorage.getItem('isle-layers')) || {}; } catch (e) { return {}; } })());
+const MV = { cx: 0, cz: 0, ppm: .9, follow: true, ptrs: new Map(), down: null, pinch: null, hover: null, pop: null };
+const LAYERS = Object.assign({ players: true, animals: true, zombies: true, build: true, towns: true, story: true, res: true, grid: false }, (() => { try { return JSON.parse(localStorage.getItem('isle-layers')) || {}; } catch (e) { return {}; } })());
 function mapSize() {
   const cv = $('mapCv'), d = Math.min(2, devicePixelRatio || 1), w = Math.round(cv.clientWidth * d), h = Math.round(cv.clientHeight * d);
   if (w > 0 && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; }
@@ -6034,101 +6033,185 @@ function drawMarks(g, toPx, edge) {
   });
   window.__rawText = false;
 }
+// ---- места на карте: один список для значков, панели слева и нажатий ----
+const POI_G = [['mark', 'Мои метки'], ['ppl', 'Игроки'], ['mine', 'Моё'], ['story', 'История'], ['fun', 'Интересное'], ['town', 'Города рядом']];
+const mapDist = m => m >= 1000 ? (m / 1000).toFixed(1) + ' ' + tr('км') : Math.round(m) + ' ' + tr('м');
+function mapPlaces() {
+  const L = [], add = (id, grp, x, z, n, ic, c, o) => { if (Number.isFinite(x) && Number.isFinite(z)) L.push({ id, grp, x, z, n, ic, c, pr: 5, min: 0, ...o }); };
+  marks.forEach((m, i) => add('m' + i, 'mark', m.x, m.z, m.n || tr('Метка'), MARK_I[m.ic | 0] || '📍', m.c, { pr: 9, m: i }));
+  if (LAYERS.players) for (const a of others.values()) add('p' + a.id, 'ppl', a.g.position.x, a.g.position.z, a.name, '', a.color, { pr: 8, pid: a.id });
+  if (myBed) add('bed', 'mine', (myBed[0] + .5) * BS, (myBed[2] + .5) * BS, tr('Твоя кровать'), '🛏', '#ff8fc8', { pr: 8 });
+  sBagL.forEach((b, i) => add('bag' + i, 'mine', b[0], b[2], tr('Твои вещи'), '🎒', '#ff6a5a', { pr: 9 }));
+  for (const o of mobs.values()) if (o.owner === myId && o.veh) add('car' + o.id, 'mine', o.g.position.x, o.g.position.z, tr(VEH[o.kind]?.name || 'Транспорт'), MOB_E[o.kind] || '🚗', '#66ecd2', { pr: 7 });
+  if (treasure) add('trs', 'mine', treasure.x, treasure.z, tr('Клад'), '❌', '#ff3b5c', { pr: 9 });
+  if (LAYERS.story) {
+    if (sW) {
+      for (const s of sW.sites) { if (isFar(s.key) && !(sSt && (sSt.c >= 3 || sSt.vis.includes(s.b)))) continue; const have = sSt && sSt.sh.includes(s.key); add('s' + s.key, 'story', s.ax, s.az, tr(W.BIOMES[s.b].name), STORY_L[s.key].ic, STORY_L[s.key].c, { pr: 7, done: have }); }
+      add('npc', 'story', sW.npc[0], sW.npc[1], tr('Дядя Вайб'), '🧔', '#ffd166', { pr: 6 });
+      if (sSt && sSt.c >= 4 && sW.sky) add('sky', 'story', sW.sky.x, sW.sky.z, tr('Небесный остров'), '☁️', '#bfe6ff', { pr: 8 });
+    }
+    sEv.forEach((e, i) => add('ev' + i, 'story', e.x, e.z, tr({ way: 'Путник', camp: 'Лагерь', ruin: 'Руины' }[e.k]), { way: '🧳', camp: '⛺', ruin: '🏛' }[e.k], '#e8c08a', { min: .1 }));
+  }
+  if (evState && (evState.k === 'hill' || evState.k === 'race')) add('event', 'fun', evState.x, evState.z, tr(evState.k === 'race' ? 'Гонка' : 'Царь горы'), '🏁', '#ff3b5c', { pr: 9 });
+  if (evState && evState.ctf) evState.ctf.f.forEach(([x, z], t) => add('flag' + t, 'fun', x, z, tr('Флаг'), '🚩', t ? '#4fc1c6' : '#ff5d8f', { pr: 8 }));
+  if (LAYERS.towns) {
+    add('home', 'fun', 0, 0, tr('Площадь у костра'), '🔥', '#ff9a40', { min: .06, pr: 6 }); add('ball', 'fun', W.F.x, W.F.z, tr('Футбольное поле'), '⚽', '#7bd86a', { min: .2 });
+    add('station', 'fun', (W.station.x0 + W.station.x1) / 2, (W.station.z0 + W.station.z1) / 2, tr('Полицейский участок'), '🚓', '#7fa8ff', { min: .2 });
+    add('portal', 'fun', W.portal.x, W.portal.z, tr('Портал'), '🌀', '#b57bff', { min: .12, pr: 6 });
+    twL.forEach((q, i) => add('tw' + i, 'fun', q[0], q[1], tr('Башня') + (q[4] ? ' · ' + q[4] : ''), '🗼', q[4] ? WOOLC(q[5]) : '#cfe3e8', { min: .08 }));
+    if (twV && twV.p) add('twp', 'fun', twV.p.x, twV.p.z, tr('Городская стройка'), '🏗', '#ffd166', { min: .1 }); if (twV && twV.h) add('twh', 'fun', twV.h.x, twV.h.z, tr('Ратуша'), '🏛', '#ff8a5a', { min: .1 });
+    xIsl.forEach(([x, z, c], i) => add('isl' + i, 'fun', x, z, tr(c ? 'Остров с сундуком' : 'Остров'), c ? '🏝' : '⚓', c ? '#ffd166' : '#9fc4d0', { min: .05, pr: 4 }));
+  }
+  return L;
+}
+let landNm = new Map();
+function drawLands(g, toPx, d, w, h) { // названия краёв крупно по местности
+  const ppm = MV.ppm; if (ppm > .7) return; const G = 2 ** Math.round(Math.log2(170 / ppm)), hw = w / 2 / d / ppm, hh = h / 2 / d / ppm, seen = [], put = [];
+  if (landNm.size > 1500) landNm.clear(); window.__rawText = true; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = `800 ${15 * d}px system-ui`;
+  for (let i = Math.floor((MV.cx - hw) / G); i <= (MV.cx + hw) / G; i++) for (let j = Math.floor((MV.cz - hh) / G); j <= (MV.cz + hh) / G; j++) {
+    const k = W.seed + ':' + G + ':' + i + ',' + j; let b = landNm.get(k), x = (i + .5 + Math.sin(i * 7.3 + j * 3.1) * .28) * G, z = (j + .5 + Math.sin(i * 2.7 + j * 9.7) * .34) * G; // сдвиг, чтобы подписи не стояли рядами
+    if (b === undefined) { const bi = (X, Z) => { const q = W.biomeW(X, Z); let m = 0; for (let n = 1; n < NBI; n++) if (q[n] > q[m]) m = n; return m; }, r = Math.min(G * .16, 70); b = bi(x, z); if (bi(x - r, z) !== b || bi(x + r, z) !== b || W.height(x, z) < 0) b = -1; landNm.set(k, b); }
+    if (b < 0 || seen.some(q => q[0] === b && Math.hypot(q[1] - x, q[2] - z) < G * 2.3)) continue; seen.push([b, x, z]);
+    const [X, Y] = toPx(x, z), t = tr(W.BIOMES[b].name).toUpperCase().split('').join('\u200a'), tw = g.measureText(t).width / 2; if (put.some(q => Math.abs(q[0] - X) < q[2] + tw + 20 * d && Math.abs(q[1] - Y) < 40 * d)) continue; put.push([X, Y, tw]); g.lineWidth = 4 * d; g.strokeStyle = '#0b1d2688'; g.strokeText(t, X, Y); g.fillStyle = '#ffffffc8'; g.fillText(t, X, Y);
+  }
+  window.__rawText = false;
+}
+function mapBadge(g, x, y, r, c, ic, d, hot, done) {
+  g.fillStyle = '#04131d66'; g.beginPath(); g.arc(x, y + 1.6 * d, r + 1.6 * d, 0, 7); g.fill();
+  g.fillStyle = hot ? '#21505c' : '#102c37'; g.strokeStyle = c; g.lineWidth = (hot ? 3 : 2.2) * d; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+  emo(g, ic, x, y, r * 1.18);
+  if (done) { g.fillStyle = '#3fbf6a'; g.beginPath(); g.arc(x + r * .75, y + r * .75, 4.6 * d, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5 * d; g.beginPath(); g.moveTo(x + r * .75 - 2 * d, y + r * .75); g.lineTo(x + r * .75 - .4 * d, y + r * .75 + 1.8 * d); g.lineTo(x + r * .75 + 2.4 * d, y + r * .75 - 1.8 * d); g.stroke(); }
+}
+function mapText(g, t, x, y, px, c, d) { g.font = `700 ${px * d}px system-ui`; g.lineJoin = 'round'; g.lineWidth = 3.4 * d; g.strokeStyle = '#0b1d26d0'; g.strokeText(t, x, y); g.fillStyle = c; g.fillText(t, x, y); }
+function drawPlaces(g, toPx, d, w, h, vis) {
+  const ppm = MV.ppm, now = performance.now(), hits = MV.hits = [], box = [], p = me.g.position; let x, y;
+  const at = (X, Z, m = 20) => { [x, y] = toPx(X, Z); m *= d; return x > -m && y > -m && x < w + m && y < h + m; };
+  const free = (X, Y, hw, hh) => { if (box.some(q => Math.abs(q[0] - X) < q[2] + hw && Math.abs(q[1] - Y) < q[3] + hh)) return false; box.push([X, Y, hw, hh]); return true; };
+  if (LAYERS.build && ppm > .5) for (const c of crops.values()) if (at(c.x, c.z)) { const e = Math.max(2 * d, .8 * ppm * d); g.fillStyle = c.st === 3 ? '#ffd166' : '#4f9a4a'; g.fillRect(x - e / 2, y - e / 2, e, e); }
+  // звери и монстры: точки издалека, мордочки вблизи
+  for (const q of mobs.values()) {
+    const hz = HOSTILE.has(q.kind); if (q.veh ? q.owner === myId : hz ? !LAYERS.zombies : !LAYERS.animals) continue; if (!q.owner && ppm < (hz ? .3 : .5) || !at(q.g.position.x, q.g.position.z)) continue;
+    const e = MOB_E[q.kind], r = q.kind === 10 ? 11 : 8; if (e && (ppm > 1.6 || q.kind === 10)) { g.fillStyle = hz ? '#d8352ad0' : q.owner ? '#ff8fc8d0' : '#ffffffb0'; g.beginPath(); g.arc(x, y, r * d, 0, 7); g.fill(); emo(g, e, x, y, r * 1.35 * d); continue; }
+    g.fillStyle = hz ? '#ff4a3a' : q.owner ? '#ff8fc8' : '#ffffffd0'; g.strokeStyle = '#0b1d2690'; g.lineWidth = d; g.beginPath(); g.arc(x, y, (q.owner || hz ? 3 : 2.2) * d, 0, 7); g.fill(); g.stroke();
+  }
+  for (const t of tors.values()) if (at(t.g.position.x, t.g.position.z)) mapBadge(g, x, y, 11 * d, '#c8c2d8', '🌪', d);
+  // шахты и сундуки: только когда карта приближена
+  const L = MV.places.slice();
+  if (LAYERS.res && ppm > 1.1) for (const t of vis) for (const [X, Z] of t.mines) L.push({ id: 'mine' + X + ',' + Z, x: X, z: Z, n: tr('Шахта'), ic: '⛏', c: '#a9b8c0', pr: 3, min: 1.1, s: 1 });
+  if (LAYERS.res && ppm > .35) for (const c of chests.values()) L.push({ id: 'ch' + c.x + ',' + c.z, x: c.x, z: c.z, n: tr('Сундук'), ic: '🎁', c: '#ffd166', pr: 3, min: .35, s: 1 });
+  const [mx, my] = toPx(p.x, p.z); box.push([mx, my, 13 * d, 13 * d]);
+  const tag = [];
+  for (const q of L.sort((a, b) => b.pr - a.pr)) {
+    const hot = MV.hot === q.id; if (ppm < q.min && !hot || !at(q.x, q.z)) continue; const X = x, Y = y;
+    if (q.pid) { g.fillStyle = q.c; g.strokeStyle = '#fff'; g.lineWidth = 2 * d; g.beginPath(); g.arc(X, Y, 6 * d, 0, 7); g.fill(); g.stroke(); hits.push([q, X, Y, 12 * d]); box.push([X, Y, 7 * d, 7 * d]); tag.push([q, X, Y - 13 * d, hot]); continue; }
+    if (q.m != null) { // метка игрока — капелька
+      const act = navTo && navTo.m === q.m, Q = Y - 15 * d; g.fillStyle = q.c; g.strokeStyle = '#fff'; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(X, Y); g.arc(X, Q, 9.5 * d, Math.PI * .78, Math.PI * 2.22); g.closePath(); g.fill(); g.stroke(); emo(g, q.ic, X, Q, 10 * d);
+      if (act) { g.strokeStyle = q.c; g.beginPath(); g.arc(X, Q, (13 + Math.sin(now / 200) * 2) * d, 0, 7); g.stroke(); } hits.push([q, X, Q, 14 * d]); box.push([X, Q, 10 * d, 12 * d]); tag.push([q, X, Y + 9 * d, hot]); continue;
+    }
+    const r = (q.s ? 8 : 12.5) * d * (hot ? 1.15 : 1);
+    if (!free(X, Y, r * .85, r * .85) && !hot) { g.fillStyle = q.c; g.strokeStyle = '#0b1d26'; g.lineWidth = 1.5 * d; g.beginPath(); g.arc(X, Y, 4 * d, 0, 7); g.fill(); g.stroke(); hits.push([q, X, Y, 7 * d]); continue; } // тесно — вместо значка точка
+    mapBadge(g, X, Y, r, q.c, q.ic, d, hot, q.done); hits.push([q, X, Y, r + 3 * d]); if (hot || !q.s && ppm > .22) tag.push([q, X, Y + r + 9 * d, hot]);
+  }
+  window.__rawText = true; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (LAYERS.towns) { // города: сначала большие, подписи не налезают
+    const list = []; for (const t of MT.towns.values()) if ((t[5] || ppm > .16) && at(t[1], t[2], 60)) list.push([t, x, y]); list.sort((a, b) => b[0][5] - a[0][5]);
+    for (const [t, X, Y] of list) { const nm = window.LANG === 'en' ? t[4] : t[3], fs = t[5] ? 13.5 : 11.5; if (!free(X, Y, (nm.length * fs * .31 + 4) * d, fs * .7 * d)) continue; mapText(g, (t[5] ? '★ ' : '') + nm, X, Y, fs, t[5] ? '#ffe08a' : '#fff3d6', d); hits.push([{ id: 't' + t[0], grp: 'town', x: t[1], z: t[2], n: nm, ic: '🏘', c: '#ffe08a' }, X, Y, 14 * d]); }
+  }
+  for (const [q, X, Y, hot] of tag.sort((a, b) => b[3] - a[3])) if (hot || free(X, Y, q.n.length * 3.4 * d, 7 * d)) mapText(g, q.n, X, Y, hot ? 13 : 11, hot ? '#ffe08a' : '#ffffff', d);
+  window.__rawText = false;
+  // ты: куда смотрит камера и стрелка
+  const a = -camYaw - Math.PI / 2, R = 46 * d, gr = g.createRadialGradient(mx, my, 4 * d, mx, my, R); gr.addColorStop(0, '#ffd16680'); gr.addColorStop(1, '#ffd16600'); g.fillStyle = gr; g.beginPath(); g.moveTo(mx, my); g.arc(mx, my, R, a - .55, a + .55); g.closePath(); g.fill();
+  g.save(); g.translate(mx, my); g.scale(d * 1.35, d * 1.35); g.rotate(-me.g.rotation.y + Math.PI); g.fillStyle = '#ffd166'; g.strokeStyle = '#102c37'; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath(); g.fill(); g.stroke(); g.restore();
+}
 let mapInfoAt = 0;
+MV.places = []; MV.hits = []; MV.hot = null;
 function drawBig() {
-  const cv = $('mapCv'), g = cv.getContext('2d'), d = mapSize(), Wd = cv.width, Hd = cv.height, p = me.g.position;
-  if (MV.follow) { MV.cx = p.x; MV.cz = p.z; }
-  const wx0 = MV.cx - Wd / 2 / (MV.ppm * d), wz0 = MV.cz - Hd / 2 / (MV.ppm * d), wx1 = MV.cx + Wd / 2 / (MV.ppm * d), wz1 = MV.cz + Hd / 2 / (MV.ppm * d);
-  g.fillStyle = '#1a0c28'; g.fillRect(0, 0, Wd, Hd);
-  const base = mapBase(g, MV.cx, MV.cz, MV.ppm * d, Wd, Hd, 'big', LAYERS.build);
-  const sc = MV.ppm * d, toPx = (x, z) => mapToPx(x, z, d);
-  { const R = IslandWorld.WORLD_R, [ax, ay] = toPx(-R, -R), [bx, by] = toPx(R, R); // за краем мира — темнота
-    if (ax > 0 || ay > 0 || bx < Wd || by < Hd) { const l = clamp(ax, 0, Wd), t = clamp(ay, 0, Hd), r = clamp(bx, 0, Wd), b = clamp(by, 0, Hd); g.fillStyle = '#1a0c28'; g.fillRect(0, 0, Wd, t); g.fillRect(0, b, Wd, Hd - b); g.fillRect(0, t, l, b - t); g.fillRect(r, t, Wd - r, b - t); g.strokeStyle = '#ff5d8f'; g.lineWidth = 3 * d; g.strokeRect(ax, ay, bx - ax, by - ay); } }
-  MV.cx = clamp(MV.cx, -IslandWorld.WORLD_R, IslandWorld.WORLD_R); MV.cz = clamp(MV.cz, -IslandWorld.WORLD_R, IslandWorld.WORLD_R);
-  // сетка
+  const cv = $('mapCv'), g = cv.getContext('2d'), d = mapSize(), Wd = cv.width, Hd = cv.height, p = me.g.position, R = IslandWorld.WORLD_R, sc = MV.ppm * d;
+  if (MV.follow) { MV.cx = p.x; MV.cz = p.z; } MV.cx = clamp(MV.cx, -R, R); MV.cz = clamp(MV.cz, -R, R);
+  g.fillStyle = '#12303c'; g.fillRect(0, 0, Wd, Hd);
+  const base = mapBase(g, MV.cx, MV.cz, sc, Wd, Hd, 'big', LAYERS.build), toPx = (x, z) => mapToPx(x, z, d);
+  { const [ax, ay] = toPx(-R, -R), [bx, by] = toPx(R, R); // за краем мира — темнота
+    if (ax > 0 || ay > 0 || bx < Wd || by < Hd) { const l = clamp(ax, 0, Wd), t = clamp(ay, 0, Hd), r = clamp(bx, 0, Wd), b = clamp(by, 0, Hd); g.fillStyle = '#0b1d26'; g.fillRect(0, 0, Wd, t); g.fillRect(0, b, Wd, Hd - b); g.fillRect(0, t, l, b - t); g.fillRect(r, t, Wd - r, b - t); g.strokeStyle = '#66ecd2'; g.lineWidth = 3 * d; g.strokeRect(ax, ay, bx - ax, by - ay); } }
   if (LAYERS.grid) {
-    const nice = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000], gs = nice.find(v => v * MV.ppm > 70) || 10000;
-    g.strokeStyle = '#ffffff22'; g.lineWidth = 1; g.fillStyle = '#ffffff99'; g.font = `600 ${10 * d}px system-ui`; window.__rawText = true;
-    for (let x = Math.ceil(wx0 / gs) * gs; x < wx1; x += gs) { const [sx] = toPx(x, 0); g.beginPath(); g.moveTo(sx, 0); g.lineTo(sx, Hd); g.stroke(); g.fillText(String(x), sx + 3, 12 * d); }
-    for (let z = Math.ceil(wz0 / gs) * gs; z < wz1; z += gs) { const [, sy] = toPx(0, z); g.beginPath(); g.moveTo(0, sy); g.lineTo(Wd, sy); g.stroke(); g.fillText(String(z), 3, sy - 3); }
+    const gs = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000].find(v => v * MV.ppm > 90) || 10000, hw = Wd / 2 / sc, hh = Hd / 2 / sc;
+    g.strokeStyle = '#ffffff2a'; g.lineWidth = 1; window.__rawText = true; g.textAlign = 'left'; g.textBaseline = 'middle';
+    for (let x = Math.ceil((MV.cx - hw) / gs) * gs; x < MV.cx + hw; x += gs) { const [sx] = toPx(x, 0); g.beginPath(); g.moveTo(sx, 0); g.lineTo(sx, Hd); g.stroke(); mapText(g, String(x), sx + 4 * d, Hd - 12 * d, 10, '#ffffffc0', d); g.strokeStyle = '#ffffff2a'; g.lineWidth = 1; }
+    g.textAlign = 'right'; for (let z = Math.ceil((MV.cz - hh) / gs) * gs; z < MV.cz + hh; z += gs) { const [, sy] = toPx(0, z); g.beginPath(); g.moveTo(0, sy); g.lineTo(Wd, sy); g.stroke(); mapText(g, String(z), Wd - 6 * d, sy - 8 * d, 10, '#ffffffc0', d); g.strokeStyle = '#ffffff2a'; g.lineWidth = 1; }
     window.__rawText = false;
   }
-  g.save(); g.scale(1, 1);
-  drawMarkers(g, toPx, sc, { L: LAYERS, d, w: Wd, h: Hd, vis: base.vis, big: true });
-  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  // имена игроков
-  if (LAYERS.players && MV.ppm > .15) { g.font = `700 ${11 * d}px system-ui`; g.lineWidth = 3 * d; g.strokeStyle = '#2a1240'; window.__rawText = true;
-    for (const a of others.values()) { const [x, y] = toPx(a.g.position.x, a.g.position.z); g.fillStyle = '#fff'; g.strokeText(a.name, x + 7 * d, y + 4 * d); g.fillText(a.name, x + 7 * d, y + 4 * d); }
-    window.__rawText = false; }
-  // маршрут
+  MV.places = mapPlaces(); drawLands(g, toPx, d, Wd, Hd);
   const np = navPos();
-  if (np) { const [ax, ay] = toPx(p.x, p.z), [bx, by] = toPx(np.x, np.z); g.setLineDash([8 * d, 6 * d]); g.lineDashOffset = -performance.now() / 40; g.strokeStyle = np.c || '#ffd166'; g.lineWidth = 2.5 * d; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]); }
-  g.save(); g.scale(d, d); drawMarks(g, (x, z) => { const [a, b] = toPx(x, z); return [a / d, b / d]; }); g.restore();
-  g.restore();
-  // масштабная линейка
-  const nice = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000], ln = nice.find(v => v * MV.ppm > 60) || 10000, lw = ln * sc;
-  g.fillStyle = '#1a0c28aa'; g.fillRect(8 * d, Hd - 30 * d, lw + 16 * d, 22 * d);
-  g.fillStyle = '#fff'; g.fillRect(16 * d, Hd - 14 * d, lw, 3 * d); g.fillRect(16 * d, Hd - 19 * d, 2 * d, 8 * d); g.fillRect(16 * d + lw - 2 * d, Hd - 19 * d, 2 * d, 8 * d);
-  g.font = `700 ${11 * d}px system-ui`; window.__rawText = true; g.fillText(ln >= 1000 ? ln / 1000 + ' км' : ln + ' м', 20 * d, Hd - 18 * d); window.__rawText = false;
-  if (base.hole) { g.fillStyle = '#ffffffaa'; g.font = `600 ${12 * d}px system-ui`; g.fillText('Рисую карту…', Wd - 110 * d, Hd - 12 * d); }
-  // подпись под курсором
+  if (np) { const [ax, ay] = toPx(p.x, p.z), [bx, by] = toPx(np.x, np.z); g.lineCap = 'round'; for (const [c, w] of [['#0b1d26a0', 5.5], [np.c || '#ffd166', 3]]) { g.setLineDash([9 * d, 8 * d]); g.lineDashOffset = -performance.now() / 40; g.strokeStyle = c; g.lineWidth = w * d; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); } g.setLineDash([]); g.lineCap = 'butt'; }
+  drawPlaces(g, toPx, d, Wd, Hd, base.vis);
   if (performance.now() < mapInfoAt) return; mapInfoAt = performance.now() + 60;
-  const info = $('mapInfo');
+  { const ln = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000].find(v => v * MV.ppm > 70) || 10000, S = $('mapScale'), t = mapDist(ln).replace('.0', ''); S.firstChild.style.width = Math.round(ln * MV.ppm) + 'px'; if (S.lastChild.textContent !== t) S.lastChild.textContent = t; }
+  const info = $('mapInfo'); let t = `X ${Math.round(p.x)} · Z ${Math.round(p.z)} · ${tr('ты здесь')}`;
   if (MV.hover) {
     const [hx, hz] = MV.hover, bw = W.biomeW(hx, hz); let bi = 0; for (let i = 1; i < NBI; i++) if (bw[i] > bw[bi]) bi = i;
-    const town = W.townAt(hx, hz, 10), wet = W.height(hx, hz, bw) < 0;
-    const t = `X ${Math.round(hx)} · Z ${Math.round(hz)} · ${tr(wet ? 'Вода' : W.BIOMES[bi].name)}${town ? ' · ' + (window.LANG === 'en' ? town.en : town.name) : ''} · ${Math.round(Math.hypot(hx - p.x, hz - p.z))} ${tr('м от тебя')}`;
-    if (info.textContent !== t) info.textContent = t;
-  } else { const t = `X ${Math.round(p.x)} · Z ${Math.round(p.z)} · ${tr('ты здесь')}`; if (info.textContent !== t) info.textContent = t; }
+    const town = W.townAt(hx, hz, 10), wet = W.height(hx, hz, bw) < 0, h = MV.hover.e && mapHit(MV.hover.e); MV.hot = h && h.id || null; cv.style.cursor = MV.down ? 'grabbing' : MV.hot ? 'pointer' : '';
+    t = `X ${Math.round(hx)} · Z ${Math.round(hz)} · ${tr(wet ? 'Вода' : W.BIOMES[bi].name)}${town ? ' · ' + (window.LANG === 'en' ? town.en : town.name) : ''} · ${mapDist(Math.hypot(hx - p.x, hz - p.z))} ${tr('от тебя')}`;
+  } else if (!MV.rowHot) MV.hot = null;
+  if (base.hole) t += ' · ' + tr('Рисую карту…'); if (info.textContent !== t) info.textContent = t;
   $('mapFollow').classList.toggle('on', MV.follow);
 }
+const mapSideOpen = v => { $('mapSide').classList.toggle('shut', !v); $('mapMore').setAttribute('aria-expanded', !!v); };
 function openMap() {
-  if (!me) return; MV.follow = true; closeMapPop(); $('mapModal').hidden = false; renderMapSide();
+  if (!me) return; if (document.pointerLockElement) document.exitPointerLock(); MV.follow = true; closeMapPop(); $('mapModal').hidden = false; $('mapFind').value = ''; $('mapLayers').hidden = true; mapSideOpen(innerWidth > 760 && !touch); MV.places = mapPlaces(); renderMapSide();
 }
-function renderMapSide() {
+const navOn = q => !!navTo && (q.m != null ? navTo.m === q.m : q.pid ? navTo.pid === q.pid : !!navTo.s && Math.abs(navTo.s.x - q.x) < 1 && Math.abs(navTo.s.z - q.z) < 1);
+const navGo = q => { if (navOn(q)) { navTo = null; return; } setNav(q.m != null ? { m: q.m } : q.pid ? { pid: q.pid } : { s: { x: q.x, z: q.z, n: q.n, c: q.c } }); };
+const mapShow = q => { MV.follow = false; MV.cx = q.x; MV.cz = q.z; if (MV.ppm < .5) MV.ppm = .8; if (innerWidth <= 760 || touch) mapSideOpen(false); openMapPop(null, q); };
+let mapTowns = [], mapTownK = '', mapSideK = '';
+function renderMapLayers() {
   const L = $('mapLayers'); L.textContent = '';
-  for (const [k, n] of [['players', '👥 Игроки'], ['animals', '🐄 Животные'], ['zombies', '🧟 Монстры'], ['build', '🧱 Постройки'], ['towns', '🏘 Города'], ['res', '⛏ Шахты и сундуки'], ['grid', '# Сетка']]) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (LAYERS[k] ? ' on' : ''); b.textContent = n;
-    b.onclick = () => { LAYERS[k] = !LAYERS[k]; b.classList.toggle('on', LAYERS[k]); try { localStorage.setItem('isle-layers', JSON.stringify(LAYERS)); } catch (e) {} };
-    L.append(b);
+  for (const [k, ic, n] of [['players', '👥', 'Игроки'], ['animals', '🐄', 'Животные'], ['zombies', '🧟', 'Монстры'], ['build', '🧱', 'Постройки'], ['towns', '🏘', 'Города и места'], ['story', '📖', 'История'], ['res', '⛏', 'Шахты и сундуки'], ['grid', '#', 'Сетка']]) {
+    const b = E('button', 'lay', '', () => { LAYERS[k] = !LAYERS[k]; b.setAttribute('aria-pressed', LAYERS[k]); try { localStorage.setItem('isle-layers', JSON.stringify(LAYERS)); } catch (e) {} renderMapSide(); });
+    b.setAttribute('aria-pressed', !!LAYERS[k]); b.append(E('i', '', ic), E('span', '', n)); L.append(b);
   }
-  const P = $('mapList'); P.textContent = '';
-  const add = (txt, col, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip ' + (cls || ''); const i = document.createElement('i'); i.style.background = col; b.append(i, document.createTextNode(txt)); b.onclick = fn; P.append(b); return b; };
-  for (const a of others.values()) add(a.name, a.color, () => { MV.follow = false; MV.cx = a.g.position.x; MV.cz = a.g.position.z; openMapPop(null, { pid: a.id }); });
-  marks.forEach((m, i) => add((MARK_I[m.ic | 0] || '📍') + ' ' + (m.n || 'Метка'), m.c, () => { MV.follow = false; MV.cx = m.x; MV.cz = m.z; openMapPop(null, { m: i }); }, navTo && navTo.m === i ? 'on' : ''));
-  if (!P.children.length) { const s = document.createElement('small'); s.textContent = 'Нажми на карту, чтобы поставить метку'; P.append(s); }
+}
+function renderMapSide() { // список мест: при ходьбе меняются только расстояния, кнопки остаются на месте
+  const P = $('mapList'), p = me.g.position, f = $('mapFind').value.trim().toLowerCase(), dist = q => Math.hypot(q.x - p.x, q.z - p.z);
+  const tk = [Math.round(p.x / 60), Math.round(p.z / 60), !!f, window.LANG].join(); if (tk !== mapTownK) { mapTownK = tk; mapTowns = W.townsNear(p.x, p.z, f ? 3500 : 1600).map(t => ({ id: 't' + t.id, grp: 'town', x: t.x, z: t.z, n: window.LANG === 'en' ? t.en : t.name, ic: t.big ? '🏙' : '🏘', c: '#ffe08a' })); }
+  let L = [...MV.places.length ? MV.places : mapPlaces(), ...mapTowns]; const xy = /^(-?\d+)[\s,;]+(-?\d+)$/.exec(f); if (f) L = L.filter(q => q.n.toLowerCase().includes(f)); if (xy) L.unshift({ id: 'xy' + f, grp: 'mark', x: clamp(+xy[1], -49990, 49990), z: clamp(+xy[2], -49990, 49990), n: `X ${xy[1]} · Z ${xy[2]}`, ic: '📍', c: '#66ecd2' });
+  const G = POI_G.map(([k, n]) => [k, n, L.filter(q => q.grp === k).sort((a, b) => k === 'mark' ? 0 : dist(a) - dist(b)).slice(0, k === 'town' ? 8 : 30)]).filter(q => q[2].length), np = navPos();
+  const key = JSON.stringify([f, window.LANG, np && [np.x | 0, np.z | 0, np.n, navTo.pid ? 1 : 0].slice(navTo?.pid ? 2 : 0), G.map(q => q[2].map(o => [o.id, o.n, o.c, o.ic, !!o.done]))]);
+  if (key === mapSideK && P.children.length) { const m = new Map(G.flatMap(q => q[2].map(o => [o.id, o]))); for (const e of P.querySelectorAll('.mrow')) { const q = m.get(e.dataset.id); if (q) { e.q = q; const t = mapDist(dist(q)); if (e.sm.textContent !== t) e.sm.textContent = t; } } return; }
+  mapSideK = key; const top = P.scrollTop; P.textContent = '';
+  if (np) { const e = E('div', 'mnav'); e.append(E('span', '', '🧭 ' + (np.n || tr('Метка'))), E('button', '', 'Не вести', () => { navTo = null; closeMapPop(); renderMapSide(); })); P.append(e); }
+  for (const [, n, list] of G) {
+    P.append(E('h3', '', n));
+    for (const q of list) {
+      const e = E('div', 'mrow'); e.dataset.id = q.id; e.q = q; const i = E('i', '', q.ic), go = E('button', 'mgo', '🧭', () => { navGo(e.q); renderMapSide(); }), b = E('button', 'mto', '', () => mapShow(e.q)); i.style.borderColor = q.c; if (q.pid) i.style.background = q.c; if (q.done) e.classList.add('ok');
+      e.sm = E('small', '', mapDist(dist(q))); b.append(i, E('b', '', q.n), e.sm); go.title = tr(navOn(q) ? 'Не вести' : 'Вести сюда'); go.setAttribute('aria-label', go.title); go.setAttribute('aria-pressed', navOn(q)); e.onpointerenter = () => { MV.rowHot = MV.hot = q.id; }; e.onpointerleave = () => { MV.rowHot = MV.hot = null; }; e.append(b, go); P.append(e);
+    }
+  }
+  if (!L.length) P.append(E('p', 'mnone', f ? 'Ничего не нашлось' : 'Нажми на карту, чтобы поставить метку')); P.scrollTop = top;
 }
 function closeMapPop() { $('mapPop').hidden = true; MV.pop = null; }
 function openMapPop(ev, what) {
   const pop = $('mapPop'), box = $('mapWrap').getBoundingClientRect(); pop.textContent = ''; MV.pop = what;
-  let x, y; if (ev) { x = ev.clientX - box.left; y = ev.clientY - box.top; } else { x = box.width / 2; y = box.height / 2; }
-  pop.style.left = Math.min(box.width - 190, Math.max(4, x + 10)) + 'px'; pop.style.top = Math.min(box.height - 150, Math.max(4, y - 10)) + 'px';
-  const h = document.createElement('b'), btn = (t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { fn(); renderMapSide(); }; pop.append(b); return b; };
-  if (what.pid) {
-    const a = others.get(what.pid); if (!a) return; h.textContent = a.name; pop.append(h);
-    btn('🧭 Вести к игроку', () => { setNav({ pid: a.id }); closeMapPop(); });
-  } else if (what.m != null) {
-    const m = marks[what.m]; h.textContent = (MARK_I[m.ic | 0] || '📍') + ' ' + (m.n || 'Метка'); pop.append(h);
-    const dist = document.createElement('small'); dist.textContent = Math.round(Math.hypot(m.x - me.g.position.x, m.z - me.g.position.z)) + ' м'; pop.append(dist);
-    if (navTo && navTo.m === what.m) btn('✋ Не вести', () => { navTo = null; closeMapPop(); }); else btn('🧭 Вести сюда', () => { setNav({ m: what.m }); closeMapPop(); });
-    btn('✏ Переименовать', () => { closeMapPop(); askText('Название метки', m.n || '', 20, n => { m.n = n.trim().slice(0, 20); saveMarks(); }); });
-    const row = document.createElement('div'); row.className = 'icrow';
-    MARK_I.forEach((ic, k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = ic; b.style.background = MARK_C[k]; b.onclick = () => { m.ic = k; m.c = MARK_C[k]; saveMarks(); renderMapSide(); openMapPop(null, what); }; row.append(b); });
-    pop.append(row);
-    btn('🗑 Убрать метку', () => { marks.splice(what.m, 1); if (navTo && navTo.m != null) navTo = navTo.m === what.m ? null : { m: navTo.m - (navTo.m > what.m ? 1 : 0) }; saveMarks(); closeMapPop(); });
+  const btn = (t, fn, cls = '') => { const b = E('button', cls, t, () => { fn(); renderMapSide(); }); pop.append(b); return b; };
+  if (what.id) {
+    const h = E('b'), i = E('i', '', what.ic || ''); i.style.borderColor = what.c; if (what.pid) i.style.background = what.c; h.append(i, document.createTextNode(what.n)); pop.append(h, E('small', '', mapDist(Math.hypot(what.x - me.g.position.x, what.z - me.g.position.z)) + ' ' + tr('от тебя') + (what.done ? ' · ' + tr('осколок у тебя') : '')));
+    btn(navOn(what) ? '✋ Не вести' : '🧭 Вести сюда', () => { navGo(what); closeMapPop(); }, 'go');
+    const m = what.m != null && marks[what.m];
+    if (m) {
+      btn('✏ Переименовать', () => { closeMapPop(); askText('Название метки', m.n || '', 20, n => { m.n = n.trim().slice(0, 20); saveMarks(); }); });
+      const row = E('div', 'icrow'); MARK_I.forEach((ic, k) => { const b = E('button', '', ic, () => { m.ic = k; m.c = MARK_C[k]; saveMarks(); MV.places = mapPlaces(); renderMapSide(); openMapPop(null, MV.places.find(q => q.m === what.m)); }); b.style.background = MARK_C[k]; row.append(b); }); pop.append(row);
+      btn('🗑 Убрать метку', () => { marks.splice(what.m, 1); if (navTo && navTo.m != null) navTo = navTo.m === what.m ? null : { m: navTo.m - (navTo.m > what.m ? 1 : 0) }; saveMarks(); MV.places = mapPlaces(); closeMapPop(); });
+    }
   } else {
-    h.textContent = `X ${Math.round(what.x)} · Z ${Math.round(what.z)}`; pop.append(h);
-    const add = go => { if (Math.max(Math.abs(what.x), Math.abs(what.z)) > IslandWorld.WORLD_R - 10) return toast('Край мира! Дальше дороги нет'); if (marks.length >= 30) return toast('Максимум 30 меток'); const k = marks.length % MARK_C.length; marks.push({ x: Math.round(what.x), z: Math.round(what.z), c: MARK_C[k], ic: k, n: tr('Метка') + ' ' + (marks.length + 1) }); saveMarks(); if (go) setNav({ m: marks.length - 1 }); closeMapPop(); };
-    btn('📍 Поставить метку', () => add(false));
-    btn('🧭 Метка и вести сюда', () => add(true));
+    pop.append(E('b', '', `X ${Math.round(what.x)} · Z ${Math.round(what.z)}`), E('small', '', mapDist(Math.hypot(what.x - me.g.position.x, what.z - me.g.position.z)) + ' ' + tr('от тебя')));
+    const add = go => { if (Math.max(Math.abs(what.x), Math.abs(what.z)) > IslandWorld.WORLD_R - 10) return toast('Край мира! Дальше дороги нет'); if (marks.length >= 30) return toast('Максимум 30 меток'); const k = marks.length % MARK_C.length; marks.push({ x: Math.round(what.x), z: Math.round(what.z), c: MARK_C[k], ic: k, n: tr('Метка') + ' ' + (marks.length + 1) }); saveMarks(); MV.places = mapPlaces(); if (go) setNav({ m: marks.length - 1 }); closeMapPop(); };
+    btn('🧭 Метка и вести сюда', () => add(true), 'go'); btn('📍 Поставить метку', () => add(false));
   }
-  pop.hidden = false;
+  pop.hidden = false; const x = ev ? ev.clientX - box.left : box.width / 2, y = ev ? ev.clientY - box.top : box.height / 2, w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(8, x + 18 + w > box.width - 8 ? x - 18 - w : x + 18) + 'px'; pop.style.top = clamp(y - 24, 62, Math.max(62, box.height - h - 8)) + 'px';
 }
-function mapHit(ev) {
-  const d = Math.min(2, devicePixelRatio || 1), cv = $('mapCv'), r = cv.getBoundingClientRect(), sx = (ev.clientX - r.left) * d, sy = (ev.clientY - r.top) * d;
-  for (let i = marks.length - 1; i >= 0; i--) { const [x, y] = mapToPx(marks[i].x, marks[i].z, d); if (Math.hypot(sx - x, sy - (y - 9 * d)) < 14 * d) return { m: i }; }
-  for (const a of others.values()) { const [x, y] = mapToPx(a.g.position.x, a.g.position.z, d); if (Math.hypot(sx - x, sy - y) < 12 * d) return { pid: a.id }; }
-  const [x, z] = mapToWorld(ev.clientX, ev.clientY); return { x, z };
+function mapHit(ev) { // во что попали на карте: ближайший значок или просто точка
+  const d = Math.min(2, devicePixelRatio || 1), r = $('mapCv').getBoundingClientRect(), sx = (ev.clientX - r.left) * d, sy = (ev.clientY - r.top) * d, k = ev.pointerType === 'touch' ? 1.5 : 1; let best = null, bd = 1e9;
+  for (const [q, x, y, R] of MV.hits) { const D = Math.hypot(sx - x, sy - y); if (D < R * k && D < bd) { bd = D; best = q; } }
+  if (best) return best; const [x, z] = mapToWorld(ev.clientX, ev.clientY); return { x, z };
 }
 function mapZoom(f, sx, sy) {
   const r = $('mapCv').getBoundingClientRect(); if (sx == null) { sx = r.left + r.width / 2; sy = r.top + r.height / 2; }
@@ -6145,7 +6228,7 @@ function mapZoom(f, sx, sy) {
     if (MV.ptrs.size === 2) { const [a, b] = [...MV.ptrs.values()]; MV.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), ppm: MV.ppm }; if (MV.down) MV.down.moved = 99; }
   });
   cv.addEventListener('pointermove', e => {
-    if (e.pointerType === 'mouse') MV.hover = mapToWorld(e.clientX, e.clientY);
+    if (e.pointerType === 'mouse') { MV.hover = mapToWorld(e.clientX, e.clientY); MV.hover.e = { clientX: e.clientX, clientY: e.clientY }; }
     const q = MV.ptrs.get(e.pointerId); if (!q) return;
     const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY;
     if (MV.ptrs.size >= 2 && MV.pinch) { const [a, b] = [...MV.ptrs.values()]; const dd = Math.hypot(a.x - b.x, a.y - b.y); mapZoom(MV.pinch.ppm * dd / MV.pinch.d / MV.ppm, (a.x + b.x) / 2, (a.y + b.y) / 2); return; }
@@ -6154,7 +6237,7 @@ function mapZoom(f, sx, sy) {
   const up = e => {
     const tap = MV.down && MV.down.moved <= 6 && MV.ptrs.size === 1 && performance.now() - MV.down.t < 600;
     MV.ptrs.delete(e.pointerId); if (MV.ptrs.size < 2) MV.pinch = null; cv.style.cursor = '';
-    if (!MV.ptrs.size) { if (tap && e.type === 'pointerup') { if (e.pointerType !== 'mouse') MV.hover = mapToWorld(e.clientX, e.clientY); openMapPop(e, mapHit(e)); } MV.down = null; }
+    if (!MV.ptrs.size) { if (tap && e.type === 'pointerup') { if (!$('mapLayers').hidden) $('mapLayers').hidden = true; else if (!$('mapPop').hidden) closeMapPop(); else openMapPop(e, mapHit(e)); } MV.down = null; }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') MV.hover = null; });
@@ -6165,8 +6248,8 @@ function mapZoom(f, sx, sy) {
 $('zoomIn').onclick = () => mapZoom(1.6);
 $('zoomOut').onclick = () => mapZoom(1 / 1.6);
 $('mapFollow').onclick = () => { MV.follow = true; closeMapPop(); };
-$('mapClearNav').onclick = () => { navTo = null; renderMapSide(); };
-setInterval(() => { if (!$('mapModal').hidden) { const n = others.size + marks.length; if (n !== MV.lastN) { MV.lastN = n; renderMapSide(); } } }, 1000);
+$('mapLay').onclick = () => { renderMapLayers(); $('mapLayers').hidden = !$('mapLayers').hidden; }; $('mapMore').onclick = () => mapSideOpen($('mapSide').classList.contains('shut')); $('mapFind').oninput = renderMapSide;
+setInterval(() => { if (!$('mapModal').hidden && me) renderMapSide(); }, 500);
 // стрелка-навигатор и луч в мире
 const navBeam = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 70, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: .35, depthWrite: false, side: THREE.DoubleSide }));
 navBeam.visible = false; scene.add(navBeam);
@@ -6961,7 +7044,7 @@ for (const [id, fn, bfn] of [['actBtn', () => me && (me.cuffedBy ? net({ t: 'str
 $('wakeBed').onclick = () => { if (me?.sleep) net({ t: 'act', a: 'wake' }); };
 const PAD = { on: false, gp: null, id: '', x: 0, y: 0, gas: 0, cam: 0, t: 0, slot: -1, slotT: -1e9, sel: null, aim: [0, 0], prev: Array(16).fill(false), own: [], held: {}, first: {}, live: {}, wiz: null, sprint: false, zoom: 0, hap: null, next: 0, rep: 0, dir: '' };
 const keys = {}; let camYaw = 0, camPitch = .38, camDist = 10, fp = false, fpPitch = 0;
-const typing = () => ['msg', 'nick', 'seedIn', 'pocketFind', 'shopFind', 'blockFind', 'askIn'].includes(document.activeElement?.id) || !!(document.activeElement?.tagName === 'INPUT' && document.activeElement.closest('#xModal'));
+const typing = () => ['msg', 'nick', 'seedIn', 'pocketFind', 'mapFind', 'shopFind', 'blockFind', 'askIn'].includes(document.activeElement?.id) || !!(document.activeElement?.tagName === 'INPUT' && document.activeElement.closest('#xModal'));
 const modalOpen = () => [...document.querySelectorAll('.modal')].some(m => !m.hidden && m.id !== 'join');
 function toggleView() {
   fp = !fp; $('cross').hidden = !fp;
@@ -10107,7 +10190,7 @@ function frame(now) {
   fStep(dt, now); stepStory(dt, now); stepGames(dt, now); stepFoes(dt, now); stepTown(dt, now);
   if (me) updateBeams(me.g.position, nt, dt); // после движения машин: луч не отстаёт на скорости
   warmUp();
-  drawFrame();
+  if ($('mapModal').hidden) drawFrame(); // карта закрывает весь экран — мир под ней не рисуем
 }
 // Пока человек в меню, по две за кадр собираем программы видеокарты для всего, что встретится в мире: на входе нет рывка.
 let warmQ = null, warmOn = [];

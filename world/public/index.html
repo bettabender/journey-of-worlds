@@ -155,7 +155,40 @@ h2{margin:0 0 6px;font-size:26px}
 #skins em{font-style:normal;color:#7af0ff;font-weight:800}
 #keys,#padKeys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;text-align:left;margin:10px 0 16px;font-size:14px;max-height:60vh;overflow:auto}
 #keys kbd,#padKeys kbd{background:#ffffff26;border-radius:6px;padding:1px 7px;justify-self:start;white-space:nowrap}
-#mapCv{width:min(80vmin,620px);height:min(80vmin,620px);border-radius:18px;background:#1a0c28;display:block;margin:8px auto}
+#mapModal{padding:0;display:block;overflow:hidden;background:#12303c}
+.mapfull{position:absolute;inset:0;color:#effbf9;text-align:left;--mp:#0f2a35f0}
+#mapWrap,#mapCv{position:absolute;inset:0;width:100%;height:100%;display:block}#mapCv{touch-action:none;cursor:grab}
+.mapTop,#mapSide,#mapLayers,#mapScale,#mapPop{background:var(--mp);border:1px solid #547783;border-radius:12px;box-shadow:0 8px 26px #00101770}
+.mapTop{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;gap:12px;padding:6px 6px 6px 8px;max-width:calc(100% - 24px);box-sizing:border-box;height:52px}
+.mapTop h2{margin:0;font-size:20px}.mapTop small{font-size:13px;color:#c5dce1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;min-width:0}
+.mapTop button,.mapBtns button{flex:none;width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center;background:#21414e;border:1px solid #47646f;color:#e1f8fb;font-size:17px;cursor:pointer}
+.mapTop button:hover,.mapBtns button:hover{background:#2c555e}
+.mapfull svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mapBtns{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:grid;gap:8px}
+.mapBtns button{width:46px;height:46px;background:var(--mp);box-shadow:0 4px 14px #00101760}.mapBtns button.on{background:var(--aqua);color:#102d32}
+#mapSide{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 60px);bottom:max(16px,env(safe-area-inset-bottom));width:290px;max-width:calc(100% - 90px);box-sizing:border-box;padding:10px;display:flex;flex-direction:column;gap:8px}
+#mapSide.shut{display:none}#mapFind{width:100%;margin:0;box-sizing:border-box;padding:9px 12px;font-size:15px}
+#mapList{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#4b827f transparent}
+#mapList h3{margin:12px 6px 4px;font-size:13px;color:var(--aqua)}#mapList h3:first-child{margin-top:2px}
+.mrow{display:flex;align-items:center;border-radius:8px}.mrow:hover,.mrow:focus-within{background:#ffffff12}
+.mrow button{background:none;border:0;color:inherit;cursor:pointer;min-height:44px}
+.mto{flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:4px 4px 4px 6px;text-align:left}
+.mto i,#mapPop b i{font-style:normal;flex:none;width:28px;height:28px;display:grid;place-items:center;border:2px solid;border-radius:50%;background:#102c37;font-size:14px;line-height:1;box-sizing:border-box}
+.mto b{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mto small{color:#b9d0d6;font-size:12px;font-variant-numeric:tabular-nums}
+.mrow.ok b{opacity:.65}.mrow.ok i{border-color:#3fbf6a!important}
+.mgo{width:40px;padding:0;font-size:16px;filter:grayscale(1);opacity:.6}.mrow:hover .mgo,.mgo:focus-visible{opacity:1}.mgo[aria-pressed=true]{filter:none;opacity:1;background:#ffd16633!important}
+.mnav{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:8px;background:#ffd16622;border:1px solid #ffd16688;font-weight:700;font-size:14px}.mnav span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mnav button{background:#21414e;color:#e1f8fb;border:1px solid #47646f;padding:6px 10px;font-size:13px;min-height:0}
+.mnone{margin:10px 6px;color:#b9d0d6;font-size:14px}
+#mapLayers{position:absolute;right:calc(max(12px,env(safe-area-inset-right)) + 56px);bottom:max(16px,env(safe-area-inset-bottom));padding:8px;display:grid;gap:4px;width:220px;max-height:calc(100% - 32px);overflow:auto;box-sizing:border-box}
+.lay{display:flex;align-items:center;gap:10px;background:none;border:0;color:#effbf9;padding:6px 8px;text-align:left;font-size:14px;font-weight:600;min-height:38px;cursor:pointer}.lay:hover{background:#ffffff12}.lay i{font-style:normal;width:22px;text-align:center}.lay span{flex:1}
+.lay:after{content:"";width:32px;height:18px;border-radius:9px;background:radial-gradient(circle at 9px 9px,#fff 0 6px,transparent 7px) #47646f}.lay[aria-pressed=true]:after{background:radial-gradient(circle at 23px 9px,#fff 0 6px,transparent 7px) #35a892}
+#mapScale{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:12px;font-weight:700;pointer-events:none}#mapScale i{display:block;height:5px;border:2px solid #fff;border-top:0;box-sizing:content-box}
+#mapPop{position:absolute;z-index:2;min-width:200px;max-width:260px;padding:10px;display:flex;flex-direction:column;gap:6px}
+#mapPop b{display:flex;align-items:center;gap:8px;font-size:15px}#mapPop small{color:#b9d0d6}
+#mapPop button{background:#21414e;border:1px solid #47646f;color:#e1f8fb;padding:9px 11px;text-align:left;font-weight:700;cursor:pointer;font-size:14px;min-height:0}#mapPop button:hover{background:#2c555e}#mapPop .go{background:var(--sun);border-color:var(--sun);color:#38250b}#mapPop .go:hover{background:#ffe08a}
+#mapPop .icrow{display:flex;gap:4px}#mapPop .icrow button{width:34px;height:34px;padding:0;text-align:center;font-size:15px}
+body:has(#mapModal:not([hidden])) #toast{z-index:9}
+@media(max-width:760px),(max-height:480px){.mapTop{height:46px;gap:8px;padding:3px 3px 3px 4px}.mapTop h2{font-size:16px}.mapTop small{font-size:12px}#mapSide{top:calc(max(12px,env(safe-area-inset-top)) + 52px)}.mapBtns{gap:6px}.mapBtns button{width:44px;height:44px}#mapScale{padding:4px 10px}}
 
 #stick{position:fixed;width:110px;height:110px;border-radius:50%;background:#fff2;border:2px solid #fff5;display:none;pointer-events:none}
 #knob{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#fffc}
@@ -313,27 +346,6 @@ body.tch #hotbar button span{font-size:9px;max-width:48px}
 body.tch #left,body.tch #side{top:max(8px,env(safe-area-inset-top))!important}
 #iosFull{margin-top:8px;background:#ffffff12;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5;text-align:left}
 #iosFull .shr{display:inline-block;border:1.5px solid currentColor;border-radius:4px;padding:0 4px;font-size:11px}
-.mapcard{width:min(96vw,980px)!important;max-width:none!important;box-sizing:border-box;text-align:left}
-body.tch #mapModal{padding:0}
-.maphead{display:flex;align-items:center;gap:12px}.maphead h2{margin:0}.maphead small{flex:1;opacity:.8;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.maphead .close{width:40px;height:40px;padding:0;border-radius:50%;font-size:18px;margin:0}
-#mapWrap{position:relative;margin:8px 0}
-#mapCv{width:100%!important;height:min(62vh,640px)!important;border-radius:16px;background:#1a0c28;display:block;margin:0!important;touch-action:none;cursor:grab}
-.mapBtns{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
-.mapBtns button{width:42px;height:42px;border-radius:12px;border:0;background:#2a1240dd;color:#fff;font-size:22px;font-weight:800;cursor:pointer;padding:0}
-.mapBtns button.on{background:#ffd166;color:#2a1240}
-#mapPop{position:absolute;min-width:170px;background:#2a1240f2;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 24px #0008;z-index:2}
-#mapPop b{font-size:14px}#mapPop small{opacity:.75;margin-top:-4px}
-#mapPop button{background:#ffffff14;border:0;color:#fff;border-radius:10px;padding:8px 10px;text-align:left;font-weight:700;cursor:pointer;font-size:14px}
-#mapPop button:hover{background:#ffffff26}
-#mapPop .icrow{display:flex;gap:4px}#mapPop .icrow button{width:28px;height:28px;padding:0;text-align:center;font-size:14px;border-radius:8px}
-.maprow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-.maprow .chip{background:#ffffff12;border:1.5px solid transparent;color:#fff;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.maprow .chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
-.maprow .chip.on{border-color:#ffd166;background:#ffd16626}
-#mapLayers .chip:not(.on){opacity:.5}
-.maprow small{opacity:.6}
-.maptip{opacity:.65;font-size:12px}.maptip button{background:none;border:0;color:#ff8fc8;text-decoration:underline;cursor:pointer;font:inherit;padding:0;min-height:0}
 #navHint{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#2a1240dd;color:#fff;border:2px solid #ffd166;border-radius:999px;padding:5px 14px 5px 8px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;z-index:3;cursor:pointer;white-space:nowrap}
 #navHint i{font-style:normal;display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;font-size:17px;color:#ffd166}
 #navHint i{transform-origin:50% 50%}
@@ -342,10 +354,6 @@ body.tch #mapModal{padding:0}
 @keyframes hookP{to{transform:translateX(-50%) scale(1.12)}}
 body.tch #hookBtn{bottom:190px}
 body.tch #navHint{top:auto;bottom:118px;font-size:12px}
-body.tch .mapcard{width:100vw!important;height:100vh;max-height:100vh!important;border-radius:0!important;padding:8px max(10px,env(safe-area-inset-left))!important;overflow-y:auto}
-body.tch #mapCv{height:calc(100vh - 170px)!important;min-height:200px}
-body.tch .maptip{display:none}
-@media (orientation:landscape) and (max-height:520px){body.tch #mapCv{height:calc(100vh - 110px)!important}body.tch .maphead h2{font-size:16px}body.tch #mapLayers .chip,body.tch #mapList .chip{padding:3px 8px;font-size:11px}}
 #wakeBed{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8;background:var(--sun);color:var(--ink);padding:14px 36px;min-height:48px;box-shadow:0 6px 24px #170e3280}
 body.resting :is(#acts,#touchBtns,#prompt,#inv,#cross,#hookBtn,#hotbar){display:none!important}
 #connectionLost{background:none;color:#fff;border:0;padding:16px;margin:auto;width:min(460px,100%);max-width:100%;text-align:center}
@@ -1153,16 +1161,13 @@ body.tch #emoList kbd{display:none}
   </div>
 </div></div>
 
-<div id="mapModal" class="modal" hidden><div class="card wide mapcard">
-  <div class="maphead"><h2>Карта</h2><small id="mapInfo"></small><button class="ghost close" type="button" aria-label="Закрыть">✕</button></div>
-  <div id="mapWrap">
-    <canvas id="mapCv" width="600" height="600"></canvas>
-    <div class="mapBtns"><button id="zoomIn" type="button" title="Ближе">＋</button><button id="zoomOut" type="button" title="Дальше">－</button><button id="mapFollow" type="button" title="К себе">◎</button></div>
-    <div id="mapPop" hidden></div>
-  </div>
-  <div id="mapList" class="maprow"></div>
-  <div id="mapLayers" class="maprow"></div>
-  <small class="maptip">Тяни карту, колесо или два пальца — масштаб, нажми — метка. <button id="mapClearNav" type="button">Выключить навигацию</button></small>
+<div id="mapModal" class="modal" hidden><div class="mapfull">
+  <div id="mapWrap"><canvas id="mapCv" width="600" height="600"></canvas><div id="mapPop" hidden></div></div>
+  <header class="mapTop"><button id="mapMore" type="button" aria-label="Список мест" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button><h2>Карта</h2><small id="mapInfo"></small><button class="close" type="button" aria-label="Закрыть">✕</button></header>
+  <aside id="mapSide"><input id="mapFind" class="field" type="search" autocomplete="off" maxlength="30" placeholder="Место или координаты"><div id="mapList"></div></aside>
+  <div class="mapBtns"><button id="mapLay" type="button" title="Что показывать" aria-label="Что показывать"><svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg></button><button id="mapFollow" type="button" title="К себе" aria-label="К себе"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button><button id="zoomIn" type="button" title="Ближе" aria-label="Ближе"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button id="zoomOut" type="button" title="Дальше" aria-label="Дальше"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button></div>
+  <div id="mapLayers" hidden></div>
+  <div id="mapScale"><i></i><span></span></div>
 </div></div>
 
 <div id="pocketModal" class="modal" hidden><div class="card wide">

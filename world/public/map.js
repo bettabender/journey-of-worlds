@@ -94,24 +94,26 @@
         H[at] = h;
         if (i < 0 || j < 0 || i >= n || j >= n) continue;
         const o = (j * n + i) * 10; let lr = 0, lg = 0, lb = 0, sr = 0, sg = 0, sb = 0, wr = 0, wg = 0, wb = 0, fo = 0;
-        const v = W.fbm(x * .09, z * .09), k1 = clamp((h - 7) / 7, 0, 1), k2 = clamp((h - 12) / 3, 0, 1);
+        const v = W.fbm(x * .09, z * .09), far = L < -1 ? (L < -2 ? .25 : .5) : 1, k1 = clamp((h - 7) / 7, 0, 1) * far, k2 = clamp((h - 12) / 3, 0, 1) * far; // издалека вершины не рябят
         for (let b = 0; b < NB; b++) {
           const w = bw[b]; if (w < .01) continue; const P = pals[b];
           for (let q = 0; q < 3; q++) { let c = P.g0[q] + (P.g1[q] - P.g0[q]) * v; c += (P.hill[q] - c) * k1; c += (P.peak[q] - c) * k2; tmp[q] = c; }
           lr += tmp[0] * w; lg += tmp[1] * w; lb += tmp[2] * w; sr += P.sand[0] * w; sg += P.sand[1] * w; sb += P.sand[2] * w; wr += P.wat[0] * w; wg += P.wat[1] * w; wb += P.wat[2] * w;
           fo += W.BIOMES[b].forest * w;
         }
-        if (L < -1 && h > .4) { // издалека отдельных деревьев не видно — тонируем лес
+        if (L < 0 && h > .4) { // издалека отдельных деревьев не видно — тонируем лес
           const f = L > -4 ? clamp((W.fbm(x * .05 + 40, z * .05 - 9) - fo) * 9, 0, 1) : clamp(.62 - fo, 0, .4);
-          if (f > 0) { let bi = 0; for (let b = 1; b < NB; b++) if (bw[b] > bw[bi]) bi = b; const c = pals[bi].wood, a = f * .6; lr += (c[0] - lr) * a; lg += (c[1] - lg) * a; lb += (c[2] - lb) * a; }
+          if (f > 0) { let bi = 0; for (let b = 1; b < NB; b++) if (bw[b] > bw[bi]) bi = b; const c = pals[bi].wood, a = f * (L < -2 ? .22 : L < -1 ? .35 : .5); lr += (c[0] - lr) * a; lg += (c[1] - lg) * a; lb += (c[2] - lb) * a; }
         }
         if (dig > .35) { const a = clamp((dig - .35) / .8, 0, 1), b = clamp((dig - 2.4) / 1.6, 0, 1); lr += (106 - lr) * a; lg += (74 - lg) * a; lb += (50 - lb) * a; lr += (112 - lr) * b; lg += (106 - lg) * b; lb += (118 - lb) * b; sr = lr; sg = lg; sb = lb; }
+        { const y = lr * .3 + lg * .59 + lb * .11, sat = L < -1 ? .7 : .84; lr = y + (lr - y) * sat + 5; lg = y + (lg - y) * sat + 5; lb = y + (lb - y) * sat + 5; } // спокойнее цвета: значки должны читаться
+        wr += (66 - wr) * .8; wg += (150 - wg) * .8; wb += (184 - wb) * .8; // вода во всех краях одного тона
         C[o] = lr; C[o + 1] = lg; C[o + 2] = lb; C[o + 3] = sr; C[o + 4] = sg; C[o + 5] = sb; C[o + 6] = wr; C[o + 7] = wg; C[o + 8] = wb;
       }
       if ((j & 3) === 3) yield;
     }
     // свет с северо-запада: склоны получают объём
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = (j + 1) * (n + 2) + i + 1, sl = ((H[a + 1] - H[a - 1]) + (H[a + n + 2] - H[a - n - 2])) / (2 * m) * (L < -2 ? .35 : 1); C[(j * n + i) * 10 + 9] = clamp(1 + sl * .42, .62, 1.3) + clamp(H[a] * .008, 0, .12); }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = (j + 1) * (n + 2) + i + 1, sl = ((H[a + 1] - H[a - 1]) + (H[a + n + 2] - H[a - n - 2])) / (2 * m) * (L < -2 ? .15 : L < -1 ? .4 : 1); C[(j * n + i) * 10 + 9] = clamp(1 + sl * .32, .72, 1.22) + clamp(H[a] * .008, 0, .12); }
     yield;
     const g = canvas.getContext('2d'), img = g.createImageData(T, T), D = img.data, a = new Float32Array(11), da = new Float32Array(11), ea = new Float32Array(11), de = new Float32Array(11);
     for (let j = 0; j < n - 1; j++) {
@@ -128,10 +130,10 @@
             if (h < 0) {
               const d = clamp(-h / 9, 0, 1), k = 1.06 - d * .5, near = clamp(1 + h / 1.1, 0, 1) * .4; // мелководье светлее, глубина темнее
               R = a[6] * k; G = a[7] * k; B = a[8] * (k + d * .08); R += (a[3] - R) * near; G += (a[4] - G) * near; B += (a[5] - B) * near;
-              const e = -h / gr; if (e < 1.7 && L > -3) { const w = L >= 0 ? .75 : .4; R += (255 - R) * w; G += (255 - G) * w; B += (255 - B) * w; }
+              const e = -h / gr; if (e < 1.2 && L > -3) { const w = L >= 0 ? .5 : L < -1 ? .1 : .22; R += (255 - R) * w; G += (255 - G) * w; B += (255 - B) * w; }
             } else {
               const sa = clamp((.75 - h) / .4, 0, 1), k = a[9]; R = (a[0] + (a[3] - a[0]) * sa) * k; G = (a[1] + (a[4] - a[1]) * sa) * k; B = (a[2] + (a[5] - a[2]) * sa) * k;
-              if (L >= 0) { const X = (tx * T + i * st + x) * 374761393 + (tz * T + j * st + y) * 668265263 | 0, q = ((Math.imul(X ^ (X >>> 13), 1274126177) >>> 24) - 128) * .045; R += q; G += q; B += q; } // лёгкая зернистость травы
+              if (L >= 0) { const X = (tx * T + i * st + x) * 374761393 + (tz * T + j * st + y) * 668265263 | 0, q = ((Math.imul(X ^ (X >>> 13), 1274126177) >>> 24) - 128) * .022; R += q; G += q; B += q; } // лёгкая зернистость травы
             }
             D[p] = R; D[p + 1] = G; D[p + 2] = B; D[p + 3] = 255;
             for (let q = 0; q < 11; q++) a[q] += da[q];
@@ -171,20 +173,21 @@ const D2 = W.DG, P = S.paths, seg = []; // соседние клетки сое�
     yield;
     // лес, камни, кусты, шахты
     const mines = [];
-    if (L >= -1) {
+    if (L >= 0) {
       const CH = W.CH, all = [], pad = 5;
       for (let cz = Math.floor((oz - pad) / CH); cz <= Math.floor((oz + span + pad) / CH); cz++) {
         for (let cx = Math.floor((ox - pad) / CH); cx <= Math.floor((ox + span + pad) / CH); cx++) {
           const c = W.chunk(cx, cz);
           for (const t of c.trees) if (hit(t.x - 4, t.z - 4, t.x + 4, t.z + 4) && !S.cleared.has(t.key)) all.push([t.z, 0, t, W.felled.has(t.key)]);
-          if (L >= 0) for (const r of c.rocks) if (hit(r.x - 3, r.z - 3, r.x + 3, r.z + 3) && !W.felled.has(r.key)) all.push([r.z, 1, r]);
+          for (const r of c.rocks) if (hit(r.x - 3, r.z - 3, r.x + 3, r.z + 3) && !W.felled.has(r.key)) all.push([r.z, 1, r]);
           if (L >= 1) for (const b of c.bushes) if (hit(b.x - 2, b.z - 2, b.x + 2, b.z + 2) && !W.felled.has(b.key)) all.push([b.z, 2, b]);
           for (const q of c.mines) if (hit(q.x, q.z, q.x, q.z)) mines.push([q.x, q.z]);
         }
         yield;
       }
-      if (L >= 0) { g.fillStyle = 'rgba(20,10,40,.24)'; g.beginPath(); for (const [, ty, t, st2] of all) { if (st2) continue; const r = (ty ? (ty === 1 ? t.s * .9 : t.s * .6) : CROWN[t.k] * t.s) * s, x = X(t.x) + r * .35, z = Z(t.z) + r * .4; g.moveTo(x + r, z); g.arc(x, z, r, 0, 6.3); } g.fill(); }
+      { g.fillStyle = 'rgba(20,10,40,.24)'; g.beginPath(); for (const [, ty, t, st2] of all) { if (st2) continue; const r = (ty ? (ty === 1 ? t.s * .9 : t.s * .6) : CROWN[t.k] * t.s) * s, x = X(t.x) + r * .35, z = Z(t.z) + r * .4; g.moveTo(x + r, z); g.arc(x, z, r, 0, 6.3); } g.fill(); }
       all.sort((p, q) => q[1] - p[1] || p[0] - q[0]);
+      g.globalAlpha = L ? 1 : .6;
       for (const [, ty, t, st2] of all) {
         const x = X(t.x), z = Z(t.z), P = pals[t.b];
         if (ty === 1) { const r = Math.max(.9, t.s * .95 * s); g.fillStyle = hex(mul(P.rock, .75)); g.beginPath(); for (let i = 0; i < 7; i++) { const w = i * .9 + t.ry, R = r * (.85 + (i * 37 % 5) * .06); g.lineTo(x + Math.cos(w) * R, z + Math.sin(w) * R); } g.closePath(); g.fill(); if (r > 1.6) { g.fillStyle = hex(mul(P.rock, 1.15)); g.beginPath(); for (let i = 0; i < 5; i++) g.lineTo(x - r * .18 + Math.cos(i * 1.257 + t.ry) * r * .55, z - r * .18 + Math.sin(i * 1.257 + t.ry) * r * .55); g.closePath(); g.fill(); } }
@@ -192,6 +195,7 @@ const D2 = W.DG, P = S.paths, seg = []; // соседние клетки сое�
         else if (st2) { if (s >= 1) { g.fillStyle = '#6a4a2e'; g.beginPath(); g.arc(x, z, .42 * s, 0, 6.3); g.fill(); g.fillStyle = '#d8b27a'; g.beginPath(); g.arc(x, z, .28 * s, 0, 6.3); g.fill(); } }
         else tree(g, t, x, z, s, P, pals[4]);
       }
+      g.globalAlpha = 1;
     }
     return { mines, towns: near.filter(t => hit(t.x, t.z, t.x, t.z)).map(t => [t.id, t.x, t.z, t.name, t.en, t.big]) };
   }
