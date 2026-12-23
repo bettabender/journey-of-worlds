@@ -6955,7 +6955,7 @@ function strike() {
 const WCD = { '': 450, knife: 300, wsword: 420, club: 620, ssword: 430, spear: 520, isword: 400, hammer: 950, gsword: 320, dsword: 380, dagg: 190, baxe: 820, fsword: 380, salmon: 420 }, WRE = { '': 2.8, knife: 2.6, spear: 4.2, dagg: 2.6 };
 const WCOL = { gsword: 0xffd23a, dsword: 0x7af0ff, fsword: 0xff8a3a, salmon: 0xff9a8a, dagg: 0xd8c8ff }, WCLS = { knife: 'dagger', dagg: 'dagger', spear: 'spear', hammer: 'heavy', baxe: 'heavy', club: 'heavy', '': 'fist' };
 const FK = new Set(['sta', 'dn', 'stn', 'wu', 'miss', 'pko', 'pup2', 'atk', 'blk', 'pry', 'bhit', 'brk', 'ddg']);
-const FT = { next: 0, want: 0, down: 0, chg: 0, blk: 0, dodge: 0, sta: 100, staT: 0, staOn: 0, tap: '', tapT: 0, near: null, nearT: 0 };
+const FT = { next: 0, want: 0, down: 0, chg: 0, blk: 0, dodge: 0, sta: 100, staT: 0, staOn: 0, tap: '', tapT: 0, near: null, nearT: 0, tipT: 0 };
 const wCls = h => WCLS[h] || (MELEE_C.has(h) ? 'sword' : 'fist'), staNow = now => Math.min(100, FT.sta + (now - FT.staT) / 1000 * 24 * (FT.blk ? .35 : 1));
 const isFoe = o => HOSTILE.has(o.kind) || o.kind === 40;
 const canBlock = () => !!me && !build.on && !inCar() && !me.riding && !me.sleep && !me.cuffedBy && me.role !== 8 && (MELEE_C.has(me.hand) || me.hand === 'shield' || (!me.hand && !!FT.near));
@@ -7007,6 +7007,10 @@ function fSlash(a, n, h) {
 function fStep(dt, now) { // раз в кадр
   for (const s of slashM) if (s.on) { s.t += dt; const u = s.t / s.d; if (u >= 1) { s.on = 0; scene.remove(s.m); continue; } const N = 28, e = Math.max(1, Math.ceil(N * Math.min(1, u * 2))), b = Math.min(e - 1, Math.floor(N * Math.max(0, u * 2 - 1))); if (s.dir > 0) { s.i0 = b; s.i1 = e; } else { s.i0 = N - e; s.i1 = N - b; } s.m.material.opacity = .85 * (1 - u * u); }
   if (!me) return; fNear(now);
+  if (FT.near && now > FT.tipT && canBlock() && me.hand && FT.near.g.position.distanceTo(me.g.position) < 9) { // первые три боя подсказываем управление
+    let k = 0; try { k = +localStorage.getItem('isle-fight') || 0; localStorage.setItem('isle-fight', k + 1); } catch (e) { k = 9; } FT.tipT = k < 3 ? now + 6e5 : 1e15;
+    if (k < 3) toast(PAD.on ? 'Удержи удар — сильная атака. Левый курок — блок. Коротко «бег» — перекат' : touch ? 'Удержи «Удар» — сильная атака. «Блок» в самый момент удара оглушит врага' : 'Удержи F — сильная атака. ПКМ — блок, в самый момент удара он оглушит врага. Дважды A или D — перекат');
+  }
   if (FT.want && now >= FT.next) fHit(FT.want === 2);
   if (FT.down && !FT.chg && now - FT.down > 330 && now > FT.next - 60 && (MELEE_C.has(me.hand) || !me.hand) && !inCar() && !build.on) { FT.chg = now; act(me, 'charge', 1e6); }
   if (FT.blk && !canBlock()) fBlk(false);
