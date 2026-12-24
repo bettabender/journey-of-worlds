@@ -41,7 +41,7 @@
     const disc = new T.Mesh(new T.CircleGeometry(1.15, 40), new T.MeshBasicMaterial({ color: 0x2f5f6b })); disc.rotation.x = -PI / 2; disc.position.y = -.02; const ring = new T.Mesh(new T.RingGeometry(1.15, 1.2, 48), new T.MeshBasicMaterial({ color: 0x5fb6bd })); ring.rotation.x = -PI / 2; ring.position.y = -.015;
     sc.add(sun, rim, new T.HemisphereLight(0xfffaff, 0xd8d0f0, .72), root, disc, ring); return V = { sc, root, cam: new T.PerspectiveCamera(28, 1, .1, 100), ray: new T.Raycaster(), hot: null };
   }
-  const E = { r: null, P: {}, pl: [], tab: 0, yaw: -.35, pitch: .1, zoom: 1, fy: 1.02, tall: 2.05, move: 0, sx: 'm', tool: 'brush', size: 1, col: 'ff5d8f', mir: true, stamp: 'heart', pat: 'hor', slot: 0, id: 0, name: '', a: null, S: {}, un: [], re: [], dirty: false };
+  const E = { r: null, P: {}, pl: [], tab: 0, yaw: -.35, pitch: .1, zoom: 1, fy: 1.02, tall: 2.05, move: 0, sx: 'm', tool: 'brush', size: 1, col: 'ff5d8f', mir: false, stamp: 'heart', pat: 'hor', slot: 0, id: 0, name: '', a: null, S: {}, un: [], re: [], dirty: false };
   const isSkin = () => E.r.k === 'skin', painting = () => E.tab === 'paint', K = () => L.KIND[E.r.k];
 
   // рецепт ⇄ состояние
@@ -81,7 +81,7 @@
   function colorAt(hex) { let i = E.pl.indexOf(hex); if (i >= 0) return i; if (E.pl.length >= L.MAXPAL) { const used = new Set(Object.values(E.P).flat()); i = E.pl.findIndex((c, j) => !used.has(j)); if (i < 0) { D.toast('Слишком много цветов: в одной работе до 32'); return -1; } E.pl[i] = hex; return i; } return E.pl.push(hex) - 1; }
   const mirrored = q => { const [U] = L.GRID[q.s], s = OTHER[q.s] || q.s; return { s, u: U - 1 - q.u, v: q.v }; };
   function dab(q, n) { const [U, W] = L.GRID[q.s], out = [], w = WRAP.has(q.s), put = (u, v) => { if (v < 0 || v >= W) return; if (w) u = (u % U + U) % U; else if (u < 0 || u >= U) return; out.push(v * U + u); }; if (n === 1) put(q.u, q.v); else if (n === 2) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) put(q.u + a, q.v + b); else for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (a * a + b * b < (n === 3 ? 2.5 : 6)) put(q.u + a, q.v + b); return out; }
-  const both = q => E.mir ? [q, mirrored(q)].filter((e, i, a) => !i || E.S[e.s] && (e.s !== a[0].s || e.u !== a[0].u)) : [q];
+  const both = q => E.mir && E.tool !== 'pick' ? [q, mirrored(q)].filter((e, i, a) => !i || E.S[e.s] && (e.s !== a[0].s || e.u !== a[0].u)) : [q];
   function apply(q) {
     if (E.tool === 'pick') { const v = E.P[q.s]?.[q.v * L.GRID[q.s][0] + q.u] ?? -1; if (v >= 0) { E.col = E.pl[v]; E.tool = 'brush'; panel(); } return; }
     const was = Object.keys(E.P).filter(has).join(); let c = -1; if (E.tool !== 'erase') { c = colorAt(E.col); if (c < 0) return; }
@@ -93,7 +93,9 @@
     E.touched = true; if (was !== Object.keys(E.P).filter(has).join()) E.rebuild = true;
   }
   function hover(q) { for (const s in E.S) { const S = E.S[s]; if (S.hov.geometry.attributes.position?.count) { S.hov.geometry.dispose(); S.hov.geometry = new T.BufferGeometry(); } } if (!q || !painting()) return;
-    for (const e of both(q)) { const S = E.S[e.s]; if (!S) continue; let l = []; if (E.tool === 'stamp') { const [U, W] = L.GRID[e.s], t = new Array(U * W).fill(-1); L.stampOn(t, U, W, E.stamp, e.u, e.v, 1); t.forEach((v, i) => { if (v > 0) l.push(i); }); } else l = dab(e, E.tool === 'brush' || E.tool === 'erase' ? E.size : 1); S.hov.geometry.dispose(); S.hov.geometry = part(S, l); S.hov.material.color.set(E.tool === 'erase' || E.tool === 'pick' ? '#ffffff' : '#' + E.col); } }
+    const by = {}; // обе стороны зеркала могут лежать на одной поверхности: собираем клетки вместе, иначе вторая затрёт ту, что под курсором
+    for (const e of both(q)) { if (!E.S[e.s]) continue; let l = []; if (E.tool === 'stamp') { const [U, W] = L.GRID[e.s], t = new Array(U * W).fill(-1); L.stampOn(t, U, W, E.stamp, e.u, e.v, 1); t.forEach((v, i) => { if (v > 0) l.push(i); }); } else l = dab(e, E.tool === 'brush' || E.tool === 'erase' ? E.size : 1); by[e.s] = [...new Set([...by[e.s] || [], ...l])]; }
+    for (const s in by) { const S = E.S[s]; S.hov.geometry.dispose(); S.hov.geometry = part(S, by[s]); S.hov.material.color.set(E.tool === 'erase' || E.tool === 'pick' ? '#ffffff' : '#' + E.col); } }
   function pointers(el) {
     const P = new Map(); let mode = '', at = null, pinch = 0;
     el.oncontextmenu = e => e.preventDefault();
@@ -161,10 +163,11 @@
   function paintPanel(body) {
     const row = h('div', 'stTools'); for (const [k, n, ic] of [['brush', 'Кисть', 'brush'], ['fill', 'Залить', 'fill'], ['erase', 'Ластик', 'erase'], ['pick', 'Взять цвет', 'pick'], ['stamp', 'Штамп', 'stamp'], ['pat', 'Узор', 'pat']]) { const b = icon(I[ic], n, () => { E.tool = k; panel(); }); b.append(h('span', '', n)); b.setAttribute('aria-pressed', E.tool === k); row.append(b); } body.append(row);
     const hint = { brush: 'Веди по фигуре. Мимо фигуры — она поворачивается', fill: 'Нажми на место — закрасится целиком', erase: 'Стирай лишнее', pick: 'Нажми на рисунок, чтобы взять его цвет', stamp: 'Выбери картинку и нажми на фигуру', pat: 'Выбери узор и нажми на часть тела' }[E.tool]; body.append(h('p', 'stHint', hint));
+    if (E.tool !== 'pick') { const s = h('div', 'stSeg'); for (const [v, t] of [[false, 'С одной стороны'], [true, 'С двух сторон']]) { const b = btn(t, () => { E.mir = v; panel(); }); b.setAttribute('aria-pressed', E.mir === v); s.append(b); } body.append(s); }
     if (E.tool === 'brush' || E.tool === 'erase') { const s = h('div', 'stSeg'); for (const [n, t] of [[1, 'Тонко'], [2, 'Средне'], [3, 'Широко'], [4, 'Очень широко']]) { const b = btn(t, () => { E.size = n; panel(); }); b.setAttribute('aria-pressed', E.size === n); s.append(b); } body.append(s); }
     if (E.tool === 'stamp' || E.tool === 'pat') { const g = h('div', 'stStamps'), pat = E.tool === 'pat'; for (const [id, [n]] of Object.entries(pat ? L.PATTERN : L.STAMP)) { const b = btn('', () => { E[pat ? 'pat' : 'stamp'] = id; panel(); }); b.append(stampPic(id, pat)); b.title = tr(n); b.setAttribute('aria-label', tr(n)); b.setAttribute('aria-pressed', E[pat ? 'pat' : 'stamp'] === id); g.append(b); } body.append(g); }
     if (E.tool !== 'erase' && E.tool !== 'pick') body.append(swatches(E.col, c => { E.col = c; }));
-    const mir = btn('Зеркально', () => { E.mir = !E.mir; panel(); }), glow = btn('Рисунок светится', () => { if (E.r.g) delete E.r.g; else E.r.g = 1; build(); save(); panel(); }), wipe = btn('Стереть всё', () => { E.P = {}; E.pl = []; build(); save(); panel(); }); mir.setAttribute('aria-pressed', E.mir); glow.setAttribute('aria-pressed', !!E.r.g); const f = h('div', 'stSeg wrap'); f.append(mir, glow, wipe); body.append(f);
+    const glow = btn('Рисунок светится', () => { if (E.r.g) delete E.r.g; else E.r.g = 1; build(); save(); panel(); }), wipe = btn('Стереть всё', () => { E.P = {}; E.pl = []; build(); save(); panel(); }); glow.setAttribute('aria-pressed', !!E.r.g); const f = h('div', 'stSeg wrap'); f.append(glow, wipe); body.append(f);
   }
   function random() {
     const pick = a => a[floor(Math.random() * a.length)], hsl = (H, S0, L0) => new T.Color().setHSL(((H % 1) + 1) % 1, S0, L0).getHexString(), H = Math.random(), H2 = H + pick([.08, .33, .5, .58]), r = E.r;
