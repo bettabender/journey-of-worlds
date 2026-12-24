@@ -2532,7 +2532,7 @@ function tailor(a, ag, id) {
   const bz = -(P.row(Y(.9))[2] + on), backG = (y = 0) => { const g = new THREE.Group(); g.position.set(0, blob ? y - .3 : y, bz); ag.add(g); return g; }, wingsOn = (y, f) => { a.wings = wingPair(backG(), blob ? y - .25 : y, -.02, f); };
   const neck = (q, c, r, y = 1.14, tilt = 0) => { const yy = blob ? .62 : y - .02, [w, d] = blob ? su(1.14) : su(Math.min(1.1, y - .03)), g = q.band(c, 0, yy, 0, .34, r); g.rotation.x = Math.PI / 2 + tilt; g.scale.set((w + .004) / .34, (d + .004) / .34, 1); return g; }, ny = blob ? -.42 : 0;
   // плащ: садится на плечи и спину, на изнанке свой цвет
-  const cloak = (c, c2, y0, flare, arc = 1.0) => { const R0 = Math.max(.3, P.row(Y(1.0))[1] + .03), z = R0 - (P.row(Y(.95))[2] + on) - .015; W(b => { b.cape(c, (1.16 + y0) / 2 + ny, 1.16 - y0, R0 - .03, R0 + flare, arc, z); b.cape(c2, (1.15 + y0) / 2 + ny, 1.14 - y0, R0 - .045, R0 + flare - .02, arc * .98, z); }); ag.children.at(-1).userData.back = true; return { R0, z }; };
+  const cloak = (c, c2, y0, flare, arc = 1.0) => { const R0 = Math.max(.3, P.row(Y(1.0))[1] + .03), z = R0 - (P.row(Y(.95))[2] + on) - .015; W(b => { b.cape(c, (1.16 + y0) / 2 + ny, 1.16 - y0, R0 - .03, R0 + flare, arc, z); b.cape(c2, (1.15 + y0) / 2 + ny, 1.14 - y0, R0 - .045, R0 + flare - .02, arc * .98, z); }); ag.userData.cape = 1; ag.children.at(-1).userData.back = true; return { R0, z }; };
   return { D, ex, headG, fs, faceG, fz, nz, Y, rad, su, at, on1, shell, hoop, dec, W, limb, arms, legs, sleeve, cuff, pants, bz, backG, wingsOn, neck, ny, cloak, wide, deep, back, rx, ry, rz, face, blob, cube, as, ls };
 }
 // Неподвижные детали каждой модели объединяются один раз для всех игроков.
@@ -2944,6 +2944,7 @@ function resourceModel(k) {
 }
 function ugd(l) { if (Array.isArray(l)) Craft.learn(l, SKINS, ACC); }
 function restyle(a) {
+  rigBack(a); Rig.reset(a);
   if (a.fit) {
     for (const g of [a.skinG, a.hairG]) g.traverse(o => { if (o.material === a.mB) o.material = gearMat; }); // краска героя ещё нужна
     disposeModel(a.accG, a.skinG, a.hairG, a.roleG, a.handG, a.toolG, a.toolBody, a.feetG, ...a.hd.children.slice(5), ...a.limbs);
@@ -3254,7 +3255,7 @@ function stepMove(a, s, dt, now, moving, air, swim) {
   // сглаживание чуть отстаёт, поэтому у действий поза берётся с упреждением
   const tt = m.act && !m.loop ? Math.min(m.T, s.t + .024 * s.v) : s.t, P = Moves.pose(m.name, Math.min(1, tt / m.T), tt, now, a.seed, MP); a.mfit.held = !!a.hand && !m.two; Moves.solve(P, a.mfit, s.grip);
   if (m.flat && W && !a.quiet && s.lo > 0 && Math.abs(P.lean) > .5) { // лежим по склону и не проваливаемся
-    if (--s.gt <= 0) { s.gt = 12; const p = a.g.position, ry = a.g.rotation.y, sx = Math.sin(ry), sz = Math.cos(ry), h = m.flat > 0 ? 1 : -.75, f = m.flat > 0 ? -.5 : .7, gh = groundAt(p.x + sx * h, p.z + sz * h, p.y + .8), gf = groundAt(p.x + sx * f, p.z + sz * f, p.y + .8); s.gy = clamp((gh * Math.abs(f) + gf * Math.abs(h)) / (Math.abs(h) + Math.abs(f)) - p.y, -.4, .5); s.gp = clamp(Math.atan2(gh - gf, h - f), -.4, .4); }
+    if (--s.gt <= 0) { s.gt = 12; const p = a.g.position, ry = a.g.rotation.y, sx = Math.sin(ry), sz = Math.cos(ry), h = m.flat > 0 ? 1 : -.75, f = m.flat > 0 ? -.5 : .7, gh = groundAt(p.x + sx * h, p.z + sz * h, p.y + .8), gf = groundAt(p.x + sx * f, p.z + sz * f, p.y + .8); s.gy = clamp((gh * Math.abs(f) + gf * Math.abs(h)) / (Math.abs(h) + Math.abs(f)) - p.y, -.4, .5); s.gp = clamp(Math.atan((gh - gf) / (h - f)), -.4, .4); }
     const q = Math.min(1, (Math.abs(P.lean) - .5) / .6); P.lean -= s.gp * q; P.by += s.gy * q;
   }
   const F = s.face; F.eye = P.eye; F.brow = P.brow; F.tilt = P.tilt; F.mouth = P.mouth; F.smile = P.smile;
@@ -3292,6 +3293,7 @@ function moveFx(a, k) {
   const f = MOVE_FX[k]; if (!f) return; const up = Math.abs(a.body.rotation.x) > 1 && f[0] > 1 ? .7 : f[0]; burst(p.x + Math.sin(ry) * f[1], p.y + up, p.z + Math.cos(ry) * f[1], f[2]); if (f[3]) sfx(f[3], p);
 }
 function restAvatar(a, on) {
+  rigBack(a);
   a.sleep = !!on; a.sleepT = 0; dropMove(a);
   a.sit = a.wasAir = false; a.emoteT = a.emote = a.spd = a.squash = a.mv = a.vy = a.kx = a.kz = 0;
   a.lx = a.lpx = a.g.position.x; a.lz = a.lpz = a.g.position.z;
@@ -3362,17 +3364,96 @@ function stepFace(a, dt, now) {
   const up = far ? .035 : hurt ? -.02 : 0, tilt = hurt ? .5 : sad ? -.4 : 0, k = Math.min(1, dt * 12);
   if (a.brows[0].visible) a.brows.forEach((b, i) => { const q = i ? 1 : -1; b.position.y += (a.browY + up - b.position.y) * k; b.rotation.z += (q * tilt - b.rotation.z) * k; });
 }
+// ---------- опоры: ступни на неровной земле, руки и ноги на руле, педалях и спине зверя ----------
+const RG = { sole: [1, 1], pitch: [0, 0], q: new THREE.Quaternion(), v: new THREE.Vector3(), n: new THREE.Vector3(), env: { wx: 0, wz: 0, fl: 0, tight: 0, far: 1, edge: 0 } };
+function rigSave(a) {
+  const s = a.rgS || (a.rgS = { on: 0, L: [0, 1, 2, 3].map(() => ({ q: new THREE.Quaternion(), s: 1, j: 0 })), p: new THREE.Vector3(), r: new THREE.Euler() }); if (s.on) return; s.on = 1;
+  for (let i = 0; i < 4; i++) { const l = s.L[i], p = i < 2 ? a.arms[i] : a.legs[i - 2], j = i < 2 ? a.elbows[i] : a.knees[i - 2]; l.q.copy(p.quaternion); l.s = p.scale.y; l.j = j.rotation.x; } s.p.copy(a.body.position); s.r.copy(a.body.rotation);
+}
+function rigBack(a) { // до следующего кадра поза снова чистая: опоры не накапливаются в сглаживании
+  const s = a.rgS; if (a.rigHid) { a.rigHid = 0; const on = !a.mo?.hid; a.toolG.visible = on; a.toolBody.visible = on; a.handG.visible = on && !a.hand; } if (!s || !s.on) return; s.on = 0;
+  for (let i = 0; i < 4; i++) { const l = s.L[i], p = i < 2 ? a.arms[i] : a.legs[i - 2], j = i < 2 ? a.elbows[i] : a.knees[i - 2]; p.quaternion.copy(l.q); p.scale.y = l.s; j.rotation.x = l.j; } a.body.position.copy(s.p); a.body.rotation.copy(s.r);
+}
+const toBody = (a, x, y, z) => RG.v.set(x, y, z).sub(a.body.position).applyQuaternion(RG.q.copy(a.body.quaternion).invert());
+const rigLeg = (a, i, x, y, z) => { const v = toBody(a, x, y, z); Rig.leg(a, i, v.x, v.y, v.z); }, rigArm = (a, i, x, y, z) => { const v = toBody(a, x, y, z); Rig.arm(a, i, v.x, v.y, v.z); };
+function limbEnd(a, pv, J, L2) { const b = J.rotation.x; return RG.n.set(0, J.position.y - L2 * Math.cos(b), -L2 * Math.sin(b)).multiplyScalar(1).setY((J.position.y - L2 * Math.cos(b)) * pv.scale.y).applyQuaternion(pv.quaternion).add(pv.position).applyQuaternion(a.body.quaternion).add(a.body.position); } // ладонь или подошва в осях героя
+function rigWind(a, now, cabin) { // ветер вокруг героя: погода, порывы, дома его закрывают
+  const E = RG.env, p = a.g.position; if (a.quiet) { E.wx = Math.sin(now / 900) * .5; E.wz = -.6; return; }
+  if ((a.shT = (a.shT || 0) - 1) <= 0) { a.shT = a === me ? 20 : 90; a.shut = a === me ? !!me.inside || !!me.cave : p.y < -20 || !!indoors(p.x, p.z, p.y); }
+  const gust = 1 + Math.sin(now / 1700 + p.x * .07) * .45 + Math.sin(now / 610 + p.z * .11) * .25, w = a.shut ? .15 : cabin ? .5 : (1.5 + wCur * (wKind === 3 ? 3.4 : 1.9)) * gust; E.wx = Math.cos(windA) * w; E.wz = Math.sin(windA) * w;
+}
+function rigCloth(a, dt, now, fl, o = {}) {
+  const E = RG.env, d = a.quiet || a === me ? 0 : camera.position.distanceToSquared(a.g.position); E.fl = fl; E.sole = RG.sole; E.pitch = RG.pitch; E.tight = o.tight || 0; E.edge = o.edge || 0; E.gp = o.gp || 0; E.far = d < 100 ? 1 : d < 300 ? 2 : 3; rigWind(a, now, o.cabin); Rig.step(a, dt, now, E);
+}
+function rigFar(a) { if (a.quiet || a === me) return false; const d = camera.position.distanceToSquared(a.g.position), far = d > (a.rgFar ? 600 : 780); if (far && !a.rgFar) Rig.rest(a); a.rgFar = far; return far; }
+function rigFoot(a, i, x, z, dt, now) { // высота земли под ступнёй над землёй под героем
+  const F = a.feet || (a.feet = [{ h: 0, t: 0, n: 0 }, { h: 0, t: 0, n: 0 }]), f = F[i], p = a.g.position; if (a.quiet || !W) return 0;
+  if (--f.n <= 0) { f.n = 3; const ry = a.g.rotation.y, s = Math.sin(ry), c = Math.cos(ry), h = groundAt(p.x + x * c + z * s, p.z - x * s + z * c, p.y + .05) - p.y; f.t = h > -.42 && h < .42 ? h : 0; const zx = x, zz = z + .16, e = groundAt(p.x + zx * c + zz * s, p.z - zx * s + zz * c, p.y + .05) - p.y - h; f.pt = f.t && Math.abs(e) < .13 || !f.t && Math.abs(e) < .13 ? e / .17 : 0; }
+  f.p = (f.p || 0) + ((f.pt || 0) - (f.p || 0)) * Math.min(1, dt * 14); RG.pitch[i] = f.p;
+  f.h += (f.t - f.h) * Math.min(1, dt * 16); return Math.abs(f.h) < .004 ? 0 : f.h;
+}
+function rigAvatar(a, dt, now, air, swim) {
+  RG.sole[0] = RG.sole[1] = 1; RG.pitch[0] = RG.pitch[1] = 0; if (a.propK >= 0 || rigFar(a)) return; const ride = a.riding || a.seat, car = ride && !a.quiet ? mobs.get(ride) : null; if (car?.veh) return; // машиной займётся alignCarSeat
+  rigSave(a); const b = a.body, m = a.mo?.m, mw = m ? a.mo.w : 0, blob = a.fit?.blob, F = a.fit; let fl = 0, edge = 0, gp = 0;
+  if (a.riding) { if (car) rigMount(a, car, dt, now); return rigCloth(a, dt, now, -9, { tight: 0 }); }
+  if (swim) return rigCloth(a, dt, now, -9);
+  if (air) return rigCloth(a, dt, now, W && !a.quiet ? Math.min(0, (a.gy ?? 0) - a.g.position.y) : 0);
+  const up = RG.up || (RG.up = new THREE.Vector3()); up.set(0, 1, 0).applyQuaternion(RG.q.copy(b.quaternion).invert()); const uy = up.y, jump = m?.air ? 1 - mw : 1, flat = a.sleep ? clamp((.85 - uy) / .35, 0, 1) : m?.flat || m?.full ? clamp((.8 - uy) / .35, 0, 1) : 0;
+  if (flat > 0) { // лежим: спина, бок или голова касаются земли
+    let base = m && a.mo.gy || 0; gp = m && a.mo.gp || 0;
+    if (a.sleep && W && !a.quiet) { const s = a.lieS || (a.lieS = { t: 0, x: 0, z: 0, gy: 0, gp: 0 }), p = a.g.position; if (--s.t <= 0 || s.x !== p.x || s.z !== p.z) { s.t = 90; s.x = p.x; s.z = p.z; const ry = a.g.rotation.y, sx = Math.sin(ry), sz = Math.cos(ry), h = groundAt(p.x - sx * .7, p.z - sz * .7, p.y + .3) - p.y, f = groundAt(p.x + sx * .6, p.z + sz * .6, p.y + .3) - p.y, ok = Math.abs(h) < .6 && Math.abs(f) < .6; s.gp = ok ? Math.atan2(f - h, 1.3) : 0; s.gy = ok ? (h * .6 + f * .7) / 1.3 : 0; } gp = s.gp * flat; base = s.gy * flat; b.rotation.x -= gp; up.set(0, 1, 0).applyQuaternion(RG.q.copy(b.quaternion).invert()); }
+    if (!blob && (a.sleep || Math.abs(m?.flat || 0) === 1)) { b.rotation.x += (up.z > 0 ? 1 : -1) * Math.atan(Math.max(0, F.rz - a.H.P.row(.6)[2]) / 1.05) * flat; up.set(0, 1, 0).applyQuaternion(RG.q.copy(b.quaternion).invert()); } // голова больше туловища: спина всё равно ложится
+    const tg = Math.tan(gp), P = a.H.P, low = (y, rx, rz, ry = 0) => b.position.y + up.y * y - tg * (b.position.z + y * Math.sin(b.rotation.x)) - Math.sqrt((rx * up.x) ** 2 + (rz * up.z) ** 2 + (ry * uy) ** 2), r1 = P.row(.5), r2 = P.row(.95);
+    const L = Math.min(low(.5, r1[1], r1[2]), low(.95, r2[1], r2[2]), low(1.5, F.rx, F.rz, F.ry)); if (m ? !m.air || L < base : 1) b.position.y -= (L - base - .01) * flat; fl = base;
+  }
+  const sit = a.sit && !a.seat && mw < .5, seat = Rig.seatY(a);
+  if (flat < .5 && uy > .3) { // бёдра не проваливаются сквозь землю
+    const hip = b.position.y + seat * uy; if (hip < 0) b.position.y -= hip;
+  }
+  if (!blob) {
+    const H = [0, 0], T = [], tg = Math.tan(gp); for (let i = 0; i < 2; i++) { const v = limbEnd(a, a.legs[i], a.knees[i], .2); T.push([v.x, v.y, v.z]); H[i] = sit && a.hang ? -9 : rigFoot(a, i, v.x, v.z, dt, now); }
+    if (flat < .5 && !sit && jump > .5 && !a.pogo && !a.float) { const dy = Math.max(-.24, Math.min(0, H[0], H[1])); b.position.y += dy; fl = dy; }
+    for (let i = 0; i < 2; i++) {
+      if (sit && a.hang) continue; const t = T[i], calm = a.sleep || flat > .5 && Math.abs(a.knees[i].rotation.x) < .4 && Math.abs(a.legs[i].rotation.x) < .4; let y;
+      if (flat > .5) { const f = fl + tg * t[2] + (up.z < 0 ? .16 : .085); y = calm ? lerpN(t[1], f, flat) : Math.max(t[1], f); } else if (sit) y = H[i] + .03; else { const yy = RG.n.set(0, 1, 0).applyQuaternion(a.knees[i].quaternion).applyQuaternion(a.legs[i].quaternion).applyQuaternion(b.quaternion).y; y = Math.max(t[1], .1 * (1 - clamp(yy, 0, 1))) + H[i]; } // пятка поднята — голеностоп выше
+      if (Math.abs(y - limbEnd(a, a.legs[i], a.knees[i], .2).y) > .004) rigLeg(a, i, t[0], y, t[2]); RG.sole[i] = flat > .5 ? 0 : 1 - clamp((y - H[i] - .06) / .2, 0, .75);
+    }
+  }
+  if (!F?.blob) for (let i = 0; i < 2; i++) {
+    const pv = a.arms[i], tool = a.hand && i === (a.hs > 0 ? 1 : 0), v = limbEnd(a, pv, a.elbows[i], .15), f = fl + Math.tan(gp) * v.z + (flat > .5 ? .06 : .12), s = i ? 1 : -1;
+    if (a.sleep) { rigArm(a, i, v.x + s * .03 * flat, lerpN(v.y, f, flat), v.z); continue; }
+    if (sit && !a.hang && !tool && !(mw > 0) && !a.cuffedBy) { rigArm(a, i, s * .44, .05, -.2); continue; }
+    if (v.y < f && jump > .5) rigArm(a, i, v.x, f, v.z);
+    else if (a.armOut && flat < .5) { const w = a.armOut * clamp(1 - Math.abs(pv.rotation.x) / 1.3, 0, 1) * (1 - mw), z = pv.rotation.z * s; if (z < w) pv.rotation.z = w * s; }
+  }
+  if (sit && a.hang) edge = 1;
+  rigCloth(a, dt, now, fl, { edge, gp });
+}
+const lerpN = (a, b, t) => a + (b - a) * t;
+// верхом: сидим на спине, ноги по бокам, руки у шеи
+const MOUNT = { 1: [.95, .3, .5], 6: [.6, .22, .4], 7: [1.15, .26, .5], 14: [.95, .24, .45], 15: [1.05, .28, .45], 18: [1.5, .3, .5] };
+function rigMount(a, o, dt, now) {
+  const b = a.body, w = o.g.scale.x, R = o.back || (o.back = mountBack(o)), sy = Rig.seatY(a), y0 = o.g.position.y - a.g.position.y + R.y * w + o.body.position.y * w; b.position.y += (y0 - sy + .02 - b.position.y); b.position.z = R.z * w; b.rotation.x = o.body.rotation.x + o.g.rotation.x + (a.mo?.m ? 0 : o.kind === 7 || o.kind === 18 ? .06 : .24);
+  if (a.fit?.blob) return; const hw = R.w * w; for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; rigLeg(a, i, s * (hw + .07), y0 - .2, R.z * w + .14); if (!(a.mo?.m && a.mo.w > 0) && !(a.hand && i === (a.hs > 0 ? 1 : 0))) rigArm(a, i, s * .1, y0 + .3, R.z * w + .42); }
+}
+const mbB = new THREE.Box3(), mbV = new THREE.Vector3(), mbR = new THREE.Raycaster();
+function mountBack(o) { // где у зверя спина: высота и ширина посередине туловища
+  const q = o.g.position.clone(), r = o.g.rotation.clone(), s = o.g.scale.clone(), bp = o.body.position.clone(), br = o.body.rotation.clone(); o.g.position.set(0, 0, 0); o.g.rotation.set(0, 0, 0); o.g.scale.setScalar(1); o.body.position.set(0, 0, 0); o.body.rotation.set(0, 0, 0); o.g.updateMatrixWorld(true);
+  const f = (px, py, pz, dx, dy) => { mbR.set(mbV.set(px, py, pz), new THREE.Vector3(dx, dy, 0)); return mbR.intersectObject(o.body, true)[0]?.point; }; mbR.far = 9; const z = -.08, t = f(0, 4, z, 0, -1), y = t ? t.y : IslandWorld.seatHeight(o.kind), e = f(3, y - .22, z, -1, 0);
+  o.g.position.copy(q); o.g.rotation.copy(r); o.g.scale.copy(s); o.body.position.copy(bp); o.body.rotation.copy(br); o.g.updateMatrixWorld(true); return { y, z, w: clamp(e ? e.x : .25, .1, .42) };
+}
 function animAvatar(a, dt, now) {
+  rigBack(a); a.rdt = dt; a.rnow = now;
   if (a.inVehiclePose) { a.body.matrixAutoUpdate=true; a.inVehiclePose=false; }
-  if (a.sleep) return sleepPose(a, dt);
+  if (a.sleep) { sleepPose(a, dt); return rigAvatar(a, dt, now); }
   const p = a.g.position, b = a.body;
   const dx = p.x - (a.lx ?? p.x), dz = p.z - (a.lz ?? p.z); a.lx = p.x; a.lz = p.z;
   const v = Math.min(14, Math.hypot(dx, dz) / Math.max(dt, 1e-3)); a.spd += (v - a.spd) * Math.min(1, dt * 8);
-  const gy = W ? groundAt(p.x, p.z, p.y) : 0;
+  const gy = a.gy = W && !a.quiet ? groundAt(p.x, p.z, p.y) : 0;
   const air = p.y - gy > .3 && !a.riding;
   if (a.wasAir && !air) a.squash = .2;
   a.wasAir = air;
-  const swim = W && !a.riding && p.y > -20 && inWater(p.x, p.z, p.y);
+  const swim = W && !a.quiet && !a.riding && p.y > -20 && inWater(p.x, p.z, p.y);
   const sp = a.spd, moving = sp > .5 && !air;
   const run = clamp((sp - 5) / 4, 0, 1);
   a.phase += dt * (moving ? 3.5 + sp * 1.1 : 2);
@@ -3387,8 +3468,8 @@ function animAvatar(a, dt, now) {
   if (air) { l = -2.6; r = -2.3; legL = -.9; legR = .35; lk = .9; rk = .7; lean = .08; lz = -.35; rz = .35; le = re = -.35; }
   if (swim) { l = -2.4 + Math.sin(a.phase) * .9; r = -2.4 - Math.sin(a.phase) * .9; legL = Math.sin(a.phase * 1.3) * .5; legR = -legL; by = -.25 + Math.sin(a.phase * .5) * .05; lean = moving ? .6 : .1; le = -.25 - Math.max(0, Math.cos(a.phase)) * .6; re = -.25 - Math.max(0, -Math.cos(a.phase)) * .6; lk = rk = .35; }
   if (a.sit && !a.seat && !a.riding) { // на земле ноги вперёд, на стуле — вниз
-    const ry = a.g.rotation.y, hang = W && groundAt(p.x + Math.sin(ry) * .55, p.z + Math.cos(ry) * .55, p.y) < p.y - .2;
-    by = -.2; legL = -1.32 - Math.sin(now / 700 + a.seed) * .04; legR = -1.32; lk = rk = hang ? 1.2 : .12; l = r = hang ? -.75 : .35; le = re = hang ? -.35 : -.1; lz = hang ? .05 : -.3; rz = -lz; lean = hang ? 0 : -.1;
+    const ry = a.g.rotation.y, hang = a.hang = !!W && !a.quiet && (() => { for (const d of [.16, .3, .44, .58]) if (groundAt(p.x + Math.sin(ry) * d, p.z + Math.cos(ry) * d, p.y) < p.y - .2) return d; return 0; })();
+    by = .02 - Rig.seatY(a); if (hang) bz = hang - .12; legL = -1.4 - Math.sin(now / 700 + a.seed) * .04; legR = -1.4; if (hang) legL = legR = -1.5; lk = hang ? 1.35 + Math.sin(now / 520 + a.seed) * .22 : .12; rk = hang ? 1.35 - Math.sin(now / 520 + a.seed) * .22 : .12; l = r = hang ? -.75 : .35; le = re = hang ? -.35 : -.1; lz = hang ? .05 : -.3; rz = -lz; lean = hang ? 0 : -.1;
   } else if (a.sit || a.riding) { by = -.38; legL = legR = -1.5; l = r = -.5; lean = 0; if (a.riding) { legL = legR = -1.2; lz = .2; rz = -.2; l = r = -.9; by = -.3; } }
   if (a.role === 8 && !(a.emoteT > 0) && !a.riding) { l = -1.5 + Math.sin(a.phase) * .15; r = -1.5 - Math.sin(a.phase) * .15; lz = .05; rz = -.05; headX = .25; sway += Math.sin(now / 400 + a.seed) * .06; }
   if (a.cuffedBy) { l = r = .75; lz = .25; rz = -.25; le = re = -.2; }
@@ -3465,6 +3546,7 @@ function animAvatar(a, dt, now) {
     const q = a.chain.geometry.attributes.position; q.setXYZ(0, p.x, p.y + .85, p.z); q.setXYZ(1, cop.g.position.x, cop.g.position.y + .9, cop.g.position.z); q.needsUpdate = true;
   } else if (a.chain) { scene.remove(a.chain); a.chain = null; }
   if (a.fish) stepFish(a, p, now);
+  rigAvatar(a, dt, now, air, swim);
 }
 const PROP_M = { wood: lam(0x8a5a3a), ring: lam(0x4a4a55), bush: lam(0x4f9a4a), bush2: lam(0x6fbf5a), rock: lam(0x9a96a8), box: lam(0xc89a5a), pump: lam(0xff8a2a), stem: lam(0x4f7a2a), hay: lam(0xe8c46a), snow: lam(0xffffff), cap: lam(0xe8343a) };
 function makeProp(k) {
@@ -3919,14 +4001,38 @@ function bossHud() {
 function mobHp(o) { const k = o.g.scale.x || 1; if (o.owner && !o.veh) return petHp(o); if (isBoss(o)) setHpBar(o, o.hpN / o.hpM, o.hpN + ' / ' + o.hpM, 2.6 / k, .4 / k, (o.bubbleY || 2) + .35 / k); else if (o.hpN < o.hpM) setHpBar(o, o.hpN / o.hpM); }
 // питомец: полоска над именем; у чужого — только когда ему досталось
 function petHp(o) { const k = o.g.scale.x || 1, full = o.hpN >= o.hpM; if (full && o.owner !== myId) { if (o.hpBar) { o.g.remove(o.hpBar); dropSprite(o.hpBar); o.hpBar = null; } return; } setHpBar(o, o.hpN / o.hpM, o.hpN > 0 ? '♥ ' + o.hpN : '💫', 1.05 / k, .185 / k, o.tag ? o.tag.position.y + (o.tag.userData.b[1] / 2 + .14) / 1 : (o.bubbleY || 2) + .3); petHud(); }
-function animMob(o, dt, now) { if (o.hold > now && !o.veh) return; animMob0(o, dt, now); if (!o.veh) mobFx(o, dt, now); }
+function animMob(o, dt, now) { if (o.hold > now && !o.veh) return; const G = o.gr; if (G && G.on) { G.on = 0; o.body.position.y -= G.y; for (let i = 0; i < G.L.length; i++) o.legs[i].position.y -= G.L[i].d; } animMob0(o, dt, now); if (!o.veh) { mobGround(o, dt); mobFx(o, dt, now); } }
+// звери наклоняются по склону, у двуногих каждая ступня ищет свою землю
+const CABIN = new Set([26, 28, 29, 30, 31, 37, 38]);
+function mobGround(o, dt) {
+  if (o.kind === 8 || o.kind === 23 || o.kind === 33 || o.kind === 34 || !o.legs || o.legs.length < 2) return; const p = o.g.position, r = o.g.rotation; if (r.order !== 'YXZ') r.reorder('YXZ');
+  const four = o.legs.length > 3 && o.legs[2] !== o.legs[0], G = o.gr || (o.gr = { on: 0, n: 0, y: 0, a: 0, b: 0, ta: 0, tb: 0, L: four ? [] : [{ d: 0, t: 0 }, { d: 0, t: 0 }] }), d = camera.position.distanceToSquared(p);
+  if (o.inCar && !o.waddle && !o.hop) { // в машине звери ложатся, подобрав лапы, а двуногие садятся
+    const h = Math.max(0, o.legs[0].position.y); o.legs.forEach((l, i) => { l.rotation.x = four ? -1.38 : -1.45; }); if (!four && o.arms) o.arms.forEach(q => { q.rotation.x = -.5; }); G.y = -h * (four ? .74 : .72);
+    if (four && CABIN.has(mobs.get(o.inCar)?.kind ?? o.testCar)) { const zb = Math.abs(o.legs[0].position.z) || .3, th = Math.asin(clamp(.35 * h / zb, .2, .7)); o.body.rotation.x = -th; o.legs.forEach(l => { l.rotation.x = l.position.z > 0 ? th : -1.25; }); o.head.rotation.x += (th * .8 - o.head.rotation.x) * .3; G.y = .3 * h - (h * Math.cos(th) - zb * Math.sin(th)); } // в кабине сидят, как собаки: голова выше дверей
+    o.body.position.y = G.y; for (const l of G.L) l.d = l.h = l.t = 0; G.on = 1; return;
+  }
+  if (o.inCar || !W || d > 1600 || o.fly) { if (G.a || G.b) { G.a = G.b = G.ta = G.tb = 0; if (!o.inCar) r.x = r.z = 0; } return; }
+  const w = o.g.scale.x, s = Math.sin(r.y), c = Math.cos(r.y), H = (x, z) => { const h = groundAt(p.x + x * c + z * s, p.z - x * s + z * c, p.y + .1) - p.y; return Math.abs(h) < .75 * Math.max(.6, w) ? h : 0; };
+  if (--G.n <= 0) { G.n = (o.spdM > .2 ? d < 150 ? 4 : d < 500 ? 9 : 24 : 30) + (o.id & 1); const lift = p.y - groundAt(p.x, p.z, p.y + .1) > .3;
+    if (four) { const f = .5 * w, q = .28 * w; G.ta = lift ? 0 : clamp(Math.atan2(H(0, -f) - H(0, f), 2 * f), -.55, .55); G.tb = lift ? 0 : clamp(Math.atan2(H(q, 0) - H(-q, 0), 2 * q), -.35, .35); }
+    else G.L.forEach((l, i) => { l.t = lift || o.lie > .1 ? 0 : clamp(H(o.legs[i].position.x * w, 0) / w, -.3, .3); }); }
+  const k = Math.min(1, dt * 9); let y = 0;
+  if (four) { G.a += (G.ta - G.a) * k; G.b += (G.tb - G.b) * k; r.x = G.a; r.z = G.b; } else { for (const l of G.L) l.h = (l.h || 0) + (l.t - (l.h || 0)) * k; y = Math.min(0, G.L[0].h, G.L[1].h); }
+  const l0 = o.legs[0], hip = l0.position.y; if (hip > .1 && !o.hop && !(o.lie > .1)) y -= Math.min(.2, hip * (1 - Math.cos(l0.rotation.x))); // нога под углом короче: тело опускается, ступни не висят
+  G.y = y; o.body.position.y += y; if (!four) G.L.forEach((l, i) => { l.d = l.h - Math.min(0, G.L[0].h, G.L[1].h); o.legs[i].position.y += l.d; }); G.on = 1;
+}
+function mobGait(o, dt, amp, lo, hi) { // шаг по настоящей скорости: ноги не скользят и не бегут на месте
+  const p = o.g.position, v = Math.min(12, Math.hypot(p.x - (o.gx ?? p.x), p.z - (o.gz ?? p.z)) / Math.max(dt, .004)); o.gx = p.x; o.gz = p.z; o.spdM = (o.spdM || 0) + (v - (o.spdM || 0)) * Math.min(1, dt * 8);
+  if (!amp) return 2; const L = Math.max(.12, (o.legs?.[0]?.position.y || .4) * o.g.scale.x); return clamp(1.2 * o.spdM / (L * Math.sin(amp)), lo, hi);
+}
 function animMob0(o, dt, now) {
   if (o.veh) return animVeh(o, dt, now);
   if (o.kind === 33 || o.kind === 34) return animSea(o, dt, now);
   if (o.kind === 40) return animGuard(o, dt, now);
   const st = o.st, run = st === 2 || st === 3, walk = st === 1;
-  o.phase += dt * (run ? 13 : walk ? 7 : 2);
-  const amp = run ? .75 : walk ? .45 : 0, s = Math.sin(o.phase) * amp;
+  const amp0 = run ? .75 : walk ? .45 : 0; o.phase += dt * mobGait(o, dt, amp0, run ? 7 : 4, run ? 17 : 12);
+  const amp = amp0 * (o.riding || o.rider ? 1 : clamp((o.spdM || 0) * 2.2, 0, 1)), s = Math.sin(o.phase) * amp;
   const k = Math.min(1, dt * 10);
   if (o.kind === 8) { o.body.position.y = Math.sin(now / 400 + o.id) * .25; o.body.rotation.z = Math.sin(now / 700 + o.id) * .15; o.head.rotation.y = Math.sin(now / 900) * .3; }
   else if (o.kind === 23) { // птица: машет крыльями, планирует, клюёт, озирается
@@ -3970,11 +4076,12 @@ function animMob0(o, dt, now) {
   }
   if (o.danceT > 0) { o.danceT -= dt; o.body.rotation.y = o.danceT * 6; o.body.position.y = Math.abs(Math.sin(now / 150)) * .3; } else o.body.rotation.y = 0;
   if (o.flash > 0) { o.flash -= dt; for (const m of o.mats) m.emissive.setRGB(o.flash * 2, o.flash * 2, o.flash * 2); } else for (const m of o.mats) m.emissive.set(0);
+  if (o.kind === 11 && !(o.lie > .005) && !(o.danceT > 0)) { o.body.position.y = 0; o.body.rotation.x = walk || run ? .06 : 0; }
   if (o.bubble) { o.bubbleT -= dt; if (o.bubbleT <= 0) { dropSprite(o.bubble); o.bubble = null; } }
   if (o.hpBar) o.hpBar.visible = true;
   if (o.kind === 11) { // спящий житель лежит
     const L = st === 7 ? 1 : 0; o.lie = (o.lie || 0) + (L - (o.lie || 0)) * Math.min(1, dt * 4);
-    if (o.lie > .005) { o.body.rotation.x = -1.45 * o.lie; o.body.position.y = .22 * o.lie; if (L && Math.random() < dt * .4) burst(o.g.position.x, o.g.position.y + .9, o.g.position.z, { kind: 'g', ch: 'z', colors: ['#cfe0ff'], n: 1, sp: .2, up: .8, g: -.4, life: 1.6, size: .3 }); }
+    if (o.lie > .005) { o.body.rotation.x = -1.56 * o.lie; o.body.position.y = .42 * o.lie; o.legs[0].rotation.x = o.legs[1].rotation.x = .1 * o.lie; o.arms[0].rotation.x = o.arms[1].rotation.x = -.06 * o.lie; o.head.rotation.y *= 1 - o.lie; if (L && Math.random() < dt * .4) burst(o.g.position.x, o.g.position.y + .9, o.g.position.z, { kind: 'g', ch: 'z', colors: ['#cfe0ff'], n: 1, sp: .2, up: .8, g: -.4, life: 1.6, size: .3 }); }
   }
 }
 
@@ -5582,7 +5689,7 @@ $('folkTab').onclick=()=>changeCloset('folk');
 for(const b of $('closetSex').children)b.onclick=()=>{if(me.sx!==b.dataset.v)net({t:'sx',v:b.dataset.v});};
 Object.assign(Craft.M,{b:gearMat,n:glowMat,m:shineMat});
 Studio.init({ $, tr: s => tr(s), toast, net, renderer, previewAvatar, restyle, disposeModel, animAvatar, playMove, dropMove, modelIcon, clearIcons, SKINS, ACC, closet, renderShop, openShop, changeCloset, outfit, findUI, lookKey, sfx,
-  me: () => me, own: k => k === 'skin' ? ownSkins : ownAcc, lvl: () => myLvl, sx: () => me?.sx || mySx || 'm', baseY: () => W ? groundAt(0, 0, 0) : 0, showFit: a => { releaseFitting(); closet.model = a.g; drawFitting(); }, close: () => { for (const m of document.querySelectorAll('.modal')) if (m.id !== 'join') m.hidden = true; } });
+  me: () => me, own: k => k === 'skin' ? ownSkins : ownAcc, lvl: () => myLvl, sx: () => me?.sx || mySx || 'm', baseY: () => 0, flat: a => { rigBack(a); Rig.rest(a); }, showFit: a => { releaseFitting(); closet.model = a.g; drawFitting(); }, close: () => { for (const m of document.querySelectorAll('.modal')) if (m.id !== 'join') m.hidden = true; } });
 function openShop() {
   if(!me)return;
   if(document.pointerLockElement)document.exitPointerLock();
@@ -7395,6 +7502,7 @@ function makeVehicle(kind, v) {
   const glass = new THREE.MeshLambertMaterial({ color: 0x9fd8ff, transparent: true, opacity: .4 });
   const lampMat = new THREE.MeshBasicMaterial({ color: 0x665f40 }), tailMat = new THREE.MeshBasicMaterial({ color: 0x5a1010 });
   const B = (m, w, h, d, x, y, z, p = body) => part(p, new THREE.BoxGeometry(w, h, d), m, x, y, z);
+  const steerW = (x, y, z, r, t = .55) => { const w = new THREE.Group(), q = new THREE.Group(); w.position.set(x, y, z); w.rotation.x = t; w.add(q); body.add(w); part(q, mergeGeos([new THREE.TorusGeometry(r, .02, 6, 18), ...[0, 2.09, 4.19].map(u => new THREE.BoxGeometry(.028, r, .014).translate(0, -r / 2, 0).rotateZ(u)), new THREE.CylinderGeometry(.034, .034, .03, 10).rotateX(Math.PI / 2)].map(g => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; })), dark, 0, 0, 0); part(w, new THREE.CylinderGeometry(.018, .024, .2, 6).rotateX(Math.PI / 2), metal, 0, 0, .1); o.sw = q; o.swP = [x, y, z, r, t]; };
   const wheels = [], wheelParts = new Map(), rubber = lam(0x20232b), alloy = lam(0xe4e9ef), black = lam(0x12161d);
   const wheel = (r, w, x, y, z, front, rim = metal) => {
     const key = r + ':' + w;
@@ -7441,8 +7549,10 @@ function makeVehicle(kind, v) {
     o.lpF = 2; o.lpY = 1.4;
   } else if (kind === 25) { // велосипед
     wheel(.38, .06, 0, .38, .55, true, metal); wheel(.38, .06, 0, .38, -.55, false, metal);
-    B(col, .06, .06, .9, 0, .74, 0); B(col, .06, .5, .06, 0, .55, .28).rotation.x = .5; B(col, .06, .45, .06, 0, .58, -.25); B(dark, .18, .06, .3, 0, .83, -.25);
-    B(metal, .05, .45, .05, 0, .82, .5); B(dark, .62, .05, .05, 0, 1.05, .46); B(col, .06, .06, .5, 0, .4, -.3); lamp(0, .95, .56, .1);
+    B(col, .055, .055, .74, 0, .66, .12).rotation.x = -.2; B(col, .055, .055, .62, 0, .59, .22).rotation.x = -.56; B(col, .055, .3, .055, 0, .53, -.13).rotation.x = -.5; B(dark, .19, .055, .28, 0, .665, -.24); B(dark, .1, .05, .14, 0, .665, -.08);
+    B(metal, .05, .3, .05, 0, .8, .5); B(col, .05, .05, .54, 0, .425, -.28); B(metal, .1, .09, .09, 0, .47, -.03); B(metal, .22, .025, .36, 0, .795, -.66); B(metal, .022, .32, .022, -.09, .64, -.62); B(metal, .022, .32, .022, .09, .64, -.62); B(wood2, .3, .03, .26, 0, .81, .74); for (const s of [-1, 1]) { B(wood, .025, .13, .26, s * .15, .87, .74); B(wood, .3, .13, .025, 0, .87, .74 + s * .13); } lamp(0, .9, .56, .09);
+    { const h = o.bar = new THREE.Group(); h.position.set(0, .93, .5); body.add(h); for (const s of [-1, 1]) { const q = part(h, new THREE.BoxGeometry(.04, .04, .36), metal, s * .16, .035, -.12); q.rotation.y = -s * .75; part(h, new THREE.BoxGeometry(.055, .055, .15), dark, s * .285, .035, -.31); } part(h, new THREE.BoxGeometry(.09, .07, .07), metal, 0, .02, 0); }
+    { const c = o.crank = new THREE.Group(); c.position.set(0, .47, -.03); body.add(c); part(c, new THREE.CylinderGeometry(.062, .062, .02, 14).rotateZ(Math.PI / 2), metal, .05, 0, 0); o.pedals = [-1, 1].map(s => { part(c, new THREE.BoxGeometry(.025, .1, .03), metal, s * .075, -s * .045, 0); return part(c, new THREE.BoxGeometry(.13, .025, .09), dark, s * .15, -s * .09, 0); }); }
     o.bubbleY = 2.3; o.lpF = 2.5; o.lpY = 1;
     } else if (kind === 26) {
     // Короткий капот, двухцветная крыша, наклонные стойки и круглые фары.
@@ -7473,12 +7583,12 @@ function makeVehicle(kind, v) {
     B(black,.67,.22,.07,0,.7,1.27);
     for (const y of [.64,.7,.76]) B(metal,.62,.022,.03,0,y,1.312);
     B(trim,.42,.13,.02,0,.65,-1.265);
-    part(body,new THREE.TorusGeometry(.144,.024,6,14),dark,.325,1.145,.32).rotation.x=-.68;
+    steerW(.325,1.13,.2,.125);
   } else if (kind === 27) { // грузовик
     B(dark, 1.6, .25, 4.6, 0, .58, -.6); B(col, 1.6, .6, .85, 0, .98, 1.45); B(metal, 1.3, .4, .04, 0, .95, 1.88);
     B(col, 1.7, .55, .1, 0, .98, 1.0); B(glass, 1.6, .91, .04, 0, 1.725, 1.0); for (const x of [-.85, .85]) B(col, .1, .55, 1.45, x, .98, .28);
     for (const x of [-.82, .82]) for (const z of [.98, -.42]) B(col, .08, .95, .08, x, 1.72, z); B(col, 1.83, .14, 1.62, 0, 2.22, .28); B(col, 1.7, 1.53, .1, 0, 1.43, -.45);
-    seat(1.08, -.1); part(body, new THREE.TorusGeometry(.18, .03, 6, 14), dark, 0, 1.45, .55).rotation.x = -.8;
+    seat(1.08, -.1); steerW(0, 1.45, .3, .15);
     B(wood, 1.7, .12, 2.5, 0, .97, -1.78); for (const x of [-.85, .85]) B(wood2, .08, .45, 2.5, x, 1.22, -1.78); B(wood2, 1.7, .45, .08, 0, 1.22, -3.0);
     lamp(-.6, 1.02, 1.88); lamp(.6, 1.02, 1.88); tail(-.7, .85, -3.05); tail(.7, .85, -3.05); B(metal, .1, .5, .1, .7, 2.2, -.38);
     for (const x of [-.85, .85]) { wheel(.46, .3, x, .46, 1.35, true); wheel(.46, .3, x, .46, -1.4, false); wheel(.46, .3, x, .46, -2.4, false); }
@@ -7520,7 +7630,7 @@ function makeVehicle(kind, v) {
       B(dark, .60, .51, .1, x, .90, z - .25).rotation.x = -.09;
       B(col, .46, .06, .105, x, 1.06, z - .267);
     }
-    part(body, new THREE.TorusGeometry(.144,.022,6,14), dark, .35, 1.04, .5).rotation.x = -.67;
+    steerW(.35, 1.02, .5, .14);
     B(metal, .06, 1.07, .06, 0, 1.88, -1.08);
     o.ball = part(body, new THREE.SphereGeometry(.28, 10, 8), disco[2], 0, 2.4, -1.08);
     // Багажник открывается вверх вокруг верхней кромки задней двери.
@@ -7617,9 +7727,8 @@ function makeVehicle(kind, v) {
         B(amber,.086,.055,.55,sign*.43,.919,1.5);
       }
     } else if (kind === 25) {
-      B(col,.04,.57,.04,sign*.057,.551,-.363).rotation.x=.67;
-      B(dark,.16,.062,.07,sign*.265,1.05,.46);
-      B(metal,.035,.44,.04,sign*.054,.57,.536);
+      B(col,.035,.42,.035,sign*.05,.52,-.38).rotation.x=.75;
+      B(metal,.035,.4,.04,sign*.054,.56,.53).rotation.x=-.1;
     } else if (kind === 24) {
       B(wood,.045,.095,1.74,sign*.692,.92,-.75);
       for (const z of [-1.53,.03]) B(metal,.05,.41,.068,sign*.7,.82,z);
@@ -7629,6 +7738,7 @@ function makeVehicle(kind, v) {
   if (kind === 28) B(glass,.65,.16,.05,0,.79,.41).rotation.x=-.43;
   packChassis(body, new Set());
   if (o.cargoG) packChassis(o.cargoG, new Set());
+  if (kind === 28) steerW(0, .86, .24, .13); if (kind === 29) steerW(.39, 2.02, .24, .15); if (kind === 30) steerW(0, .98, .28, .15);
   o.rig=rig; o.contacts=wheels.slice();
   if (kind===24) o.contacts.push({position:{x:0,z:.9}});
   o.lp = new THREE.Object3D();
@@ -7741,7 +7851,8 @@ function animVeh(o, dt, now) {
   const accel=clamp((v-(o.prevV??v))/delta,-25,25); o.prevV=v;
   const steer=driving ? -(me.carSteer||0)*.46 : clamp(turn/delta*.29*Math.sign(fwd||1),-.46,.46);
   const k=1-Math.exp(-dt*10);
-  o.steer+=(steer-o.steer)*k;
+  o.steer+=(steer-o.steer)*k; if (o.sw) o.sw.rotation.z=-o.steer*2.6; if (o.bar) o.bar.rotation.y=o.steer;
+  if (o.crank) { o.crankV=(o.crankV||0)+((v>.3?v:0)-(o.crankV||0))*k; o.crank.rotation.x=wrap(o.crank.rotation.x+o.crankV*dt*1.15); for (const q of o.pedals) q.rotation.x=-o.crank.rotation.x; }
   for (const w of o.wheels) {
     w.rotation.x=wrap(w.rotation.x+(fwd-turn*w.position.x)*Math.hypot(1,o.grade)/w.r);
     if (w.front) w.rotation.y=o.steer;
@@ -7775,6 +7886,30 @@ function animVeh(o, dt, now) {
   o.lp.position.set(o.lpX||0,o.lpY,o.lpF).applyQuaternion(o.body.quaternion).applyQuaternion(o.rig.quaternion).add(o.rig.position).applyQuaternion(o.g.quaternion).add(p);
 }
 
+// Где у машины опоры: сиденье, пол, наклон, руль. Всё в осях кузова.
+const HOLD = { 24: { p: [0, .72, .72], f: .5, g: [[-.2, 1.0, 1.02], [.2, 1.0, 1.02]] }, 25: { p: [0, .69, -.24], lean: .36 }, 26: { p: [.325, .7, -.09], f: .56 }, 27: { p: [0, 1.0, -.04], f: .8 }, 28: { p: [0, .44, -.09], f: .42 }, 29: { p: [.39, 1.57, -.09], f: 1.4 }, 30: { p: [0, .54, -.05], f: .5 }, 31: { p: [.35, .55, .21], f: .45 },
+  35: { p: [0, .42, -.92], f: .16 }, 36: { p: [0, 1.2, -2.9], up: 1 }, 37: { p: [0, .82, -.2], f: .8, g: [[-.1, 1.22, .1], [.1, 1.22, .1]] }, 38: { p: [-.3, .17, .36], up: 1, g: [[-.55, 1.06, .74], [-.05, 1.06, .74]] }, 39: { p: [0, .76, -.36], f: .57, g: [[-.14, 1.14, .12], [.14, 1.14, .12]] }, 41: { p: [-.36, .36, -1.5], f: .35, g: [null, [.08, .66, -1.42]] } };
+const PFLOOR = { 24: .68, 26: .56, 27: 1.12, 29: 1.4, 30: .5, 31: .45, 35: .16, 36: .78, 37: .85, 39: .57, 41: .36 };
+function rigSeat(a, car, driver, s, k) {
+  const b = a.body, H = driver ? HOLD[car.kind] : null, K = car.kind, up = H ? H.up : K === 38, P = H ? H.p : [s[0], up ? .17 : s[1] - .05 * k, s[2]], mo = a.mo?.m, mw = mo ? a.mo.w : 0, blob = a.fit?.blob, floor = H ? H.f : PFLOOR[K] ?? s[1], dt = a.rdt || .016, now = a.rnow || 0, hs = a.hs;
+  let lean = H?.lean || 0; const row = car.oars && driver ? Math.sin(car.oarT || 0) : 0; if (car.oars && driver) lean = .16 + row * .2; if (K === 25) lean += Math.min(.1, Math.abs(car.crankV || 0) * .008);
+  const y0 = up ? 0 : .015 - Rig.seatY(a); b.position.set(0, y0 + (mw > 0 ? 0 : b.position.y * 0), 0); if (!(mw > 0 && up)) b.rotation.set(lean, 0, 0); b.scale.setScalar(1);
+  const at = (f, i, x, y, z) => f(a, i, (x - P[0]) / k, (y - P[1]) / k, (z - P[2]) / k), hide = driver && !songs.includes(a.hand); if (hide) { a.rigHid = 1; a.toolG.visible = a.handG.visible = a.toolBody.visible = false; }
+  if (!blob) {
+    const drop = up ? 0 : Math.max(0, (P[1] - floor) / k); for (let i = 0; i < 2; i++) { const s = i ? 1 : -1;
+      if (K === 25) { const q = car.crank.rotation.x, d = -s * .09; at(rigLeg, i, s * .16, .47 + .025 + d * Math.cos(q), -.03 + d * Math.sin(q)); }
+      else if (up) rigLeg(a, i, s * .19, 0, 0); else if (drop > .09) rigLeg(a, i, s * .17, .03 - Math.min(.16, drop), .27); else rigLeg(a, i, s * .19, .04 - drop, .38); }
+    const busy = i => mw > 0 && (mo.two || i === (hs > 0 ? 1 : 0)); for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; if (busy(i) || a.cuffedBy) continue;
+      if (driver && car.sw) { const w = car.swP, g = (i ? 0 : Math.PI) + s * .35 - car.steer * 2.6, r = w[3]; at(rigArm, i, w[0] + Math.cos(g) * r, w[1] + Math.sin(g) * r * Math.cos(w[4]), w[2] + Math.sin(g) * r * Math.sin(w[4])); }
+      else if (driver && car.bar) { const q = car.bar.rotation.y, x = s * .285, z = -.31; at(rigArm, i, x * Math.cos(q) + z * Math.sin(q), .985, .5 - x * Math.sin(q) + z * Math.cos(q)); }
+      else if (driver && car.oars) { const o = car.oars[i], v = RG.w || (RG.w = new THREE.Vector3()); v.set(-s * .27, .02, 0).applyEuler(o.rotation).add(o.position); at(rigArm, i, v.x, v.y, v.z); }
+      else if (driver && car.helm) { const g = (i ? .25 : Math.PI - .25); at(rigArm, i, Math.cos(g) * .36, 1.8 + Math.sin(g) * .36, -2.6); }
+      else if (H?.g?.[i]) at(rigArm, i, ...H.g[i]); else if (up) rigArm(a, i, s * (.46 + (a.armOut || 0) * .2), .7, .05);
+      else if (!(a.hand && i === (hs > 0 ? 1 : 0))) rigArm(a, i, s * .2, .2, .3); } // руки на коленях
+  }
+  rigCloth(a, dt, now, up ? 0 : (floor - P[1]) / k, { tight: K === 25 || up || K === 24 || K === 41 ? 0 : .3, cabin: K === 27 || K === 26 });
+  if (K === 25) RG.env.tight = 0; return P;
+}
 // Положение аватара на сервере оставляем в центре. Только матрица модели следует за кузовом.
 const carSeatMatrix=new THREE.Matrix4(), carLocal=new THREE.Matrix4();
 const driverSeat={24:[0,.71,.99],25:[0,.79,-.23],26:[.325,.72,-.09],27:[0,1.04,-.04],
@@ -7784,11 +7919,11 @@ function alignCarSeat(a,car,driver) {
   if (!a || !a.body || a.sleep) return;
   const s=driver ? driverSeat[car.kind] : SEATS[car.kind]?.[a.seatI|0];
   if (!s) return;
-  const b=a.body;
+  const b=a.body; rigBack(a); rigSave(a); RG.sole[0] = RG.sole[1] = 1; RG.pitch[0] = RG.pitch[1] = 0;
   const scale=car.kind===36? .95:car.kind===35||car.kind===38||car.kind===41? .8:car.kind===31? .72:car.kind===26? .63:car.kind===27 && driver? .71:car.kind===25? .92:.82;
   car.body.updateWorldMatrix(true,false); a.g.updateWorldMatrix(true,false);
   carLocal.copy(a.g.matrixWorld).invert().multiply(car.body.matrixWorld);
-  carSeatMatrix.makeScale(scale,scale,scale).setPosition(...s);
+  carSeatMatrix.makeScale(scale,scale,scale).setPosition(...rigSeat(a,car,driver,s,scale));
   b.updateMatrix();
   b.matrix.premultiply(carSeatMatrix).premultiply(carLocal);
   b.matrixAutoUpdate=false; b.matrixWorldNeedsUpdate=true; a.inVehiclePose=true;
@@ -7830,13 +7965,13 @@ function stepVehInterp(o, now, dt) {
 // крупные ужимаются. Людям уступают: занятое пассажиром место пропускается.
 const PETS = {
   24: { r: .42, h: 1.2, s: [[-.35, .7, -.55, 0], [.35, .7, -.55, 1], [0, .7, -1.1, 2]] },
-  25: { r: .3, h: .8, s: [[0, .95, -.75], [0, 1.05, .8]] },
-  26: { r: .3, h: .75, s: [[-.33, .62, -.05, 0], [0, .62, -.55], [0, 1.55, -.2]] },
+  25: { r: .3, h: .8, s: [[0, .81, -.68], [0, .84, .76]] },
+  26: { r: .3, h: .75, s: [[-.33, .74, -.05, 0], [0, .74, -.55], [0, 1.55, -.2]] },
   27: { r: .55, h: 1.6, s: [[-.45, 1.1, -1.1, 0], [.45, 1.1, -1.1, 1], [-.45, 1.1, -2.1, 2], [.45, 1.1, -2.1, 3]] },
   28: { r: .3, h: .8, s: [[0, .75, -.95], [0, .6, .95], [0, .55, 1.65]] },
-  29: { r: .36, h: .9, s: [[-.39, 1.55, -.05, 0], [0, 1.6, -1.2], [0, 1.6, -1.8]] },
+  29: { r: .36, h: .9, s: [[-.39, 1.66, -.05, 0], [0, 1.6, -1.2], [0, 1.6, -1.8]] },
   30: { r: .4, h: 1.1, s: [[-.35, .6, -.8, 0], [.35, .6, -.8, 1], [0, .8, 1]] },
-  31: { r: .34, h: .85, s: [[-.35, .55, .2, 0], [-.35, .55, -.55, 1], [.35, .55, -.55, 2]] },
+  31: { r: .34, h: .85, s: [[-.35, .64, .2, 0], [-.35, .64, -.55, 1], [.35, .64, -.55, 2]] },
   35: { r: .36, h: 1.1, s: [[0, .42, 0, 0], [0, .42, .72, 1], [0, .46, 1.32]] },
   36: { r: .8, h: 2.2, s: [[-.8, .8, -.6, 0], [.8, .8, -.6, 1], [-.7, .8, 1, 2], [.7, .8, 1, 3], [0, .85, 2.9, 4]] },
   37: { r: .32, h: .9, s: [[0, .9, -1.1, 0], [-1.85, .78, .55], [1.85, .78, .55]] },
@@ -8849,7 +8984,7 @@ function makeCraft(kind, v) {
     if (pir) for (const [x, z] of [[-.6, 0], [.7, 2.6], [0, -2.8]]) { const h = makeHuman(0xe8b890, 0x8a1a22, 0x2a2a3a, 0x1a1a1a, (hd) => { part(hd, new THREE.CylinderGeometry(.34, .36, .16, 10), lam(0x1a1a22), 0, .24, 0); }); h.g.scale.setScalar(.8); h.g.position.set(x, z < -2 ? 1.2 : .78, z); body.add(h.g); }
   }
   if (kind === 35) { for (let i = 0; i < 7; i++) { const u = i / 6, z = -1.5 + i * .52, w = .72 * Math.sqrt(Math.max(.08, 1 - Math.pow(Math.max(0, u - .35) / .67, 2))), l = Math.pow(Math.max(0, u - .5), 2) * .8; B(wood2, w * 1.7, .12, .54, 0, .08, z); for (const s of [-1, 1]) { B(col, .09, .42 + l, .54, s * w, .3 + l / 2, z); B(wood, .14, .06, .54, s * w, .54 + l, z); } } B(wood, 1.3, .46, .1, 0, .3, -1.76); for (const z of [-1, -.1, .75]) B(wood, 1.25, .07, .32, 0, .38, z);
-    o.oars = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(s * .74, .58, -.35); body.add(p); part(p, new THREE.CylinderGeometry(.03, .03, 1.7, 6).rotateZ(Math.PI / 2), wood, s * .55, 0, 0); part(p, new THREE.BoxGeometry(.5, .04, .2), wood, s * 1.45, 0, 0); p.rotation.z = -s * .28; return p; }); B(o.lampMat, .14, .18, .14, 0, .92, 1.72); B(wood2, .05, .4, .05, 0, .65, 1.72); o.lpY = 1.05; o.lpF = 1.76; }
+    o.oars = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(s * .74, .66, -.5); body.add(p); part(p, new THREE.CylinderGeometry(.03, .03, 1.7, 6).rotateZ(Math.PI / 2), wood, s * .55, 0, 0); part(p, new THREE.BoxGeometry(.5, .04, .2), wood, s * 1.45, 0, 0); p.rotation.z = -s * .28; return p; }); B(o.lampMat, .14, .18, .14, 0, .92, 1.72); B(wood2, .05, .4, .05, 0, .65, 1.72); o.lpY = 1.05; o.lpF = 1.76; }
   if (kind === 41) { for (let i = 0; i < 7; i++) { const x = -1.32 + i * .44, L = 4.1 + (i * 37 % 5) * .12; part(body, new THREE.CylinderGeometry(.23, .23, L, 8).rotateX(Math.PI / 2), i & 1 ? wood : wood2, x, .12, 0); } for (const z of [-1.6, 0, 1.6]) B(lam(0xc8a878), 3.1, .09, .16, 0, .36, z);
     for (const s of [-1, 1]) for (const z of [-1.15, 1.15]) part(body, new THREE.CylinderGeometry(.34, .34, .85, 10).rotateX(Math.PI / 2), col, s * 1.72, .16, z); // бочки держат на плаву
     B(wood2, .12, 2.9, .12, 0, 1.75, .35); B(wood2, 1.9, .08, .08, 0, 3, .35); B(wood2, 1.9, .07, .07, 0, 1.45, .35); { const m = new THREE.MeshLambertMaterial({ color: 0xf6ead0, side: THREE.DoubleSide }), q = new THREE.PlaneGeometry(1.8, 1.5, 6, 4), a = q.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, .3 * (1 - (a.getX(i) / .9) ** 2)); q.computeVertexNormals(); o.sails.push(part(body, q, m, 0, 2.22, .38)); part(body, new THREE.CircleGeometry(.3, 16), lam(VCOL[v & 7], { side: THREE.DoubleSide }), 0, 2.25, .72); }
@@ -9103,7 +9238,7 @@ function makeGuard(v) {
   return o;
 }
 function animGuard(o, dt, now) {
-  const run = o.st === 2, walk = o.st === 1, k = Math.min(1, dt * 11), atk = o.atkT > 0; o.atkT -= dt; o.phase += dt * (run ? 10 : walk ? 6 : 2); const s = Math.sin(o.phase) * (run ? .7 : walk ? .4 : .04), wind = o.windT > now ? 1 : 0;
+  const run = o.st === 2, walk = o.st === 1, k = Math.min(1, dt * 11), atk = o.atkT > 0; o.atkT -= dt; o.phase += dt * mobGait(o, dt, run ? .7 : walk ? .4 : 0, run ? 6 : 3.5, run ? 14 : 9); const s = Math.sin(o.phase) * (run ? .7 : walk ? .4 : .04), wind = o.windT > now ? 1 : 0;
   o.legs[0].rotation.x = s; o.legs[1].rotation.x = -s; const bird = o.v === 0, al = wind ? -2.6 : atk ? -.4 : bird ? 0 : -.25;
   o.arms.forEach((a, i) => { a.rotation.x += ((bird ? 0 : al + (i ? -s : s) * .7) - a.rotation.x) * k; const z = (i ? 1 : -1) * (bird ? wind ? 1.5 + Math.sin(now / 45) * .5 : run ? .7 + Math.sin(now / 60) * .35 : .1 : .12); a.rotation.z += (z - a.rotation.z) * k; });
   const sq = wind ? .86 : 1; o.body.scale.y += (sq - o.body.scale.y) * k; o.body.position.y = run ? Math.abs(Math.sin(o.phase)) * .16 : 0; o.body.rotation.x += ((o.dash > now ? .5 : wind ? -.15 : run ? .1 : 0) - o.body.rotation.x) * k; o.body.rotation.z = Math.sin(now / 420) * .03; o.head.rotation.y = run || wind ? 0 : Math.sin(now / 900) * .35; if (o.tailP) o.tailP.rotation.z = Math.sin(now / 260) * .15;

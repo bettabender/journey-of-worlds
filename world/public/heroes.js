@@ -50,7 +50,7 @@
     dome(c, x, y, z, r, q = .5) { return this.add(fresh(new T.SphereGeometry(r, 16, 7, 0, PI * 2, 0, PI * q)), c, x, y, z, true); }
     flat(c, pts, z, d) { return this.add(fresh(new T.ExtrudeGeometry(new T.Shape(pts.map(([x, y]) => new T.Vector2(x, y))), { depth: d, bevelEnabled: false })), c, 0, 0, z); }
     lathe(c, pts, n = 18) { return this.add(fresh(new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), n)), c, 0, 0, 0, true); }
-    cape(c, y, h, rt, rb, arc, z = 0) { return this.add(fresh(new T.CylinderGeometry(rt, rb, h, 12, 3, true, PI - arc, arc * 2)), c, 0, y, z, true); }
+    cape(c, y, h, rt, rb, arc, z = 0) { this.wc = 1; return this.add(fresh(new T.CylinderGeometry(rt, rb, h, 12, 7, true, PI - arc, arc * 2)), c, 0, y, z, true); }
     // тело вращения с овальным сечением: кольца [y, ширина, глубина, z, x], между ними можно вставлять новый цвет
     loft(c, rows, { n = 14, q = 2.2, cap = 3, dbl = false, rib = 0 } = {}) {
       const R = [], C = []; let cur = c; for (const r of rows) if (Array.isArray(r)) { if (R.length) C.push(cur); R.push(r); } else cur = r;
@@ -114,7 +114,7 @@
     g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); g.keep = true; return g;
   }
   // собрать часть: матовое, светящееся и блестящее отдельно
-  function cook(f, ...arg) { const k = new Kit(), n = new Kit(), m = new Kit(); if (cook.lo) k.lo = n.lo = m.lo = true; f(k, n, m, ...arg); return { b: bake(k.items), n: bake(n.items, true), m: bake(m.items, true) }; }
+  function cook(f, ...arg) { const k = new Kit(), n = new Kit(), m = new Kit(); if (cook.lo) k.lo = n.lo = m.lo = true; f(k, n, m, ...arg); return { b: bake(k.items), n: bake(n.items, true), m: bake(m.items, true), cape: k.wc }; }
   const empty = () => { const g = new T.BufferGeometry(); g.keep = true; g.cut = [g, g]; return g; };
   function cookLimb(f, d, J) { // рука или нога: верх и низ для сгиба
     const k = new Kit(), n = new Kit(), m = new Kit(); f(k, n, m, d);
@@ -743,10 +743,10 @@
     a.mB.color.copy(col(pal[0])); a.mL.color.copy(col(pal[1])); a.mD.color.copy(col(pal[2])); a.eyeM.color.set(S.ink ?? DARK); a.baseEm = S.em || 0; a.rainbow = !!S.rainbow;
     const tr = S.alpha || 1; if (a.mB.transparent !== tr < 1) { a.mB.transparent = tr < 1; a.mB.needsUpdate = true; } a.mB.opacity = tr;
     const put = (p, g, mat, tag) => { const o = new T.Mesh(g, mat); o.castShadow = o.receiveShadow = mat !== M.glow; if (tag) Object.assign(o.userData, tag); p.add(o); return o; };
-    const set = (p, G, tag, y = 0, z = 0) => { if (!G) return null; let q = p; if (y || z) { q = new T.Group(); q.position.set(0, y, z); Object.assign(q.userData, tag); p.add(q); } const L = []; for (const [k, m] of [['b', a.mB], ['n', M.glow], ['m', M.shine]]) if (G[k]) { const o = put(q, G[k], m, tag); if (q !== p) o.position.set(0, -y, -z); L.push(o); } return L; };
+    const set = (p, G, tag, y = 0, z = 0) => { if (!G) return null; if (G.cape) tag = { ...tag, cape: 1 }; let q = p; if (y || z) { q = new T.Group(); q.position.set(0, y, z); Object.assign(q.userData, tag); p.add(q); } const L = []; for (const [k, m] of [['b', a.mB], ['n', M.glow], ['m', M.shine]]) if (G[k]) { const o = put(q, G[k], m, tag); if (q !== p) o.position.set(0, -y, -z); L.push(o); } return L; };
     a.H = R; a.torso.geometry = R.body.b; a.torso.visible = true; const hm = a.hd.children[0]; hm.geometry = R.head.b; hm.visible = !!R.head.b;
     set(a.hd, { n: R.head.n, m: R.head.m }, { hs: 1 }); set(a.skinG, { n: R.body.n, m: R.body.m }, { bd: 1 });
-    set(a.hairG, R.hair, { hair: 1 }); set(a.hairG, R.long, { fc: 1 }); set(a.hairG, R.bow, { top: 1 }); set(a.hairG, R.top, { top: 1 }); set(a.hairG, R.face, { fc: 1 }); set(a.skinG, R.back, { bk: 1 }, 0, -.4);
+    set(a.hairG, R.hair, { hair: 1 }); set(a.hairG, R.long, { fc: 1, sway: 1 }); set(a.hairG, R.bow, { top: 1 }); set(a.hairG, R.top, { top: 1 }); set(a.hairG, R.face, { fc: 1 }); set(a.skinG, R.back, { bk: 1 }, 0, -.4);
     a.eyes.visible = !!R.eyes; if (R.eyes) a.eyes.children[0].geometry = R.eyes; a.eyes.position.set(0, R.eye.y, R.eye.z); a.eyes.scale.set(1, 1, 1);
     const m = R.mouth; a.faceOn = !!m; if (m) { a.mouthG.position.set(0, m.y + .115 * m.s, m.z); a.mouthG.scale.setScalar(m.s); a.smile.geometry = FACE[m.k]; }
     a.brows.forEach((b, i) => { b.visible = !!R.brow; if (R.brow) { const d = i ? 1 : -1; b.geometry = R.brow.geo; b.position.set(d * R.brow.x, R.brow.y, R.brow.z); b.rotation.y = d * .3; b.scale.x = R.brow.tilt ? d : 1; } }); a.browY = R.brow ? R.brow.y : 0;

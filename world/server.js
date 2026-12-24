@@ -141,6 +141,7 @@ const FILES = {
   '/heroes.js': 'public/heroes.js',
   '/looks.js': 'public/looks.js',
   '/craft.js': 'public/craft.js',
+  '/rig.js': 'public/rig.js',
   '/studio.js': 'public/studio.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
