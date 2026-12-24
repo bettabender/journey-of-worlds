@@ -55,6 +55,11 @@ const shots = l => { const t = l === 'ru' ? ['Скриншоты', 'Предыд
   const nav = `<button type="button" class="nav prev" aria-label="${t[1]}">${ARR('M15 5l-7 7 7 7')}</button><button type="button" class="nav next" aria-label="${t[2]}">${ARR('M9 5l7 7-7 7')}</button><span class="num" aria-live="polite"></span>`;
   return `<section class="shots"><h2>${t[0]}</h2><div class="car"><ul class="strip" tabindex="0" aria-label="${t[0]}">${SHOTS.map(item).join('')}</ul>${nav}</div><dialog aria-label="${t[0]}"><div class="car"><ul class="strip" tabindex="0" aria-label="${t[0]}"></ul>${nav}<button type="button" class="nav x" aria-label="${t[3]}">${ARR('M6 6l12 12M18 6L6 18')}</button></div></dialog></section>`; };
 const ARR = d => `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// трейлер: до нажатия «Смотреть» грузится только картинка
+const FILM = '/video/trailer.mp4?1';
+const film = l => { const t = l === 'ru' ? ['Трейлер', 'Смотреть', 'две минуты со звуком'] : ['Trailer', 'Watch', 'two minutes, with sound'];
+  return `<section class="film" id="video"><h2>${t[0]}</h2><a href="${FILM}"><img src="/img/trailer.webp?1" alt="" width="1280" height="720"><span class="play">${t[1]}</span><small>${t[2]}</small></a></section>`; };
+const FILMJS = `(()=>{const s=document.querySelector('.film'),a=s&&s.querySelector('a');if(!a)return;a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();const v=document.createElement('video');v.controls=true;v.playsInline=true;v.width=1280;v.height=720;v.poster=a.querySelector('img').src;v.src=a.href;a.replaceWith(v);v.focus();v.play().catch(()=>{})})})();`;
 const SHOTJS = `(()=>{const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,root=document.querySelector('.shots');if(!root)return;
 const car=el=>{const s=el.querySelector('.strip'),num=el.querySelector('.num'),N=()=>s.children.length,at=()=>Math.round(s.scrollLeft/(s.clientWidth||1));let want=-1,tm=0;
 const show=()=>{num.textContent=(at()+1)+' / '+N()};
@@ -132,7 +137,7 @@ function head(l, p, title, desc) {
     operatingSystem: 'Any', browserRequirements: 'WebGL', gamePlatform: ['Web browser', 'PC', 'Mobile'], genre: l === 'ru' ? ['Песочница', 'Приключение'] : ['Sandbox', 'Adventure'], playMode: ['MultiPlayer', 'SinglePlayer', 'CoOp'],
     isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' }, sameAs: [GIT, SIB],
   };
-  const ld = [game]; if (p === 'about') ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ[l].map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
+  const ld = [game]; if (p === 'about') ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ[l].map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: l === 'ru' ? 'Journey of Worlds: трейлер игры' : 'Journey of Worlds: game trailer', description: desc, thumbnailUrl: HOME[l] + '/img/trailer.webp?1', contentUrl: HOME[l] + FILM, uploadDate: '2026-12-24T04:00:00+03:00', duration: 'PT2M1S' });
   return `<title>${esc(title)}</title>
 <meta name="yandex-verification" content="${YA}">
 <meta name="description" content="${esc(desc)}">
@@ -161,6 +166,7 @@ main{max-width:1080px;margin:auto;padding:12px clamp(16px,5vw,40px) 40px}section
 .nav,.num{display:none}.js .nav{position:absolute;top:50%;translate:0 -50%;display:grid;place-items:center;width:52px;height:52px;padding:0;border:0;border-radius:14px;background:#0a2630d9;color:#fff;cursor:pointer}.js .nav:hover{background:var(--sun);color:var(--ink)}.nav:focus-visible{outline:3px solid #fff;outline-offset:2px}.prev{left:12px}.next{right:12px}
 .js .num{display:block;position:absolute;right:16px;bottom:12px;padding:2px 12px;border-radius:9px;background:#0a2630d9;color:#fff;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
 dialog{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#04121a;color:#fff}dialog .car,dialog .strip,dialog .strip li,dialog figure{height:100%}dialog .car .strip{border-radius:0;outline:0}dialog .car .strip:focus-visible{outline:0}dialog .car img{height:100%;aspect-ratio:auto;object-fit:contain}.js .x{top:12px;right:12px;translate:none}
+.film a{position:relative;display:grid;place-items:center;border-radius:16px;overflow:hidden;color:#fff;text-decoration:none}.film a>*{grid-area:1/1}.film img{width:100%}.film a::after{content:"";grid-area:1/1;place-self:stretch;background:#04161f4d}.film .play,.film small{z-index:1}.film small{align-self:end;margin-bottom:18px;font-size:16px;font-weight:600;text-shadow:0 1px 6px #04161f}.film a:hover .play{filter:brightness(1.06)}.film video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:16px;background:#000}
 .faq{margin:0}.faq dt{font-weight:700;color:#fff;margin-top:18px}.faq dd{margin:4px 0 0;color:#cfe2e5}
 kbd{display:inline-block;min-width:30px;padding:2px 8px;border-radius:7px;background:#16404c;border-bottom:3px solid #071c25;color:var(--sun);font:700 15px/1.5 inherit;font-family:inherit;text-align:center}
 .keys{margin:0;columns:2 300px;column-gap:48px}.keys div{display:grid;grid-template-columns:150px 1fr;align-items:center;padding:5px 0;break-inside:avoid}.keys dd{margin:0}ol,ul:not(.lands){padding-left:1.3em;margin:0}ol li,ul:not(.lands) li{margin:8px 0}
@@ -182,9 +188,9 @@ ${head(l, p, P.title, P.desc)}
 <header><picture><img src="/img/land-${P.img}.webp?2" srcset="/img/land-${P.img}-s.webp?2 960w,/img/land-${P.img}.webp?2 1920w" sizes="max(100vw,150vh)" alt="" width="1920" height="1080" fetchpriority="high"></picture>
 <nav class="top"><a class="logo" href="/"><img src="/logo.svg" alt="Journey of Worlds" width="188" height="70"></a><a href="/${l}/about">${t.about}</a><a href="/${l}/guide">${t.guide}</a><a href="/${o}/${p}" hreflang="${o}" lang="${o}">${t.other}</a></nav>
 <div class="hero"><h1>${P.h1}</h1><p>${P.lead}</p><a class="play" href="/">${t.play}</a></div></header>
-<main>${p === 'about' ? shots(l) : ''}${P.body()}
+<main>${p === 'about' ? film(l) + shots(l) : ''}${P.body()}
 <section class="end"><a class="play" href="/">${t.play}</a></section></main>
-<footer><a href="${GIT}" aria-label="${t.code}" title="${t.code}">${GH}</a><a href="${SIB}" aria-label="${t.chat}" title="${t.chat}"><img src="/img/sibrel.svg" alt="Sibrel" width="63" height="20"></a></footer>${p === 'about' ? `\n<script>${SHOTJS}</script>` : ''}
+<footer><a href="${GIT}" aria-label="${t.code}" title="${t.code}">${GH}</a><a href="${SIB}" aria-label="${t.chat}" title="${t.chat}"><img src="/img/sibrel.svg" alt="Sibrel" width="63" height="20"></a></footer>${p === 'about' ? `\n<script>${FILMJS}${SHOTJS}</script>` : ''}
 </body>
 </html>`;
 }
@@ -209,10 +215,25 @@ function home(req, html) {
   return html.replace(/<html lang="\w+">/, () => `<html lang="${l}">`).replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, () => head(l, '', t.title, t.desc))
     .replace('<!--noscript-->', () => `<noscript class="raw"><h2>${P.h1}</h2><p>${P.lead}</p><p><a href="/${l}/about">${t.about}</a> · <a href="/${l}/guide">${t.guide}</a></p></noscript>`);
 }
+// видео лежит вне кода (на сервере — /opt/journey-media): в репозиторий и в выкладку игры не входит. Отдаём кусками, иначе Safari не играет и нельзя мотать
+const MEDIA = process.env.JOURNEY_MEDIA || path.join(__dirname, '..', 'journey-media');
+function video(req, res, name) {
+  const f = path.join(MEDIA, name);
+  fs.stat(f, (e, st) => {
+    if (e || !st.isFile()) { res.writeHead(404); return res.end(); }
+    const h = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=604800' }, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    let a = 0, b = st.size - 1, code = 200;
+    if (m && (m[1] || m[2])) { if (m[1]) { a = +m[1]; if (m[2]) b = Math.min(b, +m[2]); } else a = Math.max(0, st.size - +m[2]); if (a > b) { res.writeHead(416, { 'Content-Range': 'bytes */' + st.size }); return res.end(); } code = 206; h['Content-Range'] = `bytes ${a}-${b}/${st.size}`; }
+    h['Content-Length'] = b - a + 1; res.writeHead(code, h); if (req.method === 'HEAD') return res.end();
+    const s = fs.createReadStream(f, { start: a, end: b }); s.on('error', () => res.destroy()); res.on('close', () => s.destroy()); s.pipe(res);
+  });
+  return true;
+}
 // true — запрос обработан здесь
 function serve(req, res) {
   const u = req.url.split('?')[0], out = (type, body, age = 3600, more) => { res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=' + age, ...more }); res.end(req.method === 'HEAD' ? undefined : body); return true; };
   if (pics.has(u)) { const f = path.join(PUB, 'img', pics.get(u)); fs.readFile(f, (e, d) => { if (e) { res.writeHead(500); res.end(); } else out(IMG[path.extname(f)], d, 604800); }); return true; }
+  if (u === '/video/trailer.mp4') return video(req, res, 'trailer.mp4');
   const m = /^\/(ru|en)\/(about|guide)\/?$/.exec(u); if (m) return out('text/html; charset=utf-8', page(m[1], m[2]), 600);
   if (u === '/robots.txt') return out('text/plain; charset=utf-8', `User-agent: *\nAllow: /\nDisallow: /car-sound/\nDisallow: /online\n\nSitemap: ${mirror(req) ? RU : EN}/sitemap.xml\n`);
   if (u === '/sitemap.xml') return out('application/xml; charset=utf-8', sitemap());
