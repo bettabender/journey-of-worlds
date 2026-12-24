@@ -103,7 +103,7 @@ module.exports = (Room, D) => {
     if (w.bad) { no('Работа скрыта по жалобам'); return false; } if (lvlOf(me.prof.xp) < L.LV) { no(`Продавать можно с уровня ${L.LV}`); return false; }
     const lo = L.cost(w.r); if (p < lo) { no(`Цена: ${lo}–${L.PMAX} ✦`); return false; } w.p = p; if (ACC[-w.id]) ACC[-w.id].p = p; if (!w.on) w.t = Date.now(); w.on = 1; dirty = true; return true;
   };
-  R.ugHide = function (w, v) { w.bad = v; if (v) w.on = 0; dirty = true; for (const r of rooms().values()) for (const p of r.players.values()) { if (p.skin === -w.id) r.broadcast({ t: 'skin', id: p.id, s: p.skin, ud: [def(w)] }); if (p.prof.worn.includes(-w.id)) r.broadcast({ t: 'acc', id: p.id, a: p.prof.accOn, worn: p.prof.worn, ud: [def(w)] }); } };
+  R.ugHide = function (w, v) { w.bad = v; dirty = true; for (const r of rooms().values()) for (const p of r.players.values()) { if (p.skin === -w.id) r.broadcast({ t: 'skin', id: p.id, s: p.skin, ud: [def(w)] }); if (p.prof.worn.includes(-w.id)) r.broadcast({ t: 'acc', id: p.id, a: p.prof.accOn, worn: p.prof.worn, ud: [def(w)] }); } };
   const save = () => { if (dirty) { dirty = false; writeJSON('looks.json', db); } }; setInterval(save, 10000).unref();
   return { ud: pubUD, flush: () => { if (dirty) { dirty = false; require('fs').writeFileSync(D.dataPath('looks.json'), JSON.stringify(db)); } } };
 };
