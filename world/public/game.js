@@ -3977,11 +3977,22 @@ function animMob0(o, dt, now) {
 // ================= кристаллы, цветы, снежки =================
 const gemMeshes = new Map(), gemGeo = new THREE.OctahedronGeometry(.32, 0), gemMat = new THREE.MeshPhongMaterial({ color: 0x7af0ff, emissive: 0x1a7a90, shininess: 120, flatShading: true });
 const crystalGeo = new THREE.ConeGeometry(.17, 1, 5);
+// Лежащие кристаллы рисуются одним вызовом. В тени ламп они не участвуют: из-за покачивания лампы перерисовывали бы тень без остановки.
+const gemMatI = gemMat.clone(), gemI = new THREE.InstancedMesh(gemGeo, gemMatI, 96), gemO = new THREE.Object3D(); gemI.instanceMatrix.setUsage(THREE.DynamicDrawUsage); gemI.castShadow = true; gemI.frustumCulled = false; gemI.count = 0; scene.add(gemI);
+function stepGems(now) {
+  let n = 0;
+  for (const g of gemMeshes.values()) {
+    if (g.userData.h) continue;
+    g.position.y = g.userData.base + Math.sin(now / 400 + g.userData.id) * .15; if (n >= 96) continue;
+    gemO.position.copy(g.position); gemO.rotation.y = (now - g.userData.t0) / 500; gemO.updateMatrix(); gemI.setMatrixAt(n++, gemO.matrix);
+  }
+  gemI.count = n; gemI.visible = n > 0; if (n) gemI.instanceMatrix.needsUpdate = true;
+}
 // g.h — кристалл растёт из земли, его откалывают киркой
 function addGem(g) { if (gemMeshes.has(g.id)) return;
   if (g.h) { const c = new THREE.Group(); for (let i = 0; i < 4; i++) { const a = g.id * 1.7 + i * 2.1, s = i ? .55 + (i * .13) : 1.15, q = new THREE.Mesh(crystalGeo, gemMat); q.castShadow = true; q.scale.set(i ? .8 : 1.2, s, i ? .8 : 1.2); q.position.set(i ? Math.cos(a) * .24 : 0, s * .42, i ? Math.sin(a) * .24 : 0); if (i) q.rotation.set(Math.sin(a) * .5, 0, -Math.cos(a) * .5); c.add(q); }
     c.position.set(g.x, groundAt(g.x, g.z, 99) - .05, g.z); c.userData = { id: g.id, h: g.h }; c.scale.setScalar(.7 + g.h * .03); scene.add(glue(c)); gemMeshes.set(g.id, c); return; }
-  const m = new THREE.Mesh(gemGeo, gemMat); m.castShadow = true; m.position.set(g.x, groundAt(g.x, g.z, 99) + .9, g.z); m.userData = { id: g.id, base: m.position.y, pending: false }; scene.add(m); gemMeshes.set(g.id, m); }
+  const y = groundAt(g.x, g.z, 99) + .9; gemMeshes.set(g.id, { position: new THREE.Vector3(g.x, y, g.z), userData: { id: g.id, base: y, pending: false, t0: performance.now() } }); }
 const stemG = new THREE.CylinderGeometry(.03, .03, .5, 4), petalG = new THREE.IcosahedronGeometry(.16, 0), grow = [];
 function addFlower([x, z, c], animate) {
   const g = new THREE.Group(), y = W.height(x, z);
@@ -5074,7 +5085,7 @@ const handlers = {
   emote(m) { const a = others.get(m.id); if (a) emote(a, m.e); },
   anim(m) { const a = avatarById(m.id); if (a) srvMove(a, m.e, m); },
   'gem+'(m) { addGem(m.g); },
-  'gem-'(m) { const g = gemMeshes.get(m.id); if (g) { if (m.by) burst(g.position.x, g.position.y, g.position.z, { kind: 'g', ch: '✦', colors: ['#7af0ff'], n: 8, sp: 2, up: 3, g: 6, life: .9 }); scene.remove(g); gemMeshes.delete(m.id); } },
+  'gem-'(m) { const g = gemMeshes.get(m.id); if (g) { if (m.by) burst(g.position.x, g.position.y, g.position.z, { kind: 'g', ch: '✦', colors: ['#7af0ff'], n: 8, sp: 2, up: 3, g: 6, life: .9 }); if (g.isObject3D) scene.remove(g); gemMeshes.delete(m.id); } },
   gemhit(m) { const g = gemMeshes.get(m.id); if (!g) return; const p = g.position; g.userData.h = m.h; g.scale.setScalar(.7 + m.h * .03); burst(p.x, p.y + .6, p.z, { kind: 'g', ch: '•', colors: ['#7af0ff', '#d8fbff'], n: 7, sp: 2.2, up: 2.5, g: 9, life: .6, size: .3 }); sfx('mine', p); },
   orehit(m) { if (me && me.caveId === m.id) { TREES.ore(me.cave?.meshes[m.i], m.x, m.y, m.z, [0x7af0ff, 0xffd564, 0x8a8290]); burst(m.x, m.y + .8, m.z, { kind: 'g', ch: '•', colors: ['#7af0ff', '#ffd564', '#a8a8b8'], n: 8, sp: 2.2, up: 2.5, g: 9, life: .6, size: .3 }); sfx('mine', { x: m.x, y: m.y, z: m.z }); } },
   gems(m) { const a = avatarById(m.id); if (a) a.gems = m.n; if (m.id === myId) { $('myGems').textContent = m.n; $('shopGems').textContent = m.n; if (!$('pocketModal').hidden) renderPockets(); if (!$('shopModal').hidden && !$('wearAction').hidden) fitChoice(); } },
@@ -10219,7 +10230,7 @@ function frame(now) {
     bp.lerp(ballPred, Math.min(1, dt * 18));
     const mvx = bp.x - ox, mvz = bp.z - oz, ml = Math.hypot(mvx, mvz);
     if (ml > 1e-4) { spinAxis.set(mvz, 0, -mvx).normalize(); ballMesh.rotateOnWorldAxis(spinAxis, ml / .6); }
-    for (const g of gemMeshes.values()) { if (g.userData.h) continue; g.rotation.y += dt * 2; g.position.y = g.userData.base + Math.sin(now / 400 + g.userData.id) * .15; }
+    stepGems(now);
  fireLight.intensity = 1.36 + Math.sin(now / 90) * .11 + Math.sin(now / 163) * .08;
     flameU.uTime.value = now / 1000; flameMat.color.setScalar(.92 + Math.sin(now / 70) * .06 + Math.sin(now / 37) * .03);
     const fpos = flies.geometry.attributes.position, b = flies.userData.base;
@@ -10287,7 +10298,7 @@ function warmUp() {
     };
     const L = (o, T = THREE.MeshLambertMaterial) => new T(o), two = THREE.DoubleSide;
     add(terrMat); add(propMat); add(GM.white); add(GM.white, 0, 0, false); add(doorMat); add(sqGlow); add(winMat, 0, 0, false); add(winWhite, 0, 0, false); add(winWhite); for (const m of roomGlass) add(m, 0, 0, false);
-    add(tuftMat, 1, 1, false); add(wildMat, 1, 1, false); add(lawnMat, 1, 1); add(waterMat, 0, 0, false); add(waterMat); add(flameMat, 0, 0, false); add(flameMat, 1, 0, false); add(gemMat, 0, 0, false); add(pondMat, 0, 0, false); add(gearMat); add(shineMat); add(glowMat, 0, 0, false);
+    add(tuftMat, 1, 1, false); add(wildMat, 1, 1, false); add(lawnMat, 1, 1); add(waterMat, 0, 0, false); add(waterMat); add(flameMat, 0, 0, false); add(flameMat, 1, 0, false); add(gemMat, 0, 0, false); add(gemMatI, 1, 0, false); add(pondMat, 0, 0, false); add(gearMat); add(shineMat); add(glowMat, 0, 0, false);
     blkMat.forEach((m, k) => add(m, 1, k === 9 || k === 10 || k === 54 || k === 55 || k === 59 ? 1 : 0));
     add(L({ vertexColors: true, flatShading: true, side: two })); add(L({ flatShading: true, side: two })); add(L({})); add(L({}), 1, 1); add(L({ transparent: true, opacity: .5 })); add(L({ transparent: true, opacity: .5, side: two }));
     add(L({}, THREE.MeshPhongMaterial)); add(L({ transparent: true }, THREE.MeshPhongMaterial)); add(L({}, THREE.MeshBasicMaterial), 1, 1, false); add(L({ side: two }, THREE.MeshBasicMaterial), 1, 1, false); add(L({ map: tex, transparent: true }, THREE.MeshBasicMaterial), 0, 0, false); add(L({ map: tex, transparent: true, side: two }, THREE.MeshBasicMaterial), 0, 0, false);

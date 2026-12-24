@@ -167,11 +167,27 @@ module.exports = (Room, D) => {
     this.broadcast({ t: 'x', k: 'gs', s: this.gNext(), go: k }); if (k === 'mini') { if (!this.ev) this.startEvent(); return; } G.dbl = [k, now + 5 * 60e3];
     for (const p of this.players.values()) if (!p.game && !p.sleep) this.sendTo(p, { t: 'x', k: 'gi', g: k, n: '' });
   };
+  // Кристальный дождь: раз в 4 секунды по кристаллу каждому, рядом лежит не больше 12, на весь мир — 60. Несобранные исчезают через минуту после конца.
+  const RAIN = { every: 4, near: 12, R: 24, all: 60, rest: 60e3 };
+  R.gemRain = function (now) {
+    const G = this.G;
+    if (G.gems > now) {
+      G.rainOff = G.gems + RAIN.rest; if ((G.rainN = (G.rainN | 0) + 1) % RAIN.every) return;
+      for (const p of this.players.values()) {
+        if (p.game || p.sleep || p.y <= -5) continue; let all = 0, near = 0;
+        for (const g of this.gems.values()) if (!g.h) { all++; if (Math.hypot(g.x - p.x, g.z - p.z) < RAIN.R) near++; }
+        if (all >= RAIN.all) return; if (near >= RAIN.near) continue;
+        const g = this.spawnGemNear(p.x, p.z, 5, 16); if (g) g.rain = 1;
+      }
+    } else if (G.rainOff && now > G.rainOff) {
+      G.rainOff = 0; for (const g of [...this.gems.values()]) if (g.rain) { this.gems.delete(g.id); this.broadcast({ t: 'gem-', id: g.id, by: 0 }); }
+    }
+  };
   R.everySecond = function (now) {
     o.everySecond.call(this, now); const G = this.G; if (!G) return; const s = slot(now);
     if (this.gSlot === undefined) this.gSlot = s; if (this.players.size && s !== this.gSlot) { this.gSlot = s; this.gEvent(SCH[s % SCH.length]); } else this.gSlot = s;
     const w = slot(now + 300e3); if (w !== s && this.gWarn !== w && this.players.size) { this.gWarn = w; this.broadcast({ t: 'x', k: 'gs', s: this.gNext(), soon: SCH[w % SCH.length] }); }
-    if (G.gems > now && this.tickN % 4 === 0 && this.gems.size < 90) for (const p of this.players.values()) if (!p.game && !p.sleep && p.y > -5) this.spawnGemNear(p.x, p.z, 5, 16);
+    this.gemRain(now);
     if (this.gDirty && (this.gSaveN = (this.gSaveN | 0) + 1) % 10 === 0) { this.gDirty = 0; writeJSON(`games-${this.seed}.json`, { rec: G.rec }); }
     if (G.a.run.day !== today() && !G.run.run) this.gRenew();
   };
