@@ -56,7 +56,7 @@ const shots = l => { const t = l === 'ru' ? ['Скриншоты', 'Предыд
   return `<section class="shots"><h2>${t[0]}</h2><div class="car"><ul class="strip" tabindex="0" aria-label="${t[0]}">${SHOTS.map(item).join('')}</ul>${nav}</div><dialog aria-label="${t[0]}"><div class="car"><ul class="strip" tabindex="0" aria-label="${t[0]}"></ul>${nav}<button type="button" class="nav x" aria-label="${t[3]}">${ARR('M6 6l12 12M18 6L6 18')}</button></div></dialog></section>`; };
 const ARR = d => `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 // трейлер: до нажатия «Смотреть» грузится только картинка
-const FILM = '/video/trailer.mp4?1';
+const FILM = '/video/trailer.mp4?2';
 const film = l => { const t = l === 'ru' ? ['Трейлер', 'Смотреть', 'две минуты со звуком'] : ['Trailer', 'Watch', 'two minutes, with sound'];
   return `<section class="film" id="video"><h2>${t[0]}</h2><a href="${FILM}"><img src="/img/trailer.webp?1" alt="" width="1280" height="720"><span class="play">${t[1]}</span><small>${t[2]}</small></a></section>`; };
 const FILMJS = `(()=>{const s=document.querySelector('.film'),a=s&&s.querySelector('a');if(!a)return;a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();const v=document.createElement('video');v.controls=true;v.playsInline=true;v.width=1280;v.height=720;v.poster=a.querySelector('img').src;v.src=a.href;a.replaceWith(v);v.focus();v.play().catch(()=>{})})})();`;
