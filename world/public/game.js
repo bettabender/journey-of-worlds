@@ -104,9 +104,9 @@ if (touch) document.body.classList.add('tch');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
-let myColor = COLORS[Math.floor(Math.random() * COLORS.length)], myHat = 0, token = '';
+let myColor = COLORS[Math.floor(Math.random() * COLORS.length)], myHat = 0, mySx = '', sxPick = false, token = '';
 try {
-  $('nick').value = localStorage.getItem('isle-name') || ''; myColor = localStorage.getItem('isle-color') || myColor; myHat = +localStorage.getItem('isle-hat') || 0;
+  $('nick').value = localStorage.getItem('isle-name') || ''; myColor = localStorage.getItem('isle-color') || myColor; myHat = +localStorage.getItem('isle-hat') || 0; mySx = { m: 'm', f: 'f' }[localStorage.getItem('isle-sx')] || '';
   token = localStorage.getItem('isle-token') || '';
   if (!/^[a-z0-9]{24}$/.test(token)) { token = [...crypto.getRandomValues(new Uint8Array(24))].map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); localStorage.setItem('isle-token', token); }
 } catch (e) {}
@@ -114,6 +114,8 @@ $('colors').innerHTML = COLORS.map(c => `<button type="button" data-v="${c}" sty
 $('hats').innerHTML = HATS.map((h, i) => `<button type="button" data-v="${i}" aria-pressed="${i === myHat}">${h}</button>`).join('');
 const picker = (id, set) => $(id).onclick = e => { const v = e.target.dataset.v; if (v === undefined) return; set(v); for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === v); };
 picker('colors', v => { myColor = v; drawJoinHero(); }); picker('hats', v => { myHat = +v; drawJoinHero(); });
+function pickSx(v, by) { mySx = v; if (by) sxPick = true; for (const b of $('jSex').children) b.setAttribute('aria-pressed', b.dataset.v === v); $('jSex').classList.remove('miss'); }
+pickSx(mySx); $('jSex').onclick = e => { const v = e.target.dataset.v; if (v) { pickSx(v, true); drawJoinHero(); } };
 $('hatBox').onclick = e => { const d = +e.target.dataset.d; if (d) $('hats').children[(myHat + d + HATS.length) % HATS.length].click(); };
 const KEYS = [['WASD', 'ходить, Shift — бежать'], ['Мышь', 'зажми и тяни — камера, колесо — приближение'], ['Клик', 'снежок (или Z). С лопатой — копать, ПКМ насыпать; с киркой — ломать блок; с гитарой — играть'], ['Пробел', 'прыжок · в наручниках — вырываться · на быке — держаться'],
   ['E', 'меню действий: коровы, быки, зомби, игроки, деревья, камни, вода, костёр'], ['F / клик с оружием', 'удар, три подряд — серия; удержи — сильный удар'], ['ПКМ / Q с оружием', 'блок; закройся в самый момент удара — отбив, враг оглушён'], ['Дважды W A S D', 'перекат: от удара уходишь без урона'], ['C', 'вид от первого лица (клик — захватить мышь)'], ['X', 'стройка · B — все блоки, Q — убрать, 1–8 — выбор блока'],
@@ -2472,7 +2474,7 @@ function makeAvatar(p, preview = false) {
   const toolG = new THREE.Group(), toolBody = new THREE.Group(), feetG = new THREE.Group(), propG = new THREE.Group(); toolG.position.y = -.5; elbows[1].hold.add(toolG); body.add(toolBody); g.add(feetG, propG);
   const a = { face, mouthG, hairG, smile, mouth, brows, browY: .155, glowM: glowMat, shineM: shineMat, turn: 0, id: p.id, name: p.name, color: p.color, g, body, torso, hd, tS: new THREE.Vector3(1, 1, 1), eyes, eyeM, arms, legs, elbows, knees, lh: !!p.lh, hatG, roleG, skinG, handG, accG, preview, lit, worn: outfit(p.worn || [p.acc]), lvl: p.lvl || 1, toolG, toolBody, feetG, propG, hatK: p.hat | 0, propK: -1, hand: p.hand || '', mB, mL, mD, tag: null,
     target: { x: p.x, y: p.y || 0, z: p.z, ry: p.ry || 0 }, mv: 0, spd: 0, bubble: null, bubbleT: 0, emote: 0, emoteT: 0, sit: false, phase: Math.random() * 6, seed: Math.random() * 100,
-    role: p.role | 0, wanted: p.wanted | 0, gems: p.gems | 0, cuffedBy: p.cuffedBy | 0, jailed: !!p.jailed, riding: p.riding | 0, clan: p.clan || 0, skin: p.skin | 0,
+    role: p.role | 0, wanted: p.wanted | 0, gems: p.gems | 0, cuffedBy: p.cuffedBy | 0, jailed: !!p.jailed, riding: p.riding | 0, clan: p.clan || 0, skin: p.skin | 0, sx: p.sx || '',
     chain: null, fish: null, kx: 0, kz: 0, captive: 0, squash: 0, blinkT: 2, flash: 0, baseEm: 0 };
   g.position.set(p.x, p.y || 0, p.z); g.rotation.y = p.ry || 0; if (!preview) scene.add(g);
   restyle(a);
@@ -2940,6 +2942,7 @@ function resourceModel(k) {
   });
   return g;
 }
+function ugd(l) { if (Array.isArray(l)) Craft.learn(l, SKINS, ACC); }
 function restyle(a) {
   if (a.fit) {
     for (const g of [a.skinG, a.hairG]) g.traverse(o => { if (o.material === a.mB) o.material = gearMat; }); // краска героя ещё нужна
@@ -3072,7 +3075,8 @@ function dress(a) {
     const ag = new THREE.Group();
     ag.userData.back = ACC[id].slot === 'back';
     a.accG.add(ag);
-    if (id < 16) basicDress(a, ag, id);
+    if (id < 0) { a.ugc = 1; Craft.dress(a, ag, ACC[id].r, { ...tailor(a, ag, id), feather: featherWing, bat: batWing }); }
+    else if (id < 16) basicDress(a, ag, id);
     else if (id >= 29) newDress(a, ag, id);
     else if (id >= 26) xDress(a, ag, id);
     else extraDress(a, ag, id);
@@ -4625,7 +4629,7 @@ const EMO_TABS=['Частые','Привет','Танцы','Чувства','Ш�
 // в какой момент движение узнаётся лучше всего (секунды)
 const EMO_AT={1:.75,2:2.2,3:.9,21:.9,22:1.2,23:.7,24:.47,25:3,26:1.1,28:.95,29:.95,30:.8,31:3,32:2.7,33:1.9,34:.8,35:1,36:1.1,37:.6,38:.9,39:.9,40:1.5,41:1.6,42:2.4,43:.8,44:.7,45:2.9,46:.9,47:.9,48:1.9,49:3,50:1.3,51:1.3,52:.7,53:.65,54:1,55:1.3,56:.8,57:.7,58:.65,59:.45};
 const emoPics=new Map();let emoTab=0,emoRecent=[],emoDoll=null,emoSig='',emoRaf=0,emoQ=[];
-const emoLook=()=>JSON.stringify([me.skin,me.worn,myHat,me.role,me.color,me.hs]);
+const emoLook=()=>JSON.stringify([me.skin,me.sx,me.worn,myHat,me.role,me.color,me.hs,Craft.rev]);
 function openEmotes(slot=-1){
   if(!me||me.sleep)return;
   if(document.pointerLockElement)document.exitPointerLock();
@@ -4778,9 +4782,9 @@ function drawBelt(){
 }
 function drawDoll(){
   if(!me)return;
-  const sig=JSON.stringify([me.skin,me.worn,myHat,me.role,me.color]);
+  const sig=JSON.stringify([me.skin,me.sx,me.worn,myHat,me.role,me.color,Craft.rev]);
   if(sig===lastPortrait)return;
-  try{localStorage.setItem('isle-look',JSON.stringify({skin:me.skin,worn:me.worn}));}catch(e){}
+  try{localStorage.setItem('isle-look',JSON.stringify({skin:me.skin,worn:me.worn,ud:Craft.pack([me.skin,...me.worn])}));}catch(e){}
   const doll=previewAvatar(me.skin,me.worn,true).g;
   try{doll.rotation.set(.08,-.36,0);renderModel(doll,$('portrait'),160,true);
     const ctx=$('pocketDoll').getContext('2d');
@@ -4979,7 +4983,7 @@ let authFailed = false;
 function connect(auth) {
   authFailed = false; $('status').classList.remove('err'); $('status').textContent = 'Подключаюсь…';
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-  ws.onopen = () => ws.send(JSON.stringify({ t: 'join', auth, color: myColor, hat: myHat, world: wantSeed > 0 ? wantSeed : undefined }));
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'join', auth, color: myColor, hat: myHat, ...(mySx && (sxPick || auth.a === 'reg') ? { sx: mySx } : {}), world: wantSeed > 0 ? wantSeed : undefined }));
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     if (m.t === 'auth') return onAuth(m);
@@ -5015,6 +5019,7 @@ const handlers = {
   welcome(m) {
     myId = m.id; myUid = m.uid; $('status').textContent = 'Строю мир…';
     W = IslandWorld.makeWorld(m.seed); CH = W.CH;
+    ugd(m.ud); if (m.me.sx) { pickSx(m.me.sx); try { localStorage.setItem('isle-sx', mySx); } catch (e) {} }
     changedCells.clear(); changedSamples.clear();
     mapInit();
     if (m.nh) W.setNoHouse(new Set(m.nh));
@@ -5055,7 +5060,7 @@ const handlers = {
     try { if (!localStorage.getItem('isle-help3')) { $('helpModal').hidden = false; localStorage.setItem('isle-help3', '1'); } } catch (e) {}
     loadMarks(); MV.follow = true;
   },
-  join(m) { if (m.p.id !== myId && !others.has(m.p.id)) { others.set(m.p.id, makeAvatar(m.p)); setOnline(); } },
+  join(m) { ugd(m.p.ud); if (m.p.id !== myId && !others.has(m.p.id)) { others.set(m.p.id, makeAvatar(m.p)); setOnline(); } },
   leave(m) { const a = others.get(m.id); if (a) { removeAvatar(a); others.delete(m.id); setOnline(); } },
   s(m) {
     for (const [id, x, y, z, ry, mv, h] of m.p) {
@@ -5103,7 +5108,9 @@ const handlers = {
     if (c) { burst(c.x, W.ground(c.x, c.z) + .5, c.z, { kind: 'g', ch: '✿', colors: ['#7bd389', '#ffd166'], n: 6, sp: 1, up: 2, g: 6, life: .8, size: .4 }); scene.remove(c.g); crops.delete(m.id); } },
   buff(m) { buffs[m.k] = performance.now() + m.s * 1000; toast({ speed: 'Ты бегаешь быстрее!', jump: 'Ты прыгаешь выше!', glow: 'Ты светишься в темноте!', strong: 'Ты сильнее: удары вдвое мощнее!' }[m.k] + ` (${m.s} с)`); },
   lvl(m) { const a = avatarById(m.id); if (a) { a.lvl = m.l; refreshTag(a); burst(a.g.position.x, a.g.position.y + 2, a.g.position.z, { n: 30, sp: 3, up: 5, g: 6, life: 1.6 }); } if (m.id === myId) { myLvl = m.l; renderHp();renderShop();renderEmotes(); renderPockets(); banner('Уровень ' + m.l + '!', 'новые эмоции и одежда'); } },
-  acc(m) { const a = avatarById(m.id); if (a) { a.worn = outfit(m.worn || [m.a]); restyle(a); } if (m.id === myId) renderShop(); },
+  sx(m) { const a = avatarById(m.id); if (a) { a.sx = m.v; restyle(a); } if (m.id === myId) { pickSx(m.v); try { localStorage.setItem('isle-sx', m.v); } catch (e) {} drawDoll(); renderShop(); } },
+  ug(m) { ugd(m.ud); Studio.msg(m); },
+  acc(m) { ugd(m.ud); const a = avatarById(m.id); if (a) { a.worn = outfit(m.worn || [m.a]); restyle(a); } if (m.id === myId) renderShop(); },
   accs(m) { ownAcc = m.own; },
   treasure(m) { treasure = m.tr; },
   ev(m) { setEv(m.ev); },
@@ -5115,7 +5122,7 @@ const handlers = {
   skins(m) { ownSkins = m.own; },
   x(m) { if (FK.has(m.k)) return fightMsg(m); xMsg(m); },
   lh(m) { const a = avatarById(m.id); if (a) { a.lh = !!m.v; sideArms(a); } },
-  skin(m) { const a = avatarById(m.id); if (a) { a.skin = m.s; restyle(a); } if (m.id === myId) renderShop(); },
+  skin(m) { ugd(m.ud); const a = avatarById(m.id); if (a) { a.skin = m.s; restyle(a); } if (m.id === myId) renderShop(); },
   ride(m) {
     const a = avatarById(m.pid);
     if (a) { a.riding = m.id ? m.a : 0; a.sit = false; }
@@ -5392,10 +5399,11 @@ $('joinForm').onsubmit = e => {
       if (p.length < 6) { st.textContent = 'Пароль слишком короткий — нужно хотя бы 6 символов'; $('pass').focus(); return; }
       if (p !== $('pass2').value) { st.textContent = 'Пароли не совпадают'; $('pass2').focus(); return; }
     }
+    if (authMode === 'reg' && !mySx) { st.textContent = 'Выбери, кто ты: парень или девушка'; $('jSex').classList.add('miss'); $('jSex').children[0].focus(); return; }
     auth = { a: authMode, l, p, old: token };
   }
   st.classList.remove('err');
-  try { localStorage.setItem('isle-color', myColor); localStorage.setItem('isle-hat', myHat); } catch (e) {}
+  try { localStorage.setItem('isle-color', myColor); localStorage.setItem('isle-hat', myHat); if (mySx) localStorage.setItem('isle-sx', mySx); } catch (e) {}
   $('go').disabled = true; connect(auth);
 };
 renderAuth();
@@ -5404,8 +5412,9 @@ let dollT = 0;
 function drawJoinHero() {
   if (joined || dollT) return;
   dollT = requestAnimationFrame(() => {
-    dollT = 0; let look = {}; try { if (sess) look = JSON.parse(localStorage.getItem('isle-look')) || {}; } catch (e) {}
-    const a = makeAvatar({ x: 0, z: 0, skin: look.skin | 0, worn: Array.isArray(look.worn) ? look.worn : [], color: myColor, hat: myHat, role: 0 }, true);
+    dollT = 0; let look = {}; try { if (sess) look = JSON.parse(localStorage.getItem('isle-look')) || {}; ugd(look.ud); } catch (e) {}
+    if (!SKINS[look.skin | 0]) look.skin = 0;
+    const a = makeAvatar({ x: 0, z: 0, sx: mySx, skin: look.skin | 0, worn: Array.isArray(look.worn) ? look.worn : [], color: myColor, hat: myHat, role: 0 }, true);
     a.arms[0].rotation.z = -.12 * a.hs; a.arms[1].rotation.z = .12 * a.hs; a.g.rotation.y = .42; const c = $('jDoll');
     try { renderModel(a.g, c, 320, true); } finally { disposeModel(a.g); }
     c.classList.remove('hop'); void c.offsetWidth; c.classList.add('hop');
@@ -5491,6 +5500,7 @@ function releaseFitting() {
   closet.model=null;
 }
 new MutationObserver(()=>{if($('shopModal').hidden)releaseFitting();}).observe($('shopModal'),{attributes:true,attributeFilter:['hidden']});
+const lookKey=(id,skin)=>(skin?'skin:':'wear:')+id+':'+(id<0?(skin?SKINS:ACC)[id].h:'')+(skin?me?.sx||'':'');
 function fitChoice() {
   const skin=closet.mode==='skin', id=closet.selected;
   const item=skin?SKINS[id]:ACC[id], action=$('wearAction');
@@ -5513,7 +5523,9 @@ function fitChoice() {
 }
 function renderShop() {
   if(!me || $('shopModal').hidden)return;
+  $('shopModal').classList.toggle('folk',closet.mode==='folk'); $('folkTab').setAttribute('aria-pressed',closet.mode==='folk'); if(closet.mode==='folk')return Studio.shop();
   const skin=closet.mode==='skin', grid=$('shopList');
+  for(const b of $('closetSex').children)b.setAttribute('aria-pressed',b.dataset.v===me.sx);
   $('shopGems').textContent=me.gems;
   $('skinTab').setAttribute('aria-pressed',skin); $('wearTab').setAttribute('aria-pressed',!skin);
   $('ownedOnly').setAttribute('aria-pressed',closet.mine);
@@ -5529,7 +5541,7 @@ function renderShop() {
   if(!me.worn.length)active.append(labelNode('small','Одежда не надета'));
   const all=skin?SKINS:ACC, own=skin?ownSkins:ownAcc;
   const term=$('shopFind').value.trim().toLowerCase();
-  const ids=all.map((v,id)=>id).filter(id=>all[id] && findUI(all[id].n,term) && (!closet.recent || id>=(skin?46:29)) && (!closet.mine || own.includes(id)) &&
+  const ids=[...own.filter(id=>id<0),...all.map((v,id)=>id)].filter(id=>all[id] && findUI(all[id].n,term) && (!closet.recent || id<0 || id>=(skin?46:29)) && (!closet.mine || own.includes(id)) &&
     (skin || !closet.slot || all[id].slot.split('+').includes(closet.slot)));
   const on=id=>skin ? me.skin===id : me.worn.includes(id);
   const tier=id=>on(id)?0:own.includes(id)?1:all[id].lv>myLvl?3:2;
@@ -5539,7 +5551,7 @@ function renderShop() {
   for(const id of ids) {
     const item=all[id], card=document.createElement('button');
     card.type='button';card.dataset.id=id;card.className=on(id)?'equipped':own.includes(id)?'mine':'';
-    const ic=modelIcon(document.createElement('i'),closet.mode+':'+id);
+    const ic=modelIcon(document.createElement('i'),lookKey(id,skin));
     const cost=on(id)?'✓ '+tr('Надето'):own.includes(id)?tr('В коллекции'):item.lv>myLvl?'🔒 '+tr('Уровень')+' '+item.lv:item.p+' ✦';
     card.append(ic,labelNode('b',item.n),labelNode('small',cost));
     card.onclick=()=>{
@@ -5556,7 +5568,7 @@ function renderShop() {
   }
 }
 function changeCloset(mode,slot='') {
-  closet.mode=mode;closet.slot=slot;closet.selected=mode==='skin'?me.skin:-1;
+  closet.mode=mode;closet.slot=slot;closet.selected=mode==='skin'?me.skin:null;
   closet.angle=slot==='back'?Math.PI-.52:-.38;
   $('shopList').scrollTop=0;renderShop();
 }
@@ -5566,17 +5578,22 @@ $('newOnly').onclick=()=>{closet.mine=false;closet.recent=!closet.recent;changeC
 $('ownedOnly').onclick=()=>{closet.recent=false;closet.mine=!closet.mine;changeCloset(closet.mode,closet.slot);};
 $('wearTab').onclick=()=>changeCloset('wear');
 $('skinTab').onclick=()=>changeCloset('skin');
+$('folkTab').onclick=()=>changeCloset('folk');
+for(const b of $('closetSex').children)b.onclick=()=>{if(me.sx!==b.dataset.v)net({t:'sx',v:b.dataset.v});};
+Object.assign(Craft.M,{b:gearMat,n:glowMat,m:shineMat});
+Studio.init({ $, tr: s => tr(s), toast, net, renderer, previewAvatar, restyle, disposeModel, animAvatar, playMove, dropMove, modelIcon, clearIcons, SKINS, ACC, closet, renderShop, openShop, changeCloset, outfit, findUI, lookKey, sfx,
+  me: () => me, own: k => k === 'skin' ? ownSkins : ownAcc, lvl: () => myLvl, sx: () => me?.sx || mySx || 'm', baseY: () => W ? groundAt(0, 0, 0) : 0, showFit: a => { releaseFitting(); closet.model = a.g; drawFitting(); }, close: () => { for (const m of document.querySelectorAll('.modal')) if (m.id !== 'join') m.hidden = true; } });
 function openShop() {
   if(!me)return;
   if(document.pointerLockElement)document.exitPointerLock();
   $('shopFind').value='';$('pocketModal').hidden=true;closeMenu();
-  $('shopModal').hidden=false; closet.mine=closet.recent=false;changeCloset('skin');
+  $('shopModal').hidden=false; closet.mine=closet.recent=false;changeCloset('skin');net({t:'ug',a:'own'});
 }
 // Изображения создаются при появлении карточки в области просмотра.
 const pocketIcons = new Map(), pendingIcons = new Set(), iconTargets = new Map();
 let iconFrame = 0;
 function previewAvatar(skin, worn, player = false) {
-  const a = makeAvatar({ x:0,z:0,skin,worn,color:me?.color || myColor,hat:player ? myHat : 0,role:player ? me.role : 0 }, true);
+  const a = makeAvatar({ x:0,z:0,sx:previewAvatar.sx ?? me?.sx ?? mySx,skin,worn,color:me?.color || myColor,hat:player ? myHat : 0,role:player ? me.role : 0 }, true);
   if (a.rainbow) { a.mB.color.set(0xd76cf3); a.mL.color.set(0xffcc66); a.mD.color.set(0x5bcacf); }
   a.arms[0].rotation.z=-.12*a.hs; a.arms[1].rotation.z=.12*a.hs;
   return a;
@@ -5584,6 +5601,7 @@ function previewAvatar(skin, worn, player = false) {
 function itemMesh(key) {
   const [type,id,tint] = key.split(':'), k=Number(id);
   if(type==='tool') return toolModel(id);
+  if(type==='opt') return Studio.mesh(id);
   if(type==='res') {
     const m=resourceModel(id); m.rotation.set(.29,-.51,0); return m;
   }
@@ -5667,7 +5685,8 @@ function iconFor(key) {
   if(!pocketIcons.has(key)){
     const model=itemMesh(key), cv=document.createElement('canvas');
     try { if(!renderModel(model,cv,144))return null; }
-    finally { disposeModel(model); }
+    finally { disposeModel(model); const id=+key.split(':')[1]; if(id<0&&key[0]==='s'&&me&&![me,...others.values()].some(a=>a.skin===id))Heroes.drop(id); }
+    if(pocketIcons.size>700)for(const k of [...pocketIcons.keys()].filter(k=>k.includes(':-')).slice(0,200))pocketIcons.delete(k);
     pocketIcons.set(key,cv);
   }
   return pocketIcons.get(key);
@@ -7140,7 +7159,7 @@ for (const [id, fn, bfn] of [['actBtn', () => me && (me.cuffedBy ? net({ t: 'str
 $('wakeBed').onclick = () => { if (me?.sleep) net({ t: 'act', a: 'wake' }); };
 const PAD = { on: false, gp: null, id: '', x: 0, y: 0, gas: 0, cam: 0, t: 0, slot: -1, slotT: -1e9, sel: null, aim: [0, 0], prev: Array(16).fill(false), own: [], held: {}, first: {}, live: {}, wiz: null, sprint: false, zoom: 0, hap: null, next: 0, rep: 0, dir: '' };
 const keys = {}; let camYaw = 0, camPitch = .38, camDist = 10, fp = false, fpPitch = 0;
-const typing = () => ['msg', 'nick', 'seedIn', 'pocketFind', 'mapFind', 'shopFind', 'blockFind', 'askIn'].includes(document.activeElement?.id) || !!(document.activeElement?.tagName === 'INPUT' && document.activeElement.closest('#xModal'));
+const typing = () => ['msg', 'nick', 'seedIn', 'pocketFind', 'mapFind', 'shopFind', 'blockFind', 'askIn', 'stName', 'stPrice', 'folkPrice'].includes(document.activeElement?.id) || !!(document.activeElement?.tagName === 'INPUT' && document.activeElement.closest('#xModal'));
 const modalOpen = () => [...document.querySelectorAll('.modal')].some(m => !m.hidden && m.id !== 'join');
 function toggleView() {
   fp = !fp; $('cross').hidden = !fp;
@@ -10286,7 +10305,7 @@ function frame(now) {
   fStep(dt, now); stepStory(dt, now); stepGames(dt, now); stepFoes(dt, now); stepTown(dt, now);
   if (me) updateBeams(me.g.position, nt, dt); // после движения машин: луч не отстаёт на скорости
   warmUp();
-  if ($('mapModal').hidden) drawFrame(); // карта закрывает весь экран — мир под ней не рисуем
+  if (Studio.on) Studio.frame(dt, now); else if ($('mapModal').hidden) drawFrame(); // карта закрывает весь экран — мир под ней не рисуем
 }
 // Пока человек в меню, по две за кадр собираем программы видеокарты для всего, что встретится в мире: на входе нет рывка.
 let warmQ = null, warmOn = [];

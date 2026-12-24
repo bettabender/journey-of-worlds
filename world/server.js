@@ -139,6 +139,9 @@ const FILES = {
   '/trees.js': 'public/trees.js',
   '/moves.js': 'public/moves.js',
   '/heroes.js': 'public/heroes.js',
+  '/looks.js': 'public/looks.js',
+  '/craft.js': 'public/craft.js',
+  '/studio.js': 'public/studio.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
   '/logo.svg': 'public/logo.svg',
@@ -171,7 +174,9 @@ const censor = s => s.split(/(\s+)/).map(w => (hasBad(w) ? '*'.repeat(Math.min(w
 const COLORS = ['#ff5d8f', '#ffd166', '#4fc1c6', '#8f7aa8', '#7bd389', '#ff9a5a', '#5b8def', '#ffffff'];
 const FLOWER_COLORS = ['#ff5d8f', '#ffd166', '#ffffff', '#b57bff', '#ff9a5a', '#7af0ff'];
 const send = (ws, msg) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); };
-const pub = p => ({ sleep: !!p.sleep, id: p.id, name: p.name, color: p.color, hat: p.hat, skin: p.skin, x: p.x, y: p.y, z: p.z, ry: p.ry, role: p.role, wanted: p.wanted, gems: p.gems, cuffedBy: p.cuffedBy, jailed: p.jailUntil > Date.now() ? 1 : 0, riding: p.riding, hand: p.hand || '', acc: p.prof ? p.prof.accOn | 0 : 0, worn: p.prof?.worn || [], clan: p.clan || 0, lvl: p.prof ? lvlOf(p.prof.xp) : 1, ...(p.lh ? { lh: 1 } : {}) });
+const pub = p => ({ sleep: !!p.sleep, id: p.id, name: p.name, color: p.color, hat: p.hat, skin: p.skin, x: p.x, y: p.y, z: p.z, ry: p.ry, role: p.role, wanted: p.wanted, gems: p.gems, cuffedBy: p.cuffedBy, jailed: p.jailUntil > Date.now() ? 1 : 0, riding: p.riding, hand: p.hand || '', acc: p.prof ? p.prof.accOn | 0 : 0, worn: p.prof?.worn || [], clan: p.clan || 0, lvl: p.prof ? lvlOf(p.prof.xp) : 1, ...(p.lh ? { lh: 1 } : {}), ...(p.prof?.sx ? { sx: p.prof.sx } : {}), ...lookDefs(p) });
+// чужие облики не из набора: рецепт едет вместе с игроком
+const lookDefs = p => { const ud = atelier.ud(p); return ud.length ? { ud } : {}; };
 const r2 = v => Math.round(v * 100) / 100;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 let nextId = 1;
@@ -3178,6 +3183,7 @@ require('./foes')(Room, { BS, HOST, BIG, r2, collide, WEAPON, markProf: () => { 
 require('./town')(Room, { BS, BLOCKS, ITEMS, ITEM_NAMES, HOST, VNAMES, isVeh, int, r2, clean, censor, readJSON, writeJSON, markProf: () => { profDirty = true; } });
 require('./ways')(Room, { BS, HOST, mobHits, mobBody, r2 });
 require('./fight')(Room, { HOST, BOSS, AHP, r2, isVeh, wrap, markProf: () => { profDirty = true; } });
+const atelier = require('./atelier')(Room, { ACC, SKIN_PRICE, accounts, profiles, outfit, lvlOf, rooms: () => rooms, int, clean, hasBad, readJSON, writeJSON, markProf: () => { profDirty = true; }, dataPath: f => path.join(DATA, f) });
 function getRoom(seed) {
   if (!validSeed(seed)) seed = MAIN_SEED;
   let room = rooms.get(seed);
@@ -3257,7 +3263,7 @@ const onlineAcc = new Map();
 const onlineTotal = () => { let n = 0; for (const r of rooms.values()) n += r.players.size; return n; };
 
 // ---------- соединения ----------
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 12288 }); // большие только рецепты обликов
 wss.on('connection', (ws, req) => {
   let me = null, busy = false;
   const ip = String(req.headers['x-forwarded-for'] || req.headers['cf-connecting-ip'] || req.socket.remoteAddress || '').split(',')[0].trim();
@@ -3266,7 +3272,7 @@ wss.on('connection', (ws, req) => {
   ws.on('message', raw => {
     if (stopping) return;
     let m; try { m = JSON.parse(raw); } catch { return; }
-    if (!m || typeof m.t !== 'string') return;
+    if (!m || typeof m.t !== 'string' || (raw.length > 2048 && (m.t !== 'ug' || !me))) return;
     if (m.t === 'worlds') return send(ws, { t: 'worlds', list: worldList() });
     if (m.t === 'join' && !me && !busy) {
       busy = true;
@@ -3275,6 +3281,7 @@ wss.on('connection', (ws, req) => {
         if (ws.readyState !== 1) return;
         if (r.err) return send(ws, { t: 'auth', err: r.err, relog: r.relog | 0, ban: r.ban | 0 });
         const acc = accounts[r.key], prof = loadProfile(acc.token);
+        if (m.sx === 'm' || m.sx === 'f') { prof.sx = m.sx; profDirty = true; }
         const prev = onlineAcc.get(r.key);
         if (prev && prev !== ws) { send(prev, { t: 'kick', text: 'В этот аккаунт вошли с другого устройства' }); try { prev.close(); } catch {} }
         onlineAcc.set(r.key, ws);
@@ -3328,7 +3335,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => {
   try {
     for (const r of rooms.values()) for (const p of r.players.values()) r.savePos(p);
     fs.writeFileSync(path.join(DATA, 'profiles.json'), JSON.stringify(profiles));
-    extras.flush();
+    extras.flush(); atelier.flush();
     fs.writeFileSync(path.join(DATA, 'accounts.json'), JSON.stringify(accounts));
     for (const r of rooms.values()) if (r.blocksDirty) fs.writeFileSync(path.join(DATA, `world-${r.seed}.json`), JSON.stringify(r.saveData()));
   } catch {}

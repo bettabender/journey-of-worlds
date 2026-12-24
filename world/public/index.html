@@ -629,6 +629,31 @@ body.tch #quest{max-width:190px;padding:5px 8px;gap:6px}body.tch #quest span b{f
 .sroll{display:grid;justify-items:center;gap:2px;padding:12px;border-radius:12px;background:#0a222c;border:2px solid var(--edge)}.sroll i{font-style:normal;font-size:50px;line-height:1.2}.sroll b{font-size:18px}.sroll small{color:#b9d0d6;font-size:13px}.sroll.r1{border-color:#7bd389}.sroll.r2{border-color:#5ba8ff;background:#0f2a4a}.sroll.r3{border-color:var(--sun);background:#4a3510}
 .bsea{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:7px 12px;border-radius:8px;background:#10303c}.bsea i{font-style:normal;text-align:center}.bsea span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bsea.me{outline:2px solid var(--sun)}
 @media (max-width:560px){#talkModal .card{gap:10px;padding:14px}#talkIc{font-size:34px}.bch{padding-left:24px}}
+/* Мастерская обликов */
+#shopModal #folkKind,#shopModal #folkSort,#shopModal #folkMine,#shopModal #folkNew,#shopModal #folkRep,#folkActs{display:none}#shopModal.folk :is(#folkKind,#folkSort,#folkMine,#folkNew,#folkRep:not([hidden])){display:block}#shopModal.folk :is(#slotFilter,#collections,#wearNow,#closetSex){display:none}
+#shopModal.folk .caseFilters :is(#folkKind,#folkSort){flex:0 1 auto}#shopModal.folk .caseFilters #folkNew{margin-left:auto;background:var(--sun);color:#38250b;border-color:var(--sun);font-weight:700}
+#shopModal.folk #folkActs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#folkActs button{padding:7px 11px;font-size:13px;background:#21414e;color:#e1f8fb;border:1px solid #47646f}#folkActs button[aria-pressed=true]{color:#ff9ab0;border-color:#ff9ab0}#folkActs small{color:#a7c3ca}#folkActs .field{width:88px;margin:0;padding:7px 9px}
+.stRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#folkMore{align-self:center;margin-top:8px;background:#21414e;color:#e1f8fb;border:1px solid #47646f;padding:8px 18px}#shopList .by{font-size:12px;color:#a7c3ca;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.fittingSide .sexRow{gap:5px}.fittingSide .sexRow button{padding:6px 4px;font-size:13px;background:#21414e;color:#e1f8fb;border:1px solid #47646f}.fittingSide .sexRow button[aria-pressed=true]{color:#102d32;background:var(--aqua)}
+#studio{z-index:20}body.studio>*:not(canvas,script,style,#studio,#toast,#connectionLost,#xModal){visibility:hidden!important}body.studio #toast{z-index:22}
+body.studio #studio{background:none;padding:0;display:grid;place-items:stretch;overflow:hidden;grid-template:52px minmax(0,1fr)/minmax(0,1fr) min(430px,46vw);touch-action:none}
+.stBar{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 12px;background:#0a202b;border-bottom:1px solid #2c4f5b}.stBar b{font-size:18px;color:var(--sun)}.stBar .gap{flex:1}
+#studio .ico{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:40px;height:40px;padding:0 8px;background:#1b3c48;color:#e8f8fa;border:1px solid #365965}#studio .ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}#studio .ico:hover{background:#2a5563}#studio .ico:disabled{opacity:.4}
+.stStage{position:relative;touch-action:none;cursor:grab}.stView{position:absolute;right:12px;top:12px;display:grid;gap:6px;cursor:default}.stFoot{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;cursor:default;pointer-events:none}.stFoot>*{pointer-events:auto}
+.stSeg{display:flex;gap:3px;padding:3px;border-radius:10px;background:#071c25}.stSeg.wrap{flex-wrap:wrap}#studio .stSeg button:disabled{opacity:.45}.stSeg[hidden],.stSell[hidden]{display:none}#studio .stSeg button{flex:1 1 auto;padding:7px 11px;min-height:34px;background:none;color:#c5dbe0;font-size:14px;border:0;white-space:nowrap}#studio .stSeg button:hover{background:#1b3c48}#studio .stSeg button[aria-pressed=true]{background:var(--aqua);color:#0d2b31}
+.stSide{display:flex;flex-direction:column;min-height:0;background:#0d252f;border-left:1px solid #2c4f5b}.stTabs{display:flex;flex-wrap:wrap;gap:4px;padding:10px 12px 8px;border-bottom:1px solid #223f4a}#studio .stTabs button{flex:1 1 auto;padding:8px 10px;min-height:38px;font-size:14px;background:#163642;color:#d6eaee;border:1px solid transparent}#studio .stTabs button[aria-pressed=true]{background:var(--aqua);color:#0d2b31}#studio .stTabs .pt{border-color:var(--sun);color:var(--sun)}#studio .stTabs .pt[aria-pressed=true]{background:var(--sun);color:#38250b}
+.stBody{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;scrollbar-color:#4b827f transparent;touch-action:pan-y;text-align:left}.stBody>*{flex:none}.stBody h3{margin:6px 0 0;font-size:15px;text-align:left}
+.stActs{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-top:1px solid #223f4a}.stActs small{color:#b9d0d6;font-size:13px}#studio .stActs .primary{min-height:44px;padding:9px 28px}
+.stChips{display:flex;flex-wrap:wrap;gap:6px}#studio .stChips button{display:flex;align-items:center;gap:7px;padding:5px 11px 5px 6px;min-height:36px;font-size:14px;background:#163642;color:#d6eaee;border:1px solid #2c4f5b}.stChips i{width:24px;height:24px;border-radius:6px;border:1px solid #ffffff55}#studio .stChips button[aria-pressed=true]{border-color:var(--sun);color:#fff}
+.stPal{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}#studio .stPal button{aspect-ratio:1;min-height:0;padding:0;border:1px solid #ffffff2e;border-radius:6px}#studio .stPal button[aria-pressed=true]{outline:3px solid #fff;outline-offset:-1px;z-index:1}.stOwn{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:13px;color:#b9d0d6}.stOwn input{width:52px;height:30px;padding:2px;background:#071c25;border:1px solid #42616a;border-radius:6px}
+.stOpts,.stKinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}#studio :is(.stOpts,.stKinds) button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px;background:#163642;color:#e6f5f7;border:1px solid #2c4f5b;font-weight:500}#studio :is(.stOpts,.stKinds) button:hover{background:#21505e}#studio .stOpts button[aria-pressed=true]{border-color:var(--sun);box-shadow:inset 0 0 0 1px var(--sun);background:#443b2b}
+.stOpts i,.stKinds i{display:grid;grid-template-rows:100%;overflow:hidden;place-items:center;width:100%;height:70px;border-radius:5px;background:radial-gradient(ellipse at 50% 70%,#477070,#122b36)}#studio :is(.stOpts,.stKinds) canvas{width:auto;height:100%;max-width:100%;position:static;object-fit:contain;pointer-events:none}.stOpts b,.stKinds b{font-size:12px;line-height:1.2;font-weight:600;text-align:center}
+.stTools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#studio .stTools button{width:auto;font-size:14px}#studio :is(.stTools,.stStamps) button[aria-pressed=true]{background:var(--aqua);color:#0d2b31}.stHint{margin:0;color:#b9d0d6;font-size:14px}
+.stStamps{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}#studio .stStamps button{aspect-ratio:1;min-height:0;padding:3px;background:#1b3c48;border:1px solid #365965}#studio .stStamps canvas{width:100%;height:100%;position:static;image-rendering:pixelated}#studio .stStamps button[aria-pressed=true] canvas{filter:invert(.85)}
+#studio .card.stHome{width:min(860px,100%);max-width:100%;max-height:94dvh;overflow:auto;padding:18px 20px 22px;display:flex;flex-direction:column;gap:10px;text-align:left}.stHome>*{flex:none}.stHome h2{margin:0}.stHome h3{margin:8px 0 0;font-size:16px;text-align:left}.stHome .caseHead .ico{margin-left:auto}.stLead{margin:0;max-width:66ch;color:#cfe2e5}.stHome .primary{align-self:flex-start}.stHome .stKinds{grid-template-columns:repeat(6,1fr)}.stHome .stKinds i{height:104px}.stHome .stKinds b{font-size:13px}
+.stDone{position:fixed;inset:0;display:grid;place-items:center;background:#04131dc2;padding:14px;z-index:2;touch-action:pan-y}.stDone .card{width:min(440px,100%);display:grid;gap:9px;text-align:left;padding:18px 20px}.stDone h2{margin:0}.stDone label{font-size:13px;color:#b9d3d9}.stDone .field{margin:0}.stSell{display:grid;gap:7px}.stGet{margin:0;color:#8ae8c8;font-weight:600}.stErr{margin:0;color:#ffa794;font-weight:600}.stErr:empty{display:none}.stDone .stRow{justify-content:flex-end;margin-top:6px}
+@media (max-width:760px),(max-aspect-ratio:1/1){body.studio #studio{grid-template:46px minmax(0,1fr) minmax(0,1.05fr)/minmax(0,1fr)}.stSide{border-left:0;border-top:1px solid #2c4f5b}.stBar{padding:0 8px;gap:5px}.stBar .ico span{display:none}.stBar b{font-size:15px}.stTabs{flex-wrap:nowrap;overflow-x:auto;padding:6px 8px;scrollbar-width:none}#studio .stTabs button{flex:0 0 auto}.stBody{padding:8px;gap:8px}.stActs{padding:6px 10px}.stFoot{bottom:6px;left:4px;right:4px;gap:4px}#studio .stFoot .stSeg button{padding:4px 7px;font-size:12px;min-height:30px}.stView{top:6px;right:6px}#studio .stView .ico{min-width:36px;height:36px}.stOpts{grid-template-columns:repeat(4,1fr)}.stHome .stKinds{grid-template-columns:repeat(3,1fr)}.stHome .stKinds i{height:84px}#studio .card.stHome{padding:12px}#shopModal.folk .caseFilters #folkNew{margin-left:0}#folkActs{grid-column:1/-1}}
+@media (max-height:520px) and (min-aspect-ratio:1/1){body.studio #studio{grid-template:42px minmax(0,1fr)/minmax(0,1fr) minmax(300px,48vw)}#studio .ico{height:34px;min-width:34px}.stActs{padding:5px 10px}.stTabs{padding:5px 8px}.stBody{padding:8px}#studio .stActs .primary{min-height:36px;padding:6px 20px}.stFoot .stSeg button{padding:4px 7px!important;font-size:12px!important}.stView{grid-template-columns:1fr 1fr}}
 .xhint{margin:0;text-align:left;font-size:13px;color:#a7c3ca}
 .xrow{display:flex;align-items:center;gap:10px;background:#10303c;border:1px solid #2c4f5b;border-radius:8px;padding:8px 12px}
 .xrow>i{font-style:normal;font-size:22px;width:28px;text-align:center}.xrow>div{flex:1;min-width:0;display:grid;gap:3px;text-align:left}.xrow small{color:#a7c3ca;font-size:12px}.xrow strong{color:var(--sun);white-space:nowrap}
@@ -943,6 +968,7 @@ body.tch #emoList kbd{display:none}
 #join #who[hidden]{display:none}#join #who span{grid-column:1/-1}#join #who b{font-size:25px;line-height:1.2;color:#fff;overflow:hidden;text-overflow:ellipsis}
 #softGpu{margin-top:14px;padding:11px 14px;border-radius:10px;background:#4a3512;color:#ffe9bd;font-size:13.5px;line-height:1.45}#softGpu[hidden]{display:none}#softGpu b{display:block;color:#ffd166;font-size:14.5px;margin-bottom:2px}
 #join #logoutBtn{color:var(--aqua);font-size:13px;font-weight:600;min-height:32px;padding:4px 0 4px 12px;background:none;text-decoration:none}#join #logoutBtn:hover{text-decoration:underline}
+.sexRow{display:grid;grid-template-columns:1fr 1fr;gap:6px}#join .sexRow button{min-height:40px;padding:6px 8px;border-radius:10px;background:#071c25;color:#e8f3f4;border:1px solid transparent;font-weight:600}#join .sexRow button:hover{background:#24505d}#join .sexRow button[aria-pressed=true]{background:#1f5561;border-color:var(--aqua);color:#fff}.sexRow.miss button{border-color:#ff8f7a!important}
 #jLook{display:grid;grid-template-columns:118px minmax(0,1fr);gap:16px;align-items:center;margin-top:16px;padding-top:4px;border-top:1px solid #ffffff1f}
 #jDoll{width:118px;height:150px;object-fit:cover}#jDoll.hop{animation:jhop .34s ease-out}
 @keyframes jhop{40%{transform:translateY(-9px) scale(1.03,.98)}}
@@ -1003,6 +1029,7 @@ body.tch #emoList kbd{display:none}
    <div id="jLook">
     <canvas id="jDoll" width="320" height="320" role="img" aria-label="Твой герой"></canvas>
     <div>
+     <span class="jl" id="sexL">Кто ты?</span><div class="sexRow" id="jSex" role="group" aria-labelledby="sexL"><button type="button" data-v="m" aria-pressed="false">Парень</button><button type="button" data-v="f" aria-pressed="false">Девушка</button></div>
      <span class="jl">Цвет</span><div class="pick" id="colors"></div>
      <span class="jl">Шапка</span><div id="hatBox"><button type="button" data-d="-1" aria-label="Предыдущая шапка">‹</button><div id="hats" aria-live="polite"></div><button type="button" data-d="1" aria-label="Следующая шапка">›</button></div>
     </div>
@@ -1147,10 +1174,11 @@ body.tch #emoList kbd{display:none}
 <div id="shopModal" class="modal" hidden><div class="card wide">
   <div class="caseHead"><h2>Гардероб</h2><button id="bagLink" type="button">Карман</button><span class="wallet"><b id="shopGems">0</b> ✦</span><button class="ghost close" type="button" aria-label="Закрыть">×</button></div>
   <div class="caseFilters">
-    <button id="skinTab" type="button">Скины</button><button id="wearTab" type="button">Одежда</button>
+    <button id="skinTab" type="button">Скины</button><button id="wearTab" type="button">Одежда</button><button id="folkTab" type="button">От игроков</button>
     <input id="shopFind" type="search" maxlength="60" placeholder="Поиск в гардеробе" aria-label="Поиск в гардеробе">
     <select id="slotFilter" aria-label="Место на теле"><option value="">Все места</option></select>
     <div class="caseTabs" id="collections"><button type="button" id="newOnly">Новинки</button><button type="button" id="ownedOnly">Мои</button></div>
+    <select id="folkKind" aria-label="Что искать"><option value="">Всё</option></select><select id="folkSort" aria-label="Порядок"><option value="hot">Популярное</option><option value="new">Новое</option><option value="like">По отметкам ♥</option><option value="low">Сначала дешёвые</option></select><button type="button" id="folkRep" hidden>Жалобы</button><button type="button" id="folkMine">Мои работы</button><button type="button" id="folkNew">Создать своё</button>
   </div>
   <div class="fittingLayout">
     <div class="fittingSide">
@@ -1158,11 +1186,15 @@ body.tch #emoList kbd{display:none}
         <div class="turns"><button id="turnL" type="button" aria-label="Повернуть влево">‹</button><button id="turnR" type="button" aria-label="Повернуть вправо">›</button></div>
       </div>
       <b id="fitName"></b><span id="fitInfo" aria-live="polite"></span><button id="wearAction" type="button"></button>
+      <div id="folkActs"></div>
+      <div class="sexRow" id="closetSex" role="group" aria-label="Фигура"><button type="button" data-v="m">Парень</button><button type="button" data-v="f">Девушка</button></div>
       <div id="wearNow" aria-label="Надето"></div>
     </div>
-    <div class="fittingList"><div class="list" id="shopList"></div><p id="shopEmpty" hidden>Здесь пока нет покупок</p></div>
+    <div class="fittingList"><div class="list" id="shopList"></div><p id="shopEmpty" hidden>Здесь пока нет покупок</p><button type="button" id="folkMore" hidden>Показать ещё</button></div>
   </div>
 </div></div>
+
+<div id="studio" class="modal" hidden></div>
 
 <div id="mapModal" class="modal" hidden><div class="mapfull">
   <div id="mapWrap"><canvas id="mapCv" width="600" height="600"></canvas><div id="mapPop" hidden></div></div>
@@ -1250,6 +1282,9 @@ body.tch #emoList kbd{display:none}
 <script src="/trees.js"></script>
 <script src="/moves.js"></script>
 <script src="/heroes.js"></script>
+<script src="/looks.js"></script>
+<script src="/craft.js"></script>
+<script src="/studio.js"></script>
 <script src="/game.js"></script>
 </body>
 </html>
