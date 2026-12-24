@@ -7072,6 +7072,10 @@ const SET = { sens: 1, fov: 60, amb: 1, inv: false, names: true, shake: true, mi
 try { Object.assign(SET, JSON.parse(localStorage.getItem('isle-set') || '{}')); } catch (e) {}
 function saveSet() { try { localStorage.setItem('isle-set', JSON.stringify(SET)); } catch (e) {} applySet(); }
 let fpsN = 0, fpsT = 0;
+// Браузер рисует процессором: ускорение выключено или видеопроцесс упал (например, обновился драйвер). Игра тут бессильна, поэтому говорим прямо.
+const softGpu = () => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return /basic render|swiftshader|llvmpipe|softpipe|software/i.test(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''); } catch (e) { return false; } };
+$('softGpu').hidden = !softGpu();
+renderer.domElement.addEventListener('webglcontextrestored', () => { const soft = softGpu(); $('softGpu').hidden = !soft; if (soft && joined) toast('Видеокарта отключилась, игра будет тормозить. Полностью закрой браузер и открой снова'); });
 function applySet() {
   $('mini').style.display = SET.mini ? '' : 'none';
   let fb = $('fpsBox'); if (SET.fps && !fb) { fb = document.createElement('div'); fb.id = 'fpsBox'; document.body.append(fb); } if (!SET.fps && fb) fb.remove();
@@ -10047,7 +10051,7 @@ function frame(now) {
     if (me.tag) me.tag.visible = !fp && !ridingMob?.veh && camera.position.distanceToSquared(p) > 16;
     // тряска: торнадо рядом, землетрясение
     shake = 0;
-    if (SET.fps) { fpsN++; fpsT += dt; if (fpsT > .5) { const fb = $('fpsBox'); if (fb) fb.textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = 0; fpsT = 0; } }
+    if (SET.fps) { const s = now - fpsT; if (s > 5000) { fpsN = 0; fpsT = now; } else { fpsN++; if (s > 500) { const fb = $('fpsBox'); if (fb) fb.textContent = Math.round(fpsN * 1000 / s) + ' FPS'; fpsN = 0; fpsT = now; } } } // по часам, а не по dt: тот обрезан на 50 мс, и счётчик не показывал меньше 20
     for (const t of tors.values()) { const d = Math.hypot(t.g.position.x - p.x, t.g.position.z - p.z); if (d < 30) shake = Math.max(shake, .25 * (1 - d / 30)); }
     if (quakeC && now < quakeEnd) { const d = Math.hypot(quakeC.x - p.x, quakeC.z - p.z); if (d < quakeC.r) { shake = Math.max(shake, .45 * (1 - d / quakeC.r) * Math.min(1, (quakeEnd - now) / 1500)); if (Math.random() < dt * 6) { const a = Math.random() * 6.28, r = 2 + Math.random() * 8; burst(p.x + Math.cos(a) * r, W.ground(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r) + .2, p.z + Math.sin(a) * r, { kind: 'g', ch: '•', colors: ['#a08a70', '#c8b8a0'], n: 6, sp: 1.5, up: 2.5, g: 8, life: .8, size: .35 }); } } }
     if (bumpT > 0) { bumpT -= dt; shake = Math.max(shake, bumpT * .5); }

@@ -941,6 +941,7 @@ body.tch #emoList kbd{display:none}
 #join #authHint{display:block;margin-top:8px;font-size:12.5px;line-height:1.45;color:#b9d3d9}#join #authHint:empty{display:none}
 #join #who{display:grid;grid-template-columns:1fr auto;align-items:end;background:none;padding:0;color:#b9d3d9;font-size:14px}
 #join #who[hidden]{display:none}#join #who span{grid-column:1/-1}#join #who b{font-size:25px;line-height:1.2;color:#fff;overflow:hidden;text-overflow:ellipsis}
+#softGpu{margin-top:14px;padding:11px 14px;border-radius:10px;background:#4a3512;color:#ffe9bd;font-size:13.5px;line-height:1.45}#softGpu[hidden]{display:none}#softGpu b{display:block;color:#ffd166;font-size:14.5px;margin-bottom:2px}
 #join #logoutBtn{color:var(--aqua);font-size:13px;font-weight:600;min-height:32px;padding:4px 0 4px 12px;background:none;text-decoration:none}#join #logoutBtn:hover{text-decoration:underline}
 #jLook{display:grid;grid-template-columns:118px minmax(0,1fr);gap:16px;align-items:center;margin-top:16px;padding-top:4px;border-top:1px solid #ffffff1f}
 #jDoll{width:118px;height:150px;object-fit:cover}#jDoll.hop{animation:jhop .34s ease-out}
@@ -1007,6 +1008,7 @@ body.tch #emoList kbd{display:none}
     </div>
    </div>
    <div id="dest"></div>
+   <div id="softGpu" role="note" hidden><b>Игра работает без видеокарты и будет тормозить</b><span>Полностью закрой браузер и открой снова. Если не помогло, включи в его настройках «аппаратное ускорение».</span></div>
    <button id="go" class="primary" type="submit">Войти в мир</button>
    <div id="status" role="status"></div>
   </form>
