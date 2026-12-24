@@ -93,8 +93,8 @@
     // пояс по форме тела
     hoop(c, P, y, h, off = .015, n = 16) { const r = (Y, o) => { const a = P.row(Y); return [Y, a[1] + o, a[2] + o, a[3] || 0]; }; return this.loft(c, [r(y - h / 2, -.01), r(y - h / 2, off), r(y + h / 2, off), r(y + h / 2, -.01)], { n, q: P.q, cap: 0 }); }
     // распахнутая куртка: от угла gap спереди вокруг спины; flare — насколько расходится полами
-    vest(c, P, { y0 = .42, y1 = 1.12, gap = .5, gap1 = gap, off = .035, flare = .05, n = 14, trim = 0 } = {}) {
-      const ys = [y0, ...P.rows.map(r => r[0]).filter(y => y > y0 + .04 && y < y1 - .03), y1], pos = [], cols = [], f = (j, i) => { const y = ys[j], u = (y - y0) / (y1 - y0), g = lerp(gap, gap1, u), t = lerp(g, PI * 2 - g, i / n); const Y = max(y, .5), p = P.at(t, Y, off + flare * max(0, 1 - u * 2.2)); p[1] = y; return p; };
+    vest(c, P, { y0 = .42, y1 = 1.12, gap = .5, gap1 = gap, off = .035, flare = .05, n = 14, trim = 0, low = .5 } = {}) {
+      const ys = [y0, ...P.rows.map(r => r[0]).filter(y => y > y0 + .04 && y < y1 - .03), y1], pos = [], cols = [], f = (j, i) => { const y = ys[j], u = (y - y0) / (y1 - y0), g = lerp(gap, gap1, u), t = lerp(g, PI * 2 - g, i / n); const Y = max(y, low), p = P.at(t, Y, off + flare * max(0, 1 - u * 2.2)); p[1] = y; return p; };
       for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < n; i++) { const a = f(j, i), b = f(j, i + 1), e = f(j + 1, i), g = f(j + 1, i + 1), k = trim && (i === 0 || i === n - 1) ? trim : c; pos.push(...a, ...b, ...g, ...a, ...g, ...e); cols.push(k, k); }
       return this.add(pos, cols, 0, 0, 0, true);
     }
@@ -216,17 +216,36 @@
     angry(k, d) { k.flat('B', [[-.07, -.035], [.02, -.045], [.075, .0], [.075, .05], [-.07, -.0]].map(([x, y]) => [x * d, y]), -.006, .012); },
     star(k, d) { disc(k, 'B', 0, 0, 0, .06, .088); disc(k, WHITE, .018, .034, .004, .022, .026, 8); for (const r of [0, PI / 2]) { const q = k.box(WHITE, -.018, -.028, .004, .034, .007, .002); q.rotation.z = r; } },
   };
+  Object.assign(EYES, {
+    snake(k, d) { disc(k, 'B', 0, 0, 0, .078, .092); disc(k, 0x14101c, 0, 0, .003, .02, .08, 8); disc(k, WHITE, .024, .038, .005, .016, .018, 8); },
+    love(k, d) { for (const x of [-1, 1]) disc(k, 'B', x * .034, .03, 0, .044, .044, 10); k.flat('B', [[-.074, .016], [.074, .016], [0, -.085]], -.004, .004); disc(k, WHITE, .034, .045, .004, .014, .015, 6); },
+    sleepy(k, d) { disc(k, 'B', 0, -.025, 0, .066, .06); disc(k, WHITE, .02, -.008, .004, .02, .018, 8); k.box(0x1a1020, 0, .024, .004, .16, .02, .006); },
+    cross(k, d) { for (const r of [PI / 4, -PI / 4]) k.box('B', 0, 0, 0, .15, .034, .01).rotation.z = r; },
+    button(k, d) { disc(k, 'B', 0, 0, 0, .082, .082, 16); disc(k, 'B+.3', 0, 0, .002, .06, .06, 14); for (const x of [-1, 1]) for (const y of [-1, 1]) disc(k, 0x14101c, x * .02, y * .02, .005, .011, .011, 6); },
+    joy(k, d) { k.tube('B', [-1, -.6, 0, .6, 1].map(u => [u * .072, .05 - u * u * .07, 0]), [.012, .018, .02, .018, .012], 5); },
+  });
   const lashes = (k, d, r0, c = 0x1a1020) => { for (const [x, y, r] of [[.066, .068, .9], [.082, .034, 1.25]]) { const q = disc(k, c, d * x * r0, y * r0, .009, .03, .0095, 5); q.rotation.z = d * (1.35 - r * .75); } };
   EYES.bigf = (k, d) => { EYES.big(k, d); lashes(k, d, 1.3); }; EYES.ovalf = (k, d) => { EYES.oval(k, d); lashes(k, d, 1.02, 'B'); }; EYES.starf = (k, d) => { EYES.star(k, d); lashes(k, d, 1, 'B'); };
-  function cookEyes(st, x, yaw, rim) { const k = new Kit(), I = []; both(d => { const e = new Kit(); if (rim) disc(e, rim, 0, 0, -.004, .076, .11); EYES[st](e, d); const g = new T.Matrix4().makeRotationY(d * yaw).setPosition(d * x, 0, 0); for (const o of e.items) { o.updateMatrix(); o.matrix.premultiply(g); o.updateMatrix = () => {}; I.push(o); } }); const g = bake(I); g.keep = true; return g; }
+  EYES.snakef = (k, d) => { EYES.snake(k, d); lashes(k, d, 1.15); }; EYES.sleepyf = (k, d) => { EYES.sleepy(k, d); lashes(k, d, .9); };
+  function cookEyes(st, x, yaw, rim, size = 1, tilt = 0) { const k = new Kit(), I = []; both(d => { const e = new Kit(); if (rim) disc(e, rim, 0, 0, -.004, .076, .11); EYES[st](e, d); const g = new T.Matrix4().makeRotationY(d * yaw).multiply(new T.Matrix4().makeRotationZ(d * tilt)).scale(new V3(size, size, 1)).setPosition(d * x, 0, 0); for (const o of e.items) { o.updateMatrix(); o.matrix.premultiply(g); o.updateMatrix = () => {}; I.push(o); } }); const g = bake(I); g.keep = true; return g; }
   const one = f => { const k = new Kit(); f(k); return bake(k.items); };
   const FACE = {
     smile: one(k => k.tube(DARK, [-1, -.72, -.36, 0, .36, .72, 1].map(u => [u * .068, u * u * .038 - .06, -u * u * .006]), [.005, .0095, .012, .013, .012, .0095, .005], 5)),
     open: one(k => { disc(k, 0x6a1c34, 0, 0, 0, .058, .05, 14); disc(k, 0xff7a92, 0, -.024, .003, .034, .022, 10); k.box(WHITE, 0, .034, .003, .062, .014, .002); }),
     cat: one(k => both(d => k.tube(DARK, [0, .33, .66, 1].map(u => [d * u * .06, -.028 * sin(u * PI) - .03, 0]), [.009, .011, .01, .005], 5))),
   };
+  const arcM = (k, w, h, c = DARK, r = 1) => k.tube(c, [-1, -.72, -.36, 0, .36, .72, 1].map(u => [u * w, u * u * h - .06, 0]), [.005, .0095, .012, .013, .012, .0095, .005].map(q => q * r), 5);
+  Object.assign(FACE, {
+    grin: one(k => { k.flat(0x6a1c34, [[-.075, -.02], [.075, -.02], [.055, -.075], [0, -.096], [-.055, -.075]], -.004, .008); k.box(WHITE, 0, -.029, .005, .12, .016, .003); disc(k, 0xff7a92, 0, -.078, .006, .032, .014, 8); }),
+    fang: one(k => { arcM(k, .072, .036); both(d => { k.cone(WHITE, d * .038, -.07, .006, .013, .036).rotation.x = PI; }); }),
+    tongue: one(k => { arcM(k, .07, .036); k.rbox(0xff6f8c, .02, -.085, .004, .045, .056, .014, .006); k.box(0xd84a6c, .02, -.08, .013, .005, .038, .002); }),
+    frown: one(k => k.tube(DARK, [-1, -.6, 0, .6, 1].map(u => [u * .06, -u * u * .034 - .025, 0]), [.005, .011, .013, .011, .005], 5)),
+    smirk: one(k => k.tube(DARK, [[-.05, -.052, 0], [-.01, -.056, 0], [.035, -.046, 0], [.07, -.018, 0]], [.006, .012, .012, .005], 5)),
+    teeth: one(k => { k.rbox(DARK, 0, -.048, 0, .16, .066, .012, .012); k.rbox(WHITE, 0, -.048, .004, .142, .05, .012, .01); for (const x of [-.036, 0, .036]) k.box(DARK, x, -.048, .012, .005, .05, .002); k.box(DARK, 0, -.048, .012, .142, .005, .002); }),
+    wow: one(k => { disc(k, DARK, 0, -.05, 0, .034, .044, 14); disc(k, 0x8a2440, 0, -.056, .003, .023, .03, 12); }),
+  });
   FACE.smile.mouth = FACE.cat.mouth = 1;
-  const brow = (c, w = .09, h = .02, arc = .012) => k => k.tube(c, [-1, -.35, .35, 1].map(u => [u * w / 2, -u * u * arc, 0]), [h * .3, h * .55, h * .55, h * .3], 5);
+  const brow = (c, w = .09, h = .02, arc = .012, tilt = 0) => k => k.tube(c, [-1, -.35, .35, 1].map(u => [u * w / 2, u * tilt - u * u * arc, 0]), [h * .3, h * .55, h * .55, h * .3], 5);
 
   // ---------- голова ----------
   const BLUSH = 0xff93a4;
@@ -693,15 +712,15 @@
   function drop(s) { for (const x of ['', 'm', 'f']) { const R = ready.get(s + x); if (!R) continue; ready.delete(s + x); const go = v => { if (!v || typeof v !== 'object') return; if (v.isBufferGeometry) { if (v.attributes.position) v.dispose(); v.cut?.forEach(go); } else if (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype) Object.values(v).forEach(go); }; for (const k of ['eyes', 'head', 'body', 'bare', 'arm', 'leg', 'arm0', 'leg0', 'hair', 'long', 'bow', 'top', 'face', 'back', 'x']) go(R[k]); if (R.brow) go(R.brow.geo); } }
   function build(s, sx) {
     let S = SK[s], R; const nm = S.build || 'kid', fem = sx === 'f' && !S.beast && S.own !== 1 && !S.P && FEM[nm];
-    if (sx === 'f') S = { ...S, eyes: S.eyes === undefined || S.eyes === 'dot' ? 'girl' : { big: 'bigf', oval: 'ovalf', star: 'starf' }[S.eyes] || S.eyes, ...(BEARDS.has(s) && !S.mouth ? { mouth: {} } : {}) };
+    if (sx === 'f') S = { ...S, eyes: S.eyes === undefined || S.eyes === 'dot' ? 'girl' : { big: 'bigf', oval: 'ovalf', star: 'starf', snake: 'snakef', sleepy: 'sleepyf' }[S.eyes] || S.eyes, ...(BEARDS.has(s) && !S.mouth ? { mouth: {} } : {}) };
     else if (sx === 'm' && S.eyes === 'girl' && !S.custom) S = { ...S, eyes: 'dot' };
-    const B = fem || BUILDS[nm], P = S.P || B.P, H = skullProf(S.H);
-    const eye = { x: .145, y: .025, ...(S.eye || {}) }, st = S.eyes === undefined ? 'dot' : S.eyes, ez = eye.z ?? H.z(eye.x, eye.y, 0) + .012, yaw = eye.yaw ?? min(.5, Math.atan2(H.z(eye.x - .03, eye.y) - H.z(eye.x + .03, eye.y), .06));
+    const B0 = fem || BUILDS[nm], B = S.mold ? S.mold(B0) : B0, P = S.P || B.P, H = skullProf(S.H);
+    const eye = { x: .145, y: .025, ...(S.eye || {}) }, st = S.eyes === undefined ? 'dot' : S.eyes, ez = eye.z ?? H.z(eye.x, eye.y, 0) + .012 + max(0, (eye.s || 1) - 1) * .035, yaw = eye.yaw ?? min(.5, Math.atan2(H.z(eye.x - .03, eye.y) - H.z(eye.x + .03, eye.y), .06));
     const human = !S.beast, plain = human ? (k => bareArm(k, B.arm, S.skin || 'L')) : k => beastArm(k, { s: B.arm, fur: S.fur || 'B', end: S.end || S.fur || 'B' });
     const arm = S.arm || (human ? k => humanArm(k, { s: B.arm }) : plain), pleg = human ? k => humanLeg(k, { s: B.leg }) : k => beastLeg(k, { s: B.leg, fur: S.fur || 'B', end: S.end || S.fur || 'B' }), leg = S.leg || pleg;
     const wrapL = f => (k, n, m, d) => f(k, d, n, m);
     const plug = k => { if (S.own === 1) return; const a = P.row(1.2); k.loft(S.skin || (human ? 'L' : S.fur || 'B'), [[1.19, a[1] - .004, a[2] - .004], [1.236, a[1] - .008, a[2] - .008]], { n: 12, cap: 2 }); }; // шея закрыта сверху: видно от первого лица
-    R = { s, S, B, P, H, human, eyes: st ? cookEyes(st, eye.x, yaw, S.rim) : null, eye: { ...eye, z: ez },
+    R = { s, S, B, P, H, human, eyes: st ? cookEyes(st, eye.x, yaw, S.rim, eye.s, eye.r) : null, eye: { ...eye, z: ez },
       head: cook((k, n, m) => S.head(k, H, n, m)), body: cook((k, n, m) => { S.body(k, P, n, m); plug(k); }), bare: S.keep ? null : cook(k => { hips(k, P, S.hip || (human ? 'D' : S.fur || 'B'), .6); neckOf(k, P, S.skin || (human ? 'L' : S.fur || 'B')); if (S.base) S.base(k, P); plug(k); }) }; R.bare = R.bare || R.body;
     const pair = (f, J) => { const L = cookLimb(wrapL(f), -1, J); return f.length > 1 ? { [-1]: L, 1: cookLimb(wrapL(f), 1, J) } : { [-1]: L, 1: L }; };
     R.arm = pair(arm, ELB); R.leg = pair(leg, KNEE); R.arm0 = S.arm && S.own !== 1 ? pair(plain, ELB) : R.arm; R.leg0 = S.leg && !S.own ? pair(pleg, KNEE) : R.leg;
@@ -712,7 +731,7 @@
     const mw = P.rows.reduce((q, r) => max(q, r[1]), 0), md = P.rows.reduce((q, r) => max(q, r[2]), 0);
     R.mouth = S.mouth === undefined ? {} : S.mouth; if (R.mouth) { const y = R.mouth.y ?? -.105; R.mouth = { y, z: H.z(0, y) + .008, s: 1, k: 'smile', ...R.mouth }; }
     R.brow = S.brow ? { c: 0, y: eye.y + .125, z: 0, ...(typeof S.brow === 'object' ? S.brow : { c: S.brow }) } : null;
-    if (R.brow) { R.brow.x = eye.x; R.brow.z = H.z(eye.x, R.brow.y) + .012; R.brow.geo = cook(brow(R.brow.c, R.brow.w, R.brow.h, R.brow.arc)).b; }
+    if (R.brow) { R.brow.x = eye.x; R.brow.z = H.z(eye.x, R.brow.y) + .012; R.brow.geo = cook(brow(R.brow.c, R.brow.w, R.brow.h, R.brow.arc, R.brow.tilt)).b; }
     // мерки для одежды: голова с волосами, лицо, туловище, толщина рук и ног
     const f = S.fit || {}; R.fit = { rx: H.rx + .02, ry: H.ry + .02, rz: H.rz + .02, face: ez, wide: mw, deep: md, back: md, hx: B.hx, lx: B.lx, as: B.arm, ls: B.leg, cube: !!B.cube, blob: false, nose: H.z(0, -.05), top: H.ry, ...f };
     return R;
@@ -730,7 +749,7 @@
     set(a.hairG, R.hair, { hair: 1 }); set(a.hairG, R.long, { fc: 1 }); set(a.hairG, R.bow, { top: 1 }); set(a.hairG, R.top, { top: 1 }); set(a.hairG, R.face, { fc: 1 }); set(a.skinG, R.back, { bk: 1 }, 0, -.4);
     a.eyes.visible = !!R.eyes; if (R.eyes) a.eyes.children[0].geometry = R.eyes; a.eyes.position.set(0, R.eye.y, R.eye.z); a.eyes.scale.set(1, 1, 1);
     const m = R.mouth; a.faceOn = !!m; if (m) { a.mouthG.position.set(0, m.y + .115 * m.s, m.z); a.mouthG.scale.setScalar(m.s); a.smile.geometry = FACE[m.k]; }
-    a.brows.forEach((b, i) => { b.visible = !!R.brow; if (R.brow) { const d = i ? 1 : -1; b.geometry = R.brow.geo; b.position.set(d * R.brow.x, R.brow.y, R.brow.z); b.rotation.y = d * .3; } }); a.browY = R.brow ? R.brow.y : 0;
+    a.brows.forEach((b, i) => { b.visible = !!R.brow; if (R.brow) { const d = i ? 1 : -1; b.geometry = R.brow.geo; b.position.set(d * R.brow.x, R.brow.y, R.brow.z); b.rotation.y = d * .3; b.scale.x = R.brow.tilt ? d : 1; } }); a.browY = R.brow ? R.brow.y : 0;
     a.float = S.float ? 1 : 0; limbs(a, false, false);
     let nx = 0; const parts = (p, f, d, tag) => { const G = (R.x || (R.x = []))[nx] || (R.x[nx] = cook(f, d)); nx++; set(p, G, tag); };
     if (S.extra) S.extra(a, { ...M, put, R,

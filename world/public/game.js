@@ -2496,7 +2496,7 @@ function fitBody(a, roleHat) {
   a.toolG.position.set(blob ? -.16 : 0, blob ? -.3 : -.5, blob ? .16 : .04); // предмет в кисти; у скинов без рук — прижат к боку
   const own = R.top || R.S.nohat, hatsOn = !own && !(has('head') || a.worn.includes(8)), cap = roleHat || HATCAP.has(a.hatK), k = cube ? 1.24 : 1;
   a.hatG.position.set(0, ry - .04, 0); a.hatG.scale.set(rx / .34 * k, 1, rz / .34 * k); a.hatG.visible = !roleHat && hatsOn;
-  const capOn = a.worn.some(k => CAPS.has(k)) || (hatsOn && (roleHat || a.hatG.children.length > 0) && cap);
+  const capOn = a.worn.some(k => CAPS.has(k) || ACC[k].r?.k === 'head' && ![4, 5, 13].includes(ACC[k].r.m)) || (hatsOn && (roleHat || a.hatG.children.length > 0) && cap);
   for (const o of a.hairG.children) o.visible = o.userData.hair ? !capOn : o.userData.top ? !has('head') : !(has('face') && R.S.mask);
   const mount = a.roleHead = new THREE.Group(); a.hd.add(mount); mount.position.set(0, ry - .34 + (cube ? .05 : 0), 0); mount.scale.set(rx / .34 * k, 1, rz / .34 * k); mount.visible = hatsOn;
   if (blob) for (const m of a.roleG.children) if (m.position.y <= 1.4) m.position.y *= .61;
