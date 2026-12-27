@@ -151,7 +151,7 @@ if (renderer.capabilities.isWebGL2) {
   for (const k of ['SpriteMaterial', 'PointsMaterial']) { const M = THREE[k]; THREE[k] = class extends M { constructor(p) { super({ depthWrite: false, ...p }); } }; } }
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 900);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 900); camera.layers.enable(2);
 let FOG_F = 190, QUAL = 2;
 
 const PALS = [
@@ -411,7 +411,7 @@ function textSprite(text, { size = 34, bg = 'rgba(42,18,64,.7)', fg = '#fff', pa
   lines.forEach((l, i) => g.fillText(l, c.width / 2, pad * .7 + size * .6 + i * size * 1.2));
   const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, ...LABEL }));
-  s.scale.set(c.width * .0085, c.height * .0085, 1); s.userData.b = [s.scale.x, s.scale.y]; s.renderOrder = 10; return s;
+  s.scale.set(c.width * .0085, c.height * .0085, 1); s.userData.b = [s.scale.x, s.scale.y]; s.renderOrder = 10; s.layers.set(2); return s; // слой подписей: в киносценах он выключен
 }
 // вплотную к камере табличка уменьшается и не закрывает пол-экрана
 function nearTag(s, o) { if (!s || !s.visible) return; const k = clamp((camera.position.distanceTo(o.g.position) - .8) / 6, .22, 1), b = s.userData.b; if (Math.abs(s.scale.x - b[0] * k) > .004) s.scale.set(b[0] * k, b[1] * k, 1); }
@@ -3972,7 +3972,7 @@ function setHpBar(o, f, txt, w = .9, h = .14, y = (o.bubbleY || 2) + .2) {
   let s = o.hpBar; const W0 = txt ? 160 : 64, H0 = txt ? 28 : 10; f = clamp(f, 0, 1);
   if (!s || s.material.map.image.width !== W0) {
     dropSprite(s); const c = document.createElement('canvas'); c.width = W0; c.height = H0; const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
-    s = o.hpBar = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: true, alphaTest: .3, depthFunc: txt ? THREE.AlwaysDepth : THREE.LessEqualDepth })); s.renderOrder = txt ? 10 : 9; o.g.add(s);
+    s = o.hpBar = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: true, alphaTest: .3, depthFunc: txt ? THREE.AlwaysDepth : THREE.LessEqualDepth })); s.renderOrder = txt ? 10 : 9; s.layers.set(2); o.g.add(s);
   }
   const g = s.material.map.image.getContext('2d'); g.clearRect(0, 0, W0, H0); g.fillStyle = txt ? 'rgba(12,16,26,.86)' : 'rgba(0,0,0,.6)'; g.fillRect(0, 0, W0, H0);
   const b = txt ? 3 : 1; g.fillStyle = hpCol(f); g.fillRect(b, b, (W0 - b * 2) * f, H0 - b * 2);
@@ -5254,7 +5254,7 @@ const handlers = {
   },
   faint(m) { const a = avatarById(m.id); if (a) burst(a.g.position.x, a.g.position.y + 1.5, a.g.position.z, { kind: 'g', ch: '✶', colors: ['#ffffff', '#ffd166'], n: 10, sp: 1.5, up: 2, g: 2, life: 1.2 }); if (m.id === myId) { banner('Без сил…', m.infected ? 'Укус! Теперь ты зомби. Врач может вылечить' : 'ты приходишь в себя у костра'); closeMenu(); } },
   mhit(m) { const o = mobs.get(m.id); if (o && !m.dl && o === FT.tgt && hitWait(me) > 15) { m.dl = 1; return onHit(me, () => handlers.mhit(m)); } if (o) { o.flash = .3; if (o.hpM) { o.hpN = Math.max(0, Math.round(m.hp * o.hpM)); mobHp(o); } else setHpBar(o, m.hp); } },
-  mdie(m) { const o = mobs.get(m.id); if (o && !m.dl && o === FT.tgt && hitWait(me) > 15) { m.dl = 1; return onHit(me, () => handlers.mdie(m)); } if (o && o === FT.tgt) FT.tgt = null; const y = o ? o.g.position.y : W.ground(m.x, m.z); if (m.hunt) burst(m.x, y + .6, m.z, { kind: 'g', ch: '🍖', colors: ['#ffffff'], n: 2, sp: .8, up: 2.5, g: 6, life: 1.1, size: .5 }); burst(m.x, y + 1.2, m.z, m.cured ? { kind: 'g', ch: '✚', colors: ['#7bd389', '#ffffff'], n: 14, sp: 2, up: 3, g: 3, life: 1.4 } : { kind: 'g', ch: '☁', colors: ['#c8d8b8', '#8fbf7a'], n: 10, sp: 2, up: 2, g: -1, life: 1.2, size: .8 }); if (o) removeMob(o); },
+  mdie(m) { const o = mobs.get(m.id); if (o && !m.dl && o === FT.tgt && hitWait(me) > 15) { m.dl = 1; return onHit(me, () => handlers.mdie(m)); } if (o && o === FT.tgt) FT.tgt = null; if (o && o.kind === 40 && (o.v < 20 || o.mega)) { EPIC.clear(m.id); const e = EPIC.dead(m.id), q = o.g.position; removeMob(o); if (!e && me && q.distanceTo(me.g.position) < 50) EPIC.blast(q, o.v); return; } const y = o ? o.g.position.y : W.ground(m.x, m.z); if (m.hunt) burst(m.x, y + .6, m.z, { kind: 'g', ch: '🍖', colors: ['#ffffff'], n: 2, sp: .8, up: 2.5, g: 6, life: 1.1, size: .5 }); burst(m.x, y + 1.2, m.z, m.cured ? { kind: 'g', ch: '✚', colors: ['#7bd389', '#ffffff'], n: 14, sp: 2, up: 3, g: 3, life: 1.4 } : { kind: 'g', ch: '☁', colors: ['#c8d8b8', '#8fbf7a'], n: 10, sp: 2, up: 2, g: -1, life: 1.2, size: .8 }); if (o) removeMob(o); },
   matk(m) { const o = mobs.get(m.id); if (o) o.atkT = .4; },
   say(m) { const o = mobs.get(m.m); if (!SET.bub && o && o.kind !== 11) return; if (o && !o.bubble) say(o, m.text, 2.2); },
   fx(m) {
@@ -9135,6 +9135,12 @@ const S_KEYS = [[/(на)?жми E/gi, 'жми «Действие»'], [/press E/
 const sTip = t => { let s = tr(t); if (touch) for (const [a, b] of S_KEYS) s = s.replace(a, b); return s; };
 // ---------- объекты в мире ----------
 const sMat = {}, sGlow = c => sMat[c] || (sMat[c] = new THREE.MeshBasicMaterial({ color: c })), shardGeo = new THREE.OctahedronGeometry(.42, 0).scale(.75, 1.5, .75), greyM = new THREE.MeshLambertMaterial({ color: 0x8a8a94, transparent: true, opacity: .75 });
+// ---------- кино в боях с боссами: сама сцена — в epic.js ----------
+const E_COL = [0xffffff, 0xff9a3a, 0x8fd8ff, 0xffd166, 0xff8fc8, 0x5ade6a, 0xff7a2a, 0xff5d6a, 0x9adfff, 0xffa8d4, 0xb07aff, 0x9ad83a, 0xe8b06a, 0xffc14a, 0xc79aff], cineCam = (from, to) => { // не даём дереву или стене закрыть кадр
+  camDir.subVectors(to, from); const l = camDir.length(); if (l < .01) return; camDir.divideScalar(l); ray.set(from, camDir); ray.far = l; const p = me.g.position, hit = ray.intersectObjects([...chunksNear(p.x, p.z, 'props'), ...staticBlockers, ...blkMeshes.filter(m => m && m.count && !SEE_THROUGH(m.userData.k))], false)[0]; if (hit) to.copy(from).addScaledVector(camDir, Math.max(1.6, hit.distance - .4)); const c = ceilingAt(to.x, to.z, from.y); if (to.y > c - .3) to.y = c - .3;
+};
+const EPIC = Epic({ THREE, scene, camera, mobs, burst, floatAt, sfx, tone, hiss, SFX, tr, textSprite, dropSprite, act, banner, mobHp, shardGeo, touch, me: () => me, W: () => W, avatar: avatarById, name: v => guardName(v), rumble, bump: v => { bumpT = Math.max(bumpT, v); }, shake: () => SET.shake ? shake : 0, fov: () => SET.fov + (camera.aspect < .8 ? 12 : 0), color: v => E_COL[v] || 0xc8c8d8, clearCam: cineCam, closed: b => !!siteOf(b)?.room, dark: o => Math.max(nt, ceilingAt(o.g.position.x, o.g.position.z, o.g.position.y) < Infinity ? .6 : 0),
+  closeTalk: () => { $('talkModal').hidden = true; closeMenu(); }, faceTo: (x, z) => { const p = me.g.position; camYaw = Math.atan2(p.x - x, p.z - z); camPitch = .34; fpPitch = .05; if (!me.riding) me.g.rotation.y = Math.atan2(x - p.x, z - p.z); } });
 function storyClear() { for (const k in sG) { scene.remove(sG[k].g); delete sG[k]; } if (sNpc) scene.remove(sNpc.g); sNpc = null; if (sClueG) scene.remove(sClueG); sClueG = null; for (const q of [sObjG, sWispG, sSkyG, sFriend && sFriend.g, ...sEvG.values()]) if (q) scene.remove(q); sObjG = sWispG = sSkyG = sFriend = null; sEvG.clear(); for (const b of sBagG.splice(0)) scene.remove(b); for (const t of sTele.splice(0)) scene.remove(t.m); }
 function storyBuild() {
   storyClear(); if (!sW || !W) return;
@@ -9312,10 +9318,12 @@ function foeMsg(m) {
   if (m.k === 'fr') { const was = fR; fR = m.r; fRAt = performance.now(); if (fHeartG && (!fR || was && fR && (was.x !== fR.x || was.z !== fR.z))) { scene.remove(fHeartG); fHeartG = null; } if (fR && was && fR.hp < was.hp - .5 && me && Math.hypot(me.g.position.x - fR.x, me.g.position.z - fR.z) < 50) { sfx('hit', fR); burst(fR.x, fR.y + 1.6, fR.z, { kind: 'g', ch: '♥', colors: ['#ff5d8f'], n: 3, sp: 2, up: 2.5, g: 6, life: .8, size: .4 }); } if (fR && !was && Math.hypot(me.g.position.x - fR.x, me.g.position.z - fR.z) < 60) banner('Набег!', 'Защити сердце дома, волна уже идёт'); }
   if (m.k === 'frw' && fR && me && Math.hypot(me.g.position.x - fR.x, me.g.position.z - fR.z) < 60) { banner(tr('Волна') + ' ' + m.i + ' / ' + m.n); sfx('bell'); }
   if (m.k === 'fre') { banner(m.win ? 'Дом спасён!' : 'Сердце уснуло', m.win ? '+' + m.gem + ' ✦' + (m.l ? ' · ' + lootTxt(m.l) : '') : 'Ничего не потеряно. Попробуй ещё раз'); sfx(m.win ? 'fanfare' : 'dull'); if (m.w) setTimeout(() => talk('Дом спасён!', '🏰', [() => [E('p', '', 'Первая победа за день — случайная награда:'), prizeBox(m.w)]]), 1800); }
-  if (m.k === 'fb') { fB = m.b; if (m.go && fB) { banner('👹 ' + tr(FOE_N[fB.v]) + '!', 'Большой босс для всех. Иди по стрелке'); sfx('boom'); } }
+  if (m.k === 'fb') { fB = m.b; if (m.go) fBNew = 1; if (m.go && fB) { banner('👹 ' + tr(FOE_N[fB.v]) + '!', 'Большой босс для всех. Иди по стрелке'); sfx('boom'); } }
   if (m.k === 'fbe') { banner('Босс повержен!', '+' + m.gem + ' ✦ · ' + lootTxt(m.l)); sfx('fanfare'); setTimeout(() => talk(FOE_N[m.v] + '', '🏆', [() => [E('p', '', 'Кто сколько помог:'), ...m.res.map((q, i) => E('p', 'raw', ['🥇', '🥈', '🥉', '4.', '5.'][i] + ' ' + q[0] + ' — ' + q[1] + '%')), ...(m.w ? [E('p', '', 'Случайная награда:'), prizeBox(m.w)] : [])]]), 1800); }
 }
+let fBNew = 1;
 function stepFoes(dt, now) {
+  if (fB && fBNew && me && !gMe && Math.hypot(me.g.position.x - fB.x, me.g.position.z - fB.z) < 42) { fBNew = 0; EPIC.lite('Большой босс', FOE_N[fB.v], (EPIC.WHO[fB.v] || [''])[0]); sfx('eroar', { f: (EPIC.WHO[fB.v] || [])[2] || 80 }); bumpT = Math.max(bumpT, .8); }
   for (const p of fProj.values()) { p.t += dt; if (p.w === 'slip' && p.t > .62) { const t = avatarById(p.o); if (t) { const q = t.g.position, ex = q.x - p.s.position.x, ey = q.y + 1.2 - p.s.position.y, ez = q.z - p.s.position.z, e = Math.hypot(ex, ey, ez) || 1; p.vx = ex / e * 19; p.vy = ey / e * 19; p.vz = ez / e * 19; } } p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt; p.s.position.z += p.vz * dt; if (p.w === 'slip') p.s.rotation.y += dt * 22; else p.s.rotation.set(-Math.atan2(p.vy, Math.hypot(p.vx, p.vz)), Math.atan2(p.vx, p.vz), 0, 'YXZ'); if (p.w === 'rocket' && Math.random() < dt * 40) burst(p.s.position.x, p.s.position.y, p.s.position.z, { kind: 'g', ch: '•', colors: ['#ffd166', '#ff9a5a'], n: 1, sp: .5, up: .3, g: 1, life: .5, size: .3 }); if (p.t > 4) { scene.remove(p.s); p.dead = 1; } }
   for (const [k, p] of fProj) if (p.dead) fProj.delete(k); for (let i = fBolts.length - 1; i >= 0; i--) { const b = fBolts[i]; b[1] -= dt; b[0].material.opacity = Math.max(0, b[1] / .22); if (b[1] <= 0) { scene.remove(b[0]); b[0].geometry.dispose(); b[0].material.dispose(); fBolts.splice(i, 1); } }
   if (!me) return; const p = me.g.position;
@@ -9418,7 +9426,7 @@ let gA = null, gL = null, gLAt = 0, gRuns = {}, gMe = null, gTiles = null, gHot 
 const gHud = E('div'); gHud.id = 'gHud'; gHud.hidden = true; const gHudT = E('span'), gHudB = E('button', 'ghost', 'Выйти', () => xnet('gquit')); gHud.append(gHudT, gHudB); document.body.append(gHud);
 const gInv = E('div'); gInv.id = 'gInv'; gInv.hidden = true; const gInvS = E('span'); gInv.append(gInvS, E('button', 'primary', 'Играть', () => gJoin(gInvG)), E('button', 'ghost', '×', () => { gInv.hidden = true; })); document.body.append(gInv);
 function gJoin(g) { gInv.hidden = true; if (g === 'raid') { $('xModal').hidden = true; return xnet('fraid'); } $('xModal').hidden = true; if (build.on) toggleBuild(); xnet('gjoin', { g }); }
-const gOn = k => (gS[k] || 0) > performance.now(), gLock = () => gMe && (gMe.r.ph === 'count' || (gMe.r.ph === 'wait' && gMe.r.g === 'race'));
+const gOn = k => (gS[k] || 0) > performance.now(), gLock = () => EPIC.on() || gMe && (gMe.r.ph === 'count' || (gMe.r.ph === 'wait' && gMe.r.g === 'race'));
 const gLeft = k => Math.max(1, Math.ceil((gS[k] - performance.now()) / 60e3)) + ' ' + tr('мин');
 const gEvSet = s => { gS = {}; for (const [k, ms] of s.on) gS[k] = performance.now() + ms; if (gL) { gL.sch = s; gLAt = performance.now(); } };
 function gMsg(m) {
@@ -9471,6 +9479,7 @@ function drawLog(box) { // сундук за вход: семь дней по к
 
 // ---------- сообщения сервера ----------
 function storyMsg(m) {
+  if (EPIC.msg(m)) return; if (['sget', 'shard', 'sagain', 'sfin'].includes(m.k) && !m.lt && EPIC.left()) { m.lt = 1; return void setTimeout(() => storyMsg(m), EPIC.left() + 250); } // награда — после сцены
   if (m.k === 'sw') { sW = m; sEv = m.ev || []; sSea = m.sea; sOff = m.now - Date.now(); sRuns = {}; for (const r of m.runs) if (r) { sRuns[r.b] = r; r.endAt = performance.now() + r.end; } storyBuild(); return; }
   if (m.k === 'st') { const was = sSt; sSt = m; storyShards(); if (!$('bookModal').hidden) drawBook(); if (!was && !m.in) setTimeout(() => { if (!modalOpen()) openBook(true); }, 2600); return; }
   if (m.k === 'bags') { sBagL = m.l; storyBags(); return; }
@@ -9827,6 +9836,7 @@ function padStep(now) {
   const down = R.b.map((v, i) => v > (PAD.prev[i] ? .3 : .5)), edge = i => down[i] && !PAD.prev[i], root = padRoot();
   try {
     if (root) { const s = PAD.sprint; padFree(); PAD.sprint = s; padMenu(root, dt, now, edge, R); }
+    else if (EPIC.on()) { padFree(); if (edge(0) || edge(1)) EPIC.skip(); }
     else { if (PAD.sel) padPick(null); PAD.root = null; if (joined && me) { if (typing()) { if (edge(1)) document.activeElement.blur(); } else padGame(dt, now, edge, R); } }
   } finally { PAD.prev = down; }
   if (joined && me) { padVoid(); const L = $('quickSlots').children; for (let i = 0; i < L.length; i++) L[i].classList.toggle('padslot', i === PAD.slot && !!padRes()); }
@@ -10048,7 +10058,7 @@ const skyCols = PALS[0].skyC.map(c => c.clone()), fogCol = C(PALS[0].fog), BLOOD
 function frame(now) {
   if (connectionLost.open) return;
   requestAnimationFrame(frame);
-  const dt = Math.min((now - last) / 1000, .05); last = now;
+  const rdt = Math.min((now - last) / 1000, .05), dt = rdt * EPIC.slow(now); last = now; let cineFov = 0;
 
   if (me) {
     const p = me.g.position;
@@ -10177,7 +10187,7 @@ function frame(now) {
       if (s !== lastSent) { lastSent = s; net({ t: 'move', x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), ry: +me.g.rotation.y.toFixed(2), mv: me.mv, ...(me.carN2 ? { n2: 1 } : {}), ...(me.riding && me.carFly && me.carJ > .1 ? { j: Math.min(60, Math.round(me.carJ * 10)) } : {}) }); }
     }
     // камера
-    if (fp && !me.sleep) {
+    EPIC.pre(); if (fp && !me.sleep) {
       const bob = me.mv && !me.riding ? Math.sin(me.phase) * .05 : 0;
       look.set(-Math.sin(camYaw) * Math.cos(fpPitch), Math.sin(fpPitch), -Math.cos(camYaw) * Math.cos(fpPitch));
       camera.position.set(p.x + look.x * .2, p.y + 1.55 + bob + me.body.position.y, p.z + look.z * .2);
@@ -10212,6 +10222,7 @@ function frame(now) {
     if (me.inside) shake *= .2;
     if (!SET.shake) shake = 0;
     if (shake) { camera.position.x += (Math.random() - .5) * shake; camera.position.y += (Math.random() - .5) * shake; camera.position.z += (Math.random() - .5) * shake; }
+    cineFov = EPIC.cam(now);
     // солнце и луна ходят по небу
     const ph = dayPh(); dayFactors(ph);
     orbitSky(ph, p);
@@ -10236,7 +10247,7 @@ function frame(now) {
         const rel = Math.atan2(dx, dz) - Math.atan2(cmpV.x, cmpV.z); compassEl.hidden = false; compassEl.firstChild.style.transform = `rotate(${-rel}rad)`; compassEl.lastChild.textContent = (myBed ? '🛏 к кровати ' : '🏠 к площади ') + Math.round(Math.hypot(dx, dz)) + ' м';
       } else if (compassEl) compassEl.hidden = true;
       const bf = SET.fov + (camera.aspect < .8 ? 12 : 0), tf = me.hand === 'binoc' && fp ? 18 : bf * (1 - .42 * PAD.zoom);
-      if (Math.abs(camera.fov - tf) > .05) { camera.fov += (tf - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
+      if (cineFov) { camera.fov = cineFov; camera.updateProjectionMatrix(); } else if (Math.abs(camera.fov - tf) > .05) { camera.fov += (tf - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
     }
     for (const d of drops.values()) { d.s.rotation.y=now*.00087+d.id; { const wl = W.waterLevel(d.x, d.z), fl = wl !== null && d.y < wl; d.s.position.y = (fl ? Math.max(d.y, wl - .4) : d.y) + .45 + (fl ? swell(d.x, d.z, now) : Math.sin(now / 380 + d.id) * .08); } }
     // фонарик
@@ -10437,7 +10448,7 @@ function frame(now) {
     if (q.t > q.life) { if (q.own === 2) scene.remove(q.m); else if (q.own) dropSprite(q.m); else { scene.remove(q.m); if (!q.m.isMesh) q.m.material.dispose(); } parts.splice(i, 1); }
   }
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').style.opacity = 0; }
-  fStep(dt, now); stepStory(dt, now); stepGames(dt, now); stepFoes(dt, now); stepTown(dt, now);
+  fStep(dt, now); EPIC.step(rdt, now); stepStory(dt, now); stepGames(dt, now); stepFoes(dt, now); stepTown(dt, now);
   if (me) updateBeams(me.g.position, nt, dt); // после движения машин: луч не отстаёт на скорости
   warmUp();
   if (Studio.on) Studio.frame(dt, now); else if ($('mapModal').hidden) drawFrame(); // карта закрывает весь экран — мир под ней не рисуем

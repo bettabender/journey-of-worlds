@@ -296,7 +296,7 @@ module.exports = (Room, D) => {
     if (!this.mobs.has(m.id)) return; if (by && by.buff && by.buff.strong > Date.now()) dmg *= 2; m.hp -= dmg; if (by) m.hitters.add(by.id); const G = GUARD[m.sKey];
     this.broadcast({ t: 'mhit', id: m.id, hp: Math.max(0, m.hp) / m.hp0 });
     if (m.sKey === 'final' && m.hp > 0) { const r = this.S.run.final, st = m.hp < m.hp0 * .34 ? 2 : m.hp < m.hp0 * .67 ? 1 : 0; if (r && st > (r.i | 0)) { r.i = st; r.shield = 1; r.fun = 0; r.need = 4 + 2 * people(this, r).length; this.broadcast({ t: 'x', k: 'sshield', id: m.id }); this.broadcast({ t: 'say', m: m.id, text: st === 1 ? 'Скучно… Мне так скучно, что я неуязвим' : 'Зе-е-ева-а-ю… Вас это заразит' }); this.sRun('final'); } }
-    if (m.hp > 0) { if (!m.rage && m.hp < m.hp0 * .45) { m.rage = 1; this.broadcast({ t: 'say', m: m.id, text: G.rage }); this.broadcast({ t: 'x', k: 'srage', id: m.id }); } return; }
+    if (m.hp > 0) { if (!m.epic && !m.rage && m.hp < m.hp0 * .45) { m.rage = 1; this.broadcast({ t: 'say', m: m.id, text: G.rage }); this.broadcast({ t: 'x', k: 'srage', id: m.id }); } return; }
     const r = this.S.run[m.sKey], s = this.sAt(m.sKey), win = new Set(m.hitters); this.mobs.delete(m.id); this.broadcast({ t: 'mdie', id: m.id, x: r2(m.x), z: r2(m.z), k: KIND });
     if (r) for (const p of people(this, r)) if (hyp(p.x - m.x, p.z - m.z) < 50) win.add(p.id);
     if (m.sKey === 'final') { if (r) this.sFinal(m, r); delete this.S.run.final; this.sRun('final'); return; }

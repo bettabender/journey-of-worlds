@@ -134,6 +134,17 @@ h2{margin:0 0 6px;font-size:26px}
 #acts .hl{background:#7a3a86}
 #acts .kick{background:var(--sun);color:var(--ink)}
 
+#cine{position:fixed;inset:0;z-index:8;pointer-events:none;overflow:hidden;color:#fff}#cine[hidden]{display:none}
+#cine>i{position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .45s cubic-bezier(.2,.8,.2,1)}#cine>i:first-child{top:0;transform:translateY(-101%)}#cine>i+i{bottom:0;transform:translateY(101%)}#cine.on>i{transform:none}
+#cine .ct{position:absolute;left:6vw;bottom:15vh;max-width:min(86vw,900px);opacity:0;text-shadow:0 3px 14px #000c}#cine .ct small{display:block;font-size:clamp(13px,2vw,20px);font-weight:700;letter-spacing:.12em;color:var(--sun)}#cine .ct b{display:block;font-size:clamp(32px,6.4vw,72px);font-weight:900;line-height:1;margin:4px 0 8px;overflow-wrap:break-word;text-shadow:0 5px 0 #2a1240,0 14px 44px #000a}#cine .ct p{margin:0;font-size:clamp(15px,2.3vw,24px);font-weight:600}
+#cine .ct.hot b{text-shadow:0 5px 0 #a3182c,0 14px 44px #000a}#cine .ct.on{opacity:1;transition:opacity .25s}#cine .ct.on b{animation:cineB .5s cubic-bezier(.15,1.5,.4,1) both}#cine .ct.on p{animation:cineP .5s .25s both}
+@keyframes cineB{from{transform:scale(1.7) translateY(-8px);opacity:0}}@keyframes cineP{from{transform:translateX(-26px);opacity:0}}
+#cine em{position:absolute;inset:0;background:#fff;opacity:0}#cine>span{position:absolute;right:4vw;bottom:4vh;font-size:14px;opacity:0;transition:opacity .4s 1s}#cine.on>span{opacity:.7}
+body.cine>*:not(canvas,script,style,#cine,#connectionLost,.modal){opacity:0!important;pointer-events:none!important}
+body.adr::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:2;box-shadow:inset 0 0 90px 12px #7af0ff66}
+@media(prefers-reduced-motion:reduce){#cine .ct.on b,#cine .ct.on p{animation:none}#cine em{display:none}}
+@media(orientation:landscape) and (max-height:520px){#cine .ct{bottom:13vh}#cine .ct b{font-size:clamp(30px,6vw,52px)}}
+
 #banner{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;font-size:clamp(34px,8vw,68px);font-weight:900;line-height:1;text-shadow:0 5px 0 var(--pink),0 12px 40px #0008;transition:opacity .4s}
 #banner small{display:block;font-size:18px;font-weight:700;margin-top:10px;text-shadow:0 2px 6px #000a}
 
@@ -1285,6 +1296,7 @@ body.tch #emoList kbd{display:none}
 <script src="/looks.js"></script>
 <script src="/craft.js"></script>
 <script src="/rig.js"></script>
+<script src="/epic.js"></script>
 <script src="/studio.js"></script>
 <script src="/game.js"></script>
 </body>

@@ -142,6 +142,7 @@ const FILES = {
   '/looks.js': 'public/looks.js',
   '/craft.js': 'public/craft.js',
   '/rig.js': 'public/rig.js',
+  '/epic.js': 'public/epic.js',
   '/studio.js': 'public/studio.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
@@ -3184,6 +3185,7 @@ require('./foes')(Room, { BS, HOST, BIG, r2, collide, WEAPON, markProf: () => { 
 require('./town')(Room, { BS, BLOCKS, ITEMS, ITEM_NAMES, HOST, VNAMES, isVeh, int, r2, clean, censor, readJSON, writeJSON, markProf: () => { profDirty = true; } });
 require('./ways')(Room, { BS, HOST, mobHits, mobBody, r2 });
 require('./fight')(Room, { HOST, BOSS, AHP, r2, isVeh, wrap, markProf: () => { profDirty = true; } });
+require('./epic')(Room, { r2, markProf: () => { profDirty = true; } });
 const atelier = require('./atelier')(Room, { ACC, SKIN_PRICE, accounts, profiles, outfit, lvlOf, rooms: () => rooms, int, clean, hasBad, readJSON, writeJSON, markProf: () => { profDirty = true; }, dataPath: f => path.join(DATA, f) });
 function getRoom(seed) {
   if (!validSeed(seed)) seed = MAIN_SEED;
