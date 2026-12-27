@@ -3383,7 +3383,7 @@ function rigWind(a, now, cabin) { // ветер вокруг героя: пог�
   const gust = 1 + Math.sin(now / 1700 + p.x * .07) * .45 + Math.sin(now / 610 + p.z * .11) * .25, w = a.shut ? .15 : cabin ? .5 : (1.5 + wCur * (wKind === 3 ? 3.4 : 1.9)) * gust; E.wx = Math.cos(windA) * w; E.wz = Math.sin(windA) * w;
 }
 function rigCloth(a, dt, now, fl, o = {}) {
-  const E = RG.env, d = a.quiet || a === me ? 0 : camera.position.distanceToSquared(a.g.position); E.fl = fl; E.sole = RG.sole; E.pitch = RG.pitch; E.tight = o.tight || 0; E.edge = o.edge || 0; E.gp = o.gp || 0; E.far = d < 100 ? 1 : d < 300 ? 2 : 3; rigWind(a, now, o.cabin); Rig.step(a, dt, now, E);
+  const E = RG.env, d = a.quiet || a === me ? 0 : camera.position.distanceToSquared(a.g.position); E.fl = fl; E.sole = RG.sole; E.pitch = RG.pitch; E.tight = o.tight || 0; E.edge = o.edge || 0; E.gp = o.gp || 0; E.far = d < 225 ? 1 : d < 420 ? 2 : 3; rigWind(a, now, o.cabin); Rig.step(a, dt, now, E);
 }
 function rigFar(a) { if (a.quiet || a === me) return false; const d = camera.position.distanceToSquared(a.g.position), far = d > (a.rgFar ? 600 : 780); if (far && !a.rgFar) Rig.rest(a); a.rgFar = far; return far; }
 function rigFoot(a, i, x, z, dt, now) { // высота земли под ступнёй над землёй под героем
