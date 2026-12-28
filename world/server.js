@@ -54,6 +54,7 @@ const TOOLS = {
 const TLV = { skate: 2, boat: 2, sled: 2, net: 2, kite: 2, drum: 2, sling: 2, bucket: 2, knife: 2, compass: 2, lamp: 3, camera: 3, pogo: 3, club: 3, ssword: 3, spear: 3, binoc: 3,
   bow: 4, iaxe: 4, ipick: 4, shield: 4, magnet: 4, parachute: 4, hotair: 5, ibucket: 5, isword: 5, crossbow: 6, hammer: 6, gpick: 7, gsword: 7, dsword: 9, salmon: 2, slipper: 3, dagg: 4, baxe: 5, iwand: 5, fwork: 6, fsword: 7, lwand: 8 };
 for (const [k, T] of Object.entries(LD.TOOL)) { TOOLS[k] = { n: T[0], cost: T[3] }; TLV[k] = T[4]; }
+const PLD = require('./public/places.js'); for (const [k, T] of Object.entries(PLD.GEAR)) { TOOLS[k] = { n: T[0], cost: { ...T[3] } }; TLV[k] = T[4]; }
 for (const [k, c] of Object.entries(LD.EXTRA)) Object.assign(TOOLS[k].cost, c);
 for (const [k, v] of Object.entries(TLV)) if (TOOLS[k]) TOOLS[k].lv = v;
 for (const [k, v] of Object.entries(TOOLS)) if (!instruments[k]) v.cost = costUp(v.cost);
@@ -149,7 +150,7 @@ const FILES = {
   '/rig.js': 'public/rig.js',
   '/epic.js': 'public/epic.js',
   '/tale.js': 'public/tale.js',
-  '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js', '/skills.js': 'public/skills.js', '/pets.js': 'public/pets.js',
+  '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js', '/skills.js': 'public/skills.js', '/pets.js': 'public/pets.js', '/places.js': 'public/places.js',
   '/studio.js': 'public/studio.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
@@ -721,7 +722,7 @@ class Room {
         const gx = m.stay ? m.stay.x : own.x, gz = m.stay ? m.stay.z : own.z;
         if (m.grd !== 0 && !m.low && now > (m.gT || 0)) {
           m.gT = now + 400; let best = null, bd = m.stay ? 9 : 11;
-          for (const o of this.mobs.values()) if ((HOST.has(o.kind) && o.kind !== 8) || (o.kind === 15 && o.rage > now && o.rageAt === own.id) || (o.kind === 1 && o.angry > now && o.angryAt === own.id)) { const d = Math.hypot(o.x - gx, o.z - gz); if (d < bd) { bd = d; best = o; } }
+          for (const o of this.mobs.values()) if (o.plc && Math.abs(o.y - m.y) > 5) continue; else if ((HOST.has(o.kind) && o.kind !== 8) || (o.kind === 15 && o.rage > now && o.rageAt === own.id) || (o.kind === 1 && o.angry > now && o.angryAt === own.id)) { const d = Math.hypot(o.x - gx, o.z - gz); if (d < bd) { bd = d; best = o; } }
           m.gtg = best ? best.id : 0;
         }
         const foe = m.gtg && m.grd !== 0 ? this.mobs.get(m.gtg) : null;
@@ -997,7 +998,7 @@ class Room {
     this.sendTo(p, { t: 'tp', x: p.x, z: p.z, y: home ? p.y + .2 : undefined });
     this.sendHp(p);
     this.broadcast({ t: 'faint', id: p.id, why, infected });
-    const cause = { zombie: 'зомби', bite: 'укус зомби', bull: 'бык', hunger: 'голод', storm: 'буря', lava: 'лава', hit: 'охотник', tornado: 'торнадо', skeleton: 'скелет', snowball: 'снежный великан', cannon: 'пушечное ядро', kraken: 'кракен', crash: 'авария', trap: 'ловушка', guard: 'хранитель', fall: 'падение', ghost: 'призрак', meteor: 'метеорит', climate: 'непогода' }[why] || 'усталость';
+    const cause = { zombie: 'зомби', bite: 'укус зомби', bull: 'бык', hunger: 'голод', storm: 'буря', lava: 'лава', hit: 'охотник', tornado: 'торнадо', skeleton: 'скелет', snowball: 'снежный великан', cannon: 'пушечное ядро', kraken: 'кракен', crash: 'авария', trap: 'ловушка', guard: 'хранитель', fall: 'падение', ghost: 'призрак', meteor: 'метеорит', climate: 'непогода', drown: 'нехватка воздуха' }[why] || 'усталость';
     this.sys(`${p.name} теряет силы (${cause}) и приходит в себя у костра` + (infected ? '. Заражение — теперь это зомби!' : ''));
   }
 
@@ -1115,7 +1116,7 @@ class Room {
     switch (m.t) {
       case 'move': {
         if (me.cuffedBy) return;
-        let x = num(m.x, -LIMIT, LIMIT), z = num(m.z, -LIMIT, LIMIT), y = num(m.y, -45, 120), ry = num(m.ry, -10, 10);
+        let x = num(m.x, -LIMIT, LIMIT), z = num(m.z, -LIMIT, LIMIT), y = num(m.y, -95, 120), ry = num(m.ry, -10, 10);
         if (x === null || z === null || y === null || ry === null) return;
         if (me.riding) {
           const mob = this.mobs.get(me.riding);
@@ -1637,7 +1638,7 @@ class Room {
         this.chests.delete(c.id); this.broadcast({ t: 'chest-', id: c.id, by: me.id });
         if (me.role === 16) { const g = this.gain(me, 'chest', 3); if (g) this.toast(me, `Пиратская удача: +${g} кристалла`); }
         this.broadcast({ t: 'anim', id: me.id, e: 75 });
-        const r = Math.random(), missing = Object.keys(TOOLS).filter(k => !this.hasTool(me, k) && (TOOLS[k].lv || 1) < 8); // вершину ремесла в сундуке не найти
+        const r = Math.random(), missing = Object.keys(TOOLS).filter(k => !this.hasTool(me, k) && (TOOLS[k].lv || 1) < 8 && !PLD.GEAR[k]); // вершину ремесла в сундуке не найти
         if (r < .3 && missing.length) { const k = missing[Math.floor(Math.random() * missing.length)]; me.prof.tools.push(k); if (DUR[k]) me.prof.dur[k] = DUR[k]; profDirty = true; this.sendTo(me, { t: 'tools', tools: me.prof.tools, dur: me.prof.dur, tn: me.prof.tn }); this.toast(me, `В сундуке: ${TOOLS[k].n}!`); }
         else if (r < .45 && !me.prof.treasure) this.giveTreasureMap(me);
         else if (r < .65) { for (const [k, n] of [['pie', 1], ['apple', 2], ['candy', 2], ['seeds', 3]]) this.addItem(me, k, n); this.toast(me, 'В сундуке еда и семена!'); }
@@ -2955,6 +2956,7 @@ class Room {
   }
   // внутри постройки: крыша над головой или стены хотя бы с трёх сторон
   indoors(p) {
+    if (p.pl) return true; // под землёй непогоды нет
     if (this.sheltered(p)) return true;
     { const h = this.W.houseAt(p.x, p.z); if (this.W.houseInterior(h, p.x, p.y, p.z)) return true; }
     const obs = this.blockObs(p.x, p.z), y = p.y + 1;
@@ -3194,6 +3196,7 @@ require('./lands')(Room, { LD, BS, TOOLS, DUR, ITEMS, ITEM_NAMES, rng, int, mark
 require('./armor')(Room, { LD, AR: require('./public/armor.js'), BS, BLOCKS, VEH, HOST, r2, int, lvlOf, markProf: () => { profDirty = true; } });
 require('./skills')(Room, { SK: require('./public/skills.js'), LD, WEAPON, HOST, BOSS, isVeh, r2, int, lvlOf, markProf: () => { profDirty = true; } });
 require('./pets')(Room, { PT: require('./public/pets.js'), LD, FOOD, r2, int, markProf: () => { profDirty = true; } });
+require('./places')(Room, { PL: PLD, LD, BS, ITEMS, collide, rng, r2, int, lvlOf, markProf: () => { profDirty = true; } });
 require('./tale')(Room, { S: storyD, BS, r2, int, rng, mobHits, markProf: () => { profDirty = true; } });
 const atelier = require('./atelier')(Room, { ACC, SKIN_PRICE, accounts, profiles, outfit, lvlOf, rooms: () => rooms, int, clean, hasBad, readJSON, writeJSON, markProf: () => { profDirty = true; }, dataPath: f => path.join(DATA, f) });
 function getRoom(seed) {
