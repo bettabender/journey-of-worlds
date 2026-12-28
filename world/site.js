@@ -5,7 +5,7 @@ const EN = 'https://journeyofworlds.com', RU = 'https://ru.journeyofworlds.com',
 const GIT = 'https://github.com/bettabender/journey-of-worlds', SIB = 'https://sibrel.net/@jow';
 const KEY = '7c1f0b8e52d94a6fb3a9e4d1c86f2075'; // открытый ключ IndexNow: подтверждает поисковикам, что адреса прислал владелец сайта
 const YA = '98627eeb3456e145'; // подтверждение прав в Яндекс Вебмастере
-const PUB = path.join(__dirname, 'public'), DAY = new Date(Math.max(...['site.js', 'public/index.html'].map(f => fs.statSync(path.join(__dirname, f)).mtimeMs))).toISOString().slice(0, 10);
+const PUB = path.join(__dirname, 'public'), DAY = new Date(Math.max(...['site.js', 'pages.js', 'public/index.html'].map(f => fs.statSync(path.join(__dirname, f)).mtimeMs))).toISOString().slice(0, 10);
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const GH = '<svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>';
 
@@ -13,12 +13,12 @@ const T = {
   ru: {
     title: 'Journey of Worlds — браузерная 3D-песочница онлайн с друзьями',
     desc: 'Бесплатная онлайн-игра прямо в браузере: большой общий мир, стройка из блоков, машины, корабли и самолёты, 15 земель, боссы и сюжет. Без скачивания, на ПК и телефоне.',
-    play: 'Играть', about: 'Об игре', guide: 'Как играть', other: 'English', code: 'Исходный код на GitHub', chat: 'Сообщество в Sibrel',
+    play: 'Играть', about: 'Об игре', guide: 'Как играть', updates: 'Обновления', more: 'Узнай больше об игре', asks: 'Частые вопросы', site: 'Разделы сайта', other: 'English', code: 'Исходный код на GitHub', chat: 'Сообщество в Sibrel',
   },
   en: {
     title: 'Journey of Worlds — free 3D browser sandbox to play with friends',
     desc: 'A free multiplayer sandbox that runs in your browser: one big shared world, block building, cars, ships and planes, 15 lands, bosses and a story. No download, on PC and phone.',
-    play: 'Play', about: 'About', guide: 'How to play', other: 'Русский', code: 'Source code on GitHub', chat: 'Community on Sibrel',
+    play: 'Play', about: 'About', guide: 'How to play', updates: 'Updates', more: 'More about the game', asks: 'Questions people ask', site: 'Site sections', other: 'Русский', code: 'Source code on GitHub', chat: 'Community on Sibrel',
   },
 };
 const LANDS = {
@@ -128,16 +128,21 @@ const PAGES = {
 <section><h2>Good to know</h2><ul><li>If you run out of health, your things stay where you fell. An arrow shows the way back.</li><li>Walls and roofs need support, otherwise they fall.</li><li>Fast travel works between teleports you build yourself.</li><li>Shards are personal: a friend cannot take yours, but can help you with a trial.</li></ul></section>`,
     },
   },
+  ...require('./pages.js')({ pic, keys }), // страницы по темам
 };
+const KEYS = Object.keys(PAGES), navOf = (l, p) => PAGES[p][l].nav || T[l][p];
 
 const urls = p => ({ ru: RU + (p ? '/ru/' + p : '/'), en: EN + (p ? '/en/' + p : '/') });
 function head(l, p, title, desc) {
   const u = urls(p), game = {
-    '@context': 'https://schema.org', '@type': ['VideoGame', 'WebApplication'], name: 'Journey of Worlds', url: u[l], description: desc, image: HOME[l] + '/img/og.jpg?2', inLanguage: ['ru', 'en'], applicationCategory: 'GameApplication',
+    '@context': 'https://schema.org', '@type': ['VideoGame', 'WebApplication'], name: 'Journey of Worlds', url: p ? urls('')[l] : u[l], description: desc, image: HOME[l] + '/img/og.jpg?2', inLanguage: ['ru', 'en'], applicationCategory: 'GameApplication',
     operatingSystem: 'Any', browserRequirements: 'WebGL', gamePlatform: ['Web browser', 'PC', 'Mobile'], genre: l === 'ru' ? ['Песочница', 'Приключение'] : ['Sandbox', 'Adventure'], playMode: ['MultiPlayer', 'SinglePlayer', 'CoOp'],
     isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' }, sameAs: [GIT, SIB],
   };
-  const ld = [game]; if (p === 'about') ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ[l].map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: l === 'ru' ? 'Journey of Worlds: трейлер игры' : 'Journey of Worlds: game trailer', description: desc, thumbnailUrl: HOME[l] + '/img/trailer.webp?1', contentUrl: HOME[l] + FILM, uploadDate: '2026-12-24T04:00:00+03:00', duration: 'PT2M1S' });
+  const ld = [game], qa = p === 'about' ? FAQ[l] : p && PAGES[p][l].faq;
+  if (p) ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Journey of Worlds', item: HOME[l] + '/' }, { '@type': 'ListItem', position: 2, name: navOf(l, p), item: u[l] }] });
+  if (qa) ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: qa.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
+  if (p === 'about') ld.push({ '@context': 'https://schema.org', '@type': 'VideoObject', name: l === 'ru' ? 'Journey of Worlds: трейлер игры' : 'Journey of Worlds: game trailer', description: desc, thumbnailUrl: HOME[l] + '/img/trailer.webp?1', contentUrl: HOME[l] + FILM, uploadDate: '2026-12-24T04:00:00+03:00', duration: 'PT2M1S' });
   return `<title>${esc(title)}</title>
 <meta name="yandex-verification" content="${YA}">
 <meta name="description" content="${esc(desc)}">
@@ -170,8 +175,11 @@ dialog{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;mar
 .faq{margin:0}.faq dt{font-weight:700;color:#fff;margin-top:18px}.faq dd{margin:4px 0 0;color:#cfe2e5}
 kbd{display:inline-block;min-width:30px;padding:2px 8px;border-radius:7px;background:#16404c;border-bottom:3px solid #071c25;color:var(--sun);font:700 15px/1.5 inherit;font-family:inherit;text-align:center}
 .keys{margin:0;columns:2 300px;column-gap:48px}.keys div{display:grid;grid-template-columns:150px 1fr;align-items:center;padding:5px 0;break-inside:avoid}.keys dd{margin:0}ol,ul:not(.lands){padding-left:1.3em;margin:0}ol li,ul:not(.lands) li{margin:8px 0}
+.facts{margin:0;display:grid;gap:10px 36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}.facts dt{font-weight:700;color:var(--sun)}.facts dd{margin:2px 0 0}section p+.facts{margin-top:18px}
+.tab{position:relative;overflow-x:auto;border-radius:14px;background:#0f323d}table{border-collapse:collapse;width:100%;min-width:560px;font-size:16px;line-height:1.4}th,td{padding:10px 16px;text-align:left;vertical-align:top}thead th{color:#cfe2e5;font-size:14px}tbody th{color:#fff}tbody tr{border-top:1px solid #ffffff14}td:nth-child(2){font-variant-numeric:tabular-nums}
+.solo img{border-radius:14px}.more ul{list-style:none;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}.more ul:not(.lands) li{margin:0}.more li a{display:block;padding:14px 18px;border-radius:12px;background:#16404c;color:#fff;font-weight:700;text-decoration:none}.more li a:hover{background:#1f5463}
 .end{text-align:center;padding-top:10px}footer{display:flex;align-items:center;justify-content:center;gap:10px;padding:20px 16px 34px;border-top:1px solid #ffffff1a}footer a{display:grid;place-items:center;min-height:44px;padding:0 12px;color:#e8f3f4;border-radius:8px}footer a:hover{background:#ffffff1a}
-@media (max-width:760px){.two,.flip{grid-template-columns:1fr}.flip>div{order:0}.top .logo{flex-basis:100%}header::after{background:linear-gradient(0deg,#0a2630,#04161f99 40%,#04161f99)}}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}`;
+@media (max-width:760px){.two,.flip{grid-template-columns:1fr}.flip>div{order:0}.top{gap:4px 14px}.top a:not(.logo){padding:10px 0}.top .logo{flex-basis:100%}table{min-width:0}thead{position:absolute;clip-path:inset(50%)}.tab tbody tr{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 16px}.tab tbody :is(th,td){padding:0}.tab td:nth-child(2)::before{content:attr(data-n) ': ';color:#cfe2e5}.tab td:nth-child(3){grid-row:2;grid-column:1/-1;color:#cfe2e5}.tab td:nth-child(4){grid-row:3;grid-column:1/-1}header::after{background:linear-gradient(0deg,#0a2630,#04161f99 40%,#04161f99)}}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}`;
 
 function page(l, p) {
   const P = PAGES[p][l], t = T[l], o = l === 'ru' ? 'en' : 'ru';
@@ -186,16 +194,17 @@ ${head(l, p, P.title, P.desc)}
 </head>
 <body>
 <header><picture><img src="/img/land-${P.img}.webp?2" srcset="/img/land-${P.img}-s.webp?2 960w,/img/land-${P.img}.webp?2 1920w" sizes="max(100vw,150vh)" alt="" width="1920" height="1080" fetchpriority="high"></picture>
-<nav class="top"><a class="logo" href="/"><img src="/logo.svg" alt="Journey of Worlds" width="188" height="70"></a><a href="/${l}/about">${t.about}</a><a href="/${l}/guide">${t.guide}</a><a href="/${o}/${p}" hreflang="${o}" lang="${o}">${t.other}</a></nav>
+<nav class="top"><a class="logo" href="/"><img src="/logo.svg" alt="Journey of Worlds" width="188" height="70"></a><a href="/${l}/about">${t.about}</a><a href="/${l}/guide">${t.guide}</a><a href="/${l}/updates">${t.updates}</a><a href="/${o}/${p}" hreflang="${o}" lang="${o}">${t.other}</a></nav>
 <div class="hero"><h1>${P.h1}</h1><p>${P.lead}</p><a class="play" href="/">${t.play}</a></div></header>
-<main>${p === 'about' ? film(l) + shots(l) : ''}${P.body()}
+<main>${p === 'about' ? film(l) + shots(l) : ''}${P.body()}${P.faq ? `\n<section><h2>${t.asks}</h2><dl class="faq">${P.faq.map(([q, a]) => `<dt>${q}</dt><dd>${a}</dd>`).join('')}</dl></section>` : ''}
+<nav class="more" aria-label="${t.site}"><section><h2>${t.more}</h2><ul>${KEYS.filter(k => k !== p).map(k => `<li><a href="/${l}/${k}">${navOf(l, k)}</a></li>`).join('')}</ul></section></nav>
 <section class="end"><a class="play" href="/">${t.play}</a></section></main>
 <footer><a href="${GIT}" aria-label="${t.code}" title="${t.code}">${GH}</a><a href="${SIB}" aria-label="${t.chat}" title="${t.chat}"><img src="/img/sibrel.svg" alt="Sibrel" width="63" height="20"></a></footer>${p === 'about' ? `\n<script>${FILMJS}${SHOTJS}</script>` : ''}
 </body>
 </html>`;
 }
 
-const LOCS = ['', 'about', 'guide'];
+const LOCS = ['', ...KEYS], ROUTE = new RegExp(`^/(ru|en)/(${KEYS.join('|')})/?$`);
 const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${LOCS.flatMap(p => ['en', 'ru'].map(l => { const u = urls(p); return `<url><loc>${u[l]}</loc><lastmod>${DAY}</lastmod>${['ru', 'en'].map(x => `<xhtml:link rel="alternate" hreflang="${x}" href="${u[x]}"/>`).join('')}<xhtml:link rel="alternate" hreflang="x-default" href="${u.en}"/></url>`; })).join('\n')}
@@ -213,7 +222,7 @@ const langOf = req => mirror(req) || /^\s*ru\b/i.test(req.headers['accept-langua
 function home(req, html) {
   const l = langOf(req), t = T[l], P = PAGES.about[l];
   return html.replace(/<html lang="\w+">/, () => `<html lang="${l}">`).replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, () => head(l, '', t.title, t.desc))
-    .replace('<!--noscript-->', () => `<noscript class="raw"><h2>${P.h1}</h2><p>${P.lead}</p><p><a href="/${l}/about">${t.about}</a> · <a href="/${l}/guide">${t.guide}</a></p></noscript>`);
+    .replace('<!--noscript-->', () => `<noscript class="raw"><h2>${P.h1}</h2><p>${P.lead}</p><p>${KEYS.map(k => `<a href="/${l}/${k}">${navOf(l, k)}</a>`).join(' · ')}</p></noscript>`);
 }
 // видео лежит вне кода (на сервере — /opt/journey-media): в репозиторий и в выкладку игры не входит. Отдаём кусками, иначе Safari не играет и нельзя мотать
 const MEDIA = process.env.JOURNEY_MEDIA || path.join(__dirname, '..', 'journey-media');
@@ -234,7 +243,7 @@ function serve(req, res) {
   const u = req.url.split('?')[0], out = (type, body, age = 3600, more) => { res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=' + age, ...more }); res.end(req.method === 'HEAD' ? undefined : body); return true; };
   if (pics.has(u)) { const f = path.join(PUB, 'img', pics.get(u)); fs.readFile(f, (e, d) => { if (e) { res.writeHead(500); res.end(); } else out(IMG[path.extname(f)], d, 604800); }); return true; }
   if (u === '/video/trailer.mp4') return video(req, res, 'trailer.mp4');
-  const m = /^\/(ru|en)\/(about|guide)\/?$/.exec(u); if (m) return out('text/html; charset=utf-8', page(m[1], m[2]), 600);
+  const m = ROUTE.exec(u); if (m) return out('text/html; charset=utf-8', page(m[1], m[2]), 600);
   if (u === '/robots.txt') return out('text/plain; charset=utf-8', `User-agent: *\nAllow: /\nDisallow: /car-sound/\nDisallow: /online\n\nSitemap: ${mirror(req) ? RU : EN}/sitemap.xml\n`);
   if (u === '/sitemap.xml') return out('application/xml; charset=utf-8', sitemap());
   if (u === '/manifest.webmanifest') return out('application/manifest+json; charset=utf-8', manifest(langOf(req)), 3600, { Vary: 'Accept-Language' });
