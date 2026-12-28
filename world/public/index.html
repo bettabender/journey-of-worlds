@@ -1037,6 +1037,7 @@ body.tch #emoList kbd{display:none}
 @media (prefers-reduced-motion:reduce){#jBg img{transition:none}#jDoll.hop{animation:none}}
 .padsel{outline:3px solid #ffd166!important;outline-offset:2px;box-shadow:0 0 0 6px #ffd16640!important}.padslot{outline:3px solid #ffd166;outline-offset:-2px}body.pad #touchBtns,body.pad #stickHint{display:none!important}
 </style>
+<link rel="stylesheet" href="/ui.css">
 </head>
 <body>
 <button id="hookBtn" type="button" hidden>🎣 Смотать</button><div id="tint"></div><div id="cream"></div><div id="hurtFx"></div><div id="cross" hidden></div><div id="blind" hidden></div><div id="hsBar" hidden></div><div id="navHint" hidden><i>⬆</i><span></span></div><div id="evBar" hidden></div>
@@ -1150,47 +1151,46 @@ body.tch #emoList kbd{display:none}
 
 <div id="chat" hidden>
   <div id="log" aria-live="polite"></div>
-  <form id="chatForm"><input id="msg" class="field" maxlength="120" placeholder="Написать всем…" autocomplete="off"><button type="submit" aria-label="Отправить">→</button></form>
+  <form id="chatForm"><input id="msg" class="field" maxlength="120" placeholder="Написать всем…" autocomplete="off"><button type="button" id="chatX" class="touchonly" aria-label="Закрыть чат">×</button><button type="submit" aria-label="Отправить">→</button></form>
 </div>
 <button id="wakeBed" type="button" hidden>Встать</button>
 <div id="acts" hidden>
   <button data-a="kick" class="kick touchonly">Удар</button>
+  <h3>Окна</h3>
+  <button data-a="pockets" class="hl">Карман<kbd>I</kbd></button>
+  <button data-a="map" class="hl">Карта<kbd>M</kbd></button>
+  <button data-a="journal" class="hl">Задания<kbd>N</kbd></button>
+  <button data-a="book" class="hl">Путеводитель<kbd>L</kbd></button>
+  <button data-a="shop" class="hl more">Гардероб<kbd>U</kbd></button>
+  <button data-a="role" class="hl more">Роль<kbd>K</kbd></button>
+  <button data-a="worlds" class="hl more">Миры<kbd>J</kbd></button>
+  <button data-a="settings" class="hl more">Настройки<kbd>,</kbd></button>
+  <h3>Действия</h3>
+  <button data-a="build" class="hl">Стройка<kbd>X</kbd></button>
   <button data-a="emo">Эмоции<kbd>O</kbd></button>
   <button data-a="eat">Поесть<kbd>Y</kbd></button>
+  <button data-a="hs" class="hl more">Прятки<kbd>P</kbd></button>
   <button data-a="plant" class="more">Цветок<kbd>G</kbd></button>
   <button data-a="fw" class="more">Салют<kbd>V</kbd></button>
   <button data-a="view" class="more">Вид<kbd>C</kbd></button>
-  <button data-a="pockets" class="hl">Карман<kbd>I</kbd></button>
-  <button data-a="hs" class="hl more">Прятки<kbd>P</kbd></button>
-  <button data-a="build" class="hl">Стройка<kbd>X</kbd></button>
-  <button data-a="book" class="hl">Путеводитель<kbd>L</kbd></button>
-  <button data-a="journal" class="hl">Задания<kbd>N</kbd></button>
-  <button data-a="map" class="hl">Карта<kbd>M</kbd></button>
-  <button data-a="role" class="hl more">Роль<kbd>K</kbd></button>
-  <button data-a="shop" class="hl more">Скины<kbd>U</kbd></button>
-  <button data-a="worlds" class="hl more">Миры<kbd>J</kbd></button>
-  <button data-a="settings" class="hl more">⚙ Настройки<kbd>,</kbd></button>
-  <button data-a="chat" class="touchonly">Чат</button>
   <button data-a="help">Управление</button>
-  <button data-a="moreToggle">Закрыть</button>
 </div>
 <div id="banner" style="opacity:0"></div>
 
 <div id="worlds" class="modal" hidden><div class="card">
-  <h2>Миры</h2>
+  <div class="caseHead"><h2>Миры</h2><button class="ghost close" type="button" aria-label="Закрыть">×</button></div>
   <p id="curWorld"></p>
   <div id="wlist"></div>
   <button id="newWorld" class="primary" style="width:100%">Создать новый мир</button>
   <form id="seedForm"><input id="seedIn" class="field" inputmode="numeric" maxlength="10" placeholder="Номер мира" autocomplete="off"><button class="ghost" type="submit">Перейти</button></form>
-  <div class="row"><button id="copyLink" class="ghost" type="button">Скопировать ссылку</button><button class="ghost close" type="button">Закрыть</button></div>
+  <div class="row"><button id="copyLink" class="ghost" type="button">Скопировать ссылку</button></div>
   <input id="linkOut" class="field" readonly hidden style="margin-top:8px;font-size:13px">
 </div></div>
 
 <div id="roleModal" class="modal" hidden><div class="card wide">
-  <h2>Кем играть?</h2>
+  <div class="caseHead"><h2>Кем играть?</h2><button class="ghost close" type="button" aria-label="Закрыть">×</button></div>
   <p>Роль можно менять в любой момент (кроме розыска). Арестовать можно только вора.</p>
   <div id="roles" class="list"></div>
-  <button class="ghost close" type="button">Закрыть</button>
 </div></div>
 
 <div id="bookModal" class="modal" hidden><div class="card wide">
@@ -1249,35 +1249,53 @@ body.tch #emoList kbd{display:none}
   <div id="pockets" class="list"></div>
 </div></div>
 
-<div id="setModal" class="modal" hidden><div class="card">
-  <h2>Настройки</h2>
-  <label>Язык</label><div class="pick raw" id="setLang"><button type="button" data-l="ru">🇷🇺 Русский</button><button type="button" data-l="en">🇬🇧 English</button></div>
-  <label>Громкость</label><input id="setVol" type="range" min="0" max="1" step="0.05" style="width:100%">
-  <label>Графика и дальность прорисовки</label><div class="pick" id="setQ"><button type="button" data-q="0">Низкая</button><button type="button" data-q="1">Средняя</button><button type="button" data-q="2">Высокая</button><button type="button" data-q="3">Ультра</button></div>
-  <p id="setQInfo" style="margin-top:8px;font-size:13px"></p>
-  <div class="setgrid">
-    <label for="sSens">Чувствительность камеры</label><input id="sSens" type="range" min="0.3" max="2.5" step="0.05">
-    <label for="sFov">Угол обзора</label><input id="sFov" type="range" min="50" max="95" step="1">
+<div id="setModal" class="modal" hidden><div class="card wide">
+  <div class="caseHead"><h2>Настройки</h2><button class="ghost close" type="button" aria-label="Закрыть">×</button></div>
+  <div class="caseTabs" id="setTabs"><button type="button" value="main">Основное</button><button type="button" value="gfx">Графика</button><button type="button" value="cam">Камера</button><button type="button" value="pad">Джойстик</button></div>
+  <div class="tabBody" id="setBody">
+  <section data-tab="main">
+   <div class="setgrid">
+    <label>Язык</label><div class="pick raw" id="setLang"><button type="button" data-l="ru">Русский</button><button type="button" data-l="en">English</button></div>
+    <label for="setVol">Громкость</label><input id="setVol" type="range" min="0" max="1" step="0.05">
+    <label for="sSnd">Новые звуки</label><input id="sSnd" type="checkbox">
+    <label for="sAmb">Звуки природы</label><input id="sAmb" type="range" min="0" max="1" step="0.05">
+    <label for="sNames">Имена над игроками</label><input id="sNames" type="checkbox">
+    <label for="sBub">Облачка с репликами зверей</label><input id="sBub" type="checkbox">
+    <label for="sMini">Мини-карта</label><input id="sMini" type="checkbox">
+    <label for="sFps">Показывать FPS</label><input id="sFps" type="checkbox">
+   </div>
+   <button class="ghost" id="sFull" type="button">⛶ Полный экран</button>
+   <div id="iosFull" hidden>На iPhone Safari не даёт сайтам полный экран. Сделай так:<br>1. Нажми <b>«Поделиться»</b> <span class="shr">⬆</span> внизу Safari<br>2. Выбери <b>«На экран „Домой“»</b><br>3. Открывай игру с иконки — она будет на весь экран, без панелей браузера</div>
+  </section>
+  <section data-tab="gfx" hidden>
+   <div class="pick" id="setQ"><button type="button" data-q="0">Низкая</button><button type="button" data-q="1">Средняя</button><button type="button" data-q="2">Высокая</button><button type="button" data-q="3">Ультра</button></div>
+   <p id="setQInfo"></p>
+   <div class="setgrid">
+    <label for="sRes">Чёткость картинки</label><input id="sRes" type="range" min="0.5" max="1" step="0.05" title="Левее — картинка мягче, а игра быстрее">
     <label for="sLine">Контуры, как в мультике</label><select id="sLine" class="field" style="width:178px;padding:6px 8px;font-size:13px"><option value="0">Нет</option><option value="1">Тонкие</option><option value="2">Заметные</option></select>
-    <label for="sHand">Рука с предметом</label><select id="sHand" class="field" style="width:178px;padding:6px 8px;font-size:13px"><option value="0">Правая</option><option value="1">Левая</option></select>
     <label for="sGrass">Трава</label><select id="sGrass" class="field" style="width:178px;padding:6px 8px;font-size:13px"><option value="0">Редкая</option><option value="1">Обычная</option><option value="2">Густая</option><option value="3">Очень густая</option></select>
+    <label for="sShd">Дальность теней</label><input id="sShd" type="range" min="0.6" max="3" step="0.1">
+    <label for="sCdist">Дальность прорисовки персонажей и зверей</label><input id="sCdist" type="range" min="25" max="220" step="5">
     <label for="sGlow">Мягкое свечение</label><input id="sGlow" type="checkbox">
     <label for="sPaint">Свои краски у каждого края</label><input id="sPaint" type="checkbox">
     <label for="sWater">Живая вода: волны, пена, отражения</label><input id="sWater" type="checkbox">
-    <label for="sRes">Чёткость картинки</label><input id="sRes" type="range" min="0.5" max="1" step="0.05" title="Левее — картинка мягче, а игра быстрее">
-    <label for="sShd">Дальность теней</label><input id="sShd" type="range" min="0.6" max="3" step="0.1">
-    <label for="sCdist">Дальность прорисовки персонажей и зверей</label><input id="sCdist" type="range" min="25" max="220" step="5">
-    <label for="sAmb">Звуки природы</label><input id="sAmb" type="range" min="0" max="1" step="0.05">
+   </div>
+  </section>
+  <section data-tab="cam" hidden>
+   <div class="setgrid">
+    <label for="sSens">Чувствительность камеры</label><input id="sSens" type="range" min="0.3" max="2.5" step="0.05">
+    <label for="sFov">Угол обзора</label><input id="sFov" type="range" min="50" max="95" step="1">
+    <label for="sHand">Рука с предметом</label><select id="sHand" class="field" style="width:178px;padding:6px 8px;font-size:13px"><option value="0">Правая</option><option value="1">Левая</option></select>
     <label for="sInv">Инвертировать камеру по вертикали</label><input id="sInv" type="checkbox">
-    <label for="sNames">Имена над игроками</label><input id="sNames" type="checkbox">
     <label for="sShake">Тряска камеры</label><input id="sShake" type="checkbox">
-    <label for="sMini">Мини-карта</label><input id="sMini" type="checkbox">
-    <label for="sFps">Показывать FPS</label><input id="sFps" type="checkbox">
-    <label for="sBub">Облачка с репликами зверей</label><input id="sBub" type="checkbox">
+   </div>
+  </section>
+  <section data-tab="pad" hidden>
+   <p id="padInfo" style="font-size:13px"></p><div class="pick"><button type="button" class="ghost" id="padHelp">Кнопки джойстика</button><button type="button" class="ghost" id="padMap" hidden>Настроить кнопки</button><button type="button" class="ghost" id="padReset" hidden>Сбросить раскладку</button><button type="button" class="ghost" id="padTest" hidden>Проверить геймпад</button><button type="button" class="ghost" id="dsCon" hidden>Подключить DualSense</button></div>
+   <div class="setgrid">
     <label for="sVib">Вибрация джойстика</label><input id="sVib" type="checkbox">
     <label for="sVibk">Сила вибрации</label><input id="sVibk" type="range" min="0.2" max="1.6" step="0.1">
-  </div>
-  <label>Джойстик</label><p id="padInfo" style="font-size:13px"></p><div class="pick"><button type="button" class="ghost" id="padHelp">Кнопки джойстика</button><button type="button" class="ghost" id="padMap" hidden>Настроить кнопки</button><button type="button" class="ghost" id="padReset" hidden>Сбросить раскладку</button><button type="button" class="ghost" id="padTest" hidden>Проверить геймпад</button><button type="button" class="ghost" id="dsCon" hidden>Подключить DualSense</button></div>
+   </div>
   <p id="dsNo" style="font-size:13px" hidden>Усилие курков, подсветка и гироскоп DualSense работают в Chrome и Edge на компьютере</p>
   <p id="dsInfo" style="font-size:13px;font-variant-numeric:tabular-nums" hidden></p>
   <div class="setgrid" id="dsBox" hidden>
@@ -1287,9 +1305,8 @@ body.tch #emoList kbd{display:none}
     <label for="sLed">Подсветка геймпада</label><input id="sLed" type="checkbox">
     <label for="sTpad">Тачпад</label><input id="sTpad" type="checkbox">
   </div>
-  <button class="ghost" id="sFull" type="button" style="margin-top:8px">⛶ Полный экран</button>
-  <div id="iosFull" hidden>На iPhone Safari не даёт сайтам полный экран. Сделай так:<br>1. Нажми <b>«Поделиться»</b> <span class="shr">⬆</span> внизу Safari<br>2. Выбери <b>«На экран „Домой“»</b><br>3. Открывай игру с иконки — она будет на весь экран, без панелей браузера</div>
-  <button class="ghost close" type="button" style="margin-top:10px">Готово</button>
+  </section>
+  </div>
 </div></div>
 
 <div id="padWiz" class="modal" hidden><div class="card" style="text-align:center">
@@ -1298,11 +1315,22 @@ body.tch #emoList kbd{display:none}
 </div></div>
 
 <div id="helpModal" class="modal" hidden><div class="card wide">
-  <h2>Управление</h2>
-  <div id="keys"></div>
-  <h2 id="padKeysH" style="margin-top:16px">Джойстик</h2>
-  <div id="padKeys"></div>
-  <button class="ghost close" type="button">Понятно</button>
+  <div class="caseHead"><h2>Управление</h2><button class="ghost close" type="button" aria-label="Закрыть">×</button></div>
+  <div class="caseTabs" id="helpTabs"><button type="button" value="touch" class="touchonly">Пальцы</button><button type="button" value="keys">Клавиатура и мышь</button><button type="button" value="pad">Джойстик</button></div>
+  <div class="tabBody" id="helpBody">
+  <section data-tab="touch" hidden><ul id="touchHelp">
+   <li><i>🕹️</i><div><b>Ходить</b><span>Веди пальцем по левой половине экрана</span></div></li>
+   <li><i>👀</i><div><b>Смотреть вокруг</b><span>Веди пальцем по правой половине экрана</span></div></li>
+   <li><i>✋</i><div><b>Действие</b><span>Поговорить, сесть в машину, погладить зверя: подойди и нажми</span></div></li>
+   <li><i>👊</i><div><b>Удар</b><span>Три подряд — серия, удержи — сильный удар</span></div></li>
+   <li><i>🎒</i><div><b>Вещи</b><span>Выбери предмет на нижней панели и коснись места в мире</span></div></li>
+   <li><i>🧱</i><div><b>Стройка</b><span>Нажми «Блоки» внизу, наведи рамку камерой и жми «Поставить»</span></div></li>
+   <li><i>☰</i><div><b>Меню</b><span>Карта, задания, гардероб и всё остальное — справа вверху</span></div></li>
+  </ul></section>
+  <section data-tab="keys"><div id="keys"></div></section>
+  <section data-tab="pad" hidden><i id="padKeysH"></i><div id="padKeys"></div></section>
+  </div>
+  <button class="primary close" type="button">Понятно</button>
 </div></div>
 
 <div id="stick"><div id="knob"></div></div><div id="stickHint">ходить</div>
@@ -1328,6 +1356,8 @@ body.tch #emoList kbd{display:none}
 <script src="/epic.js"></script>
 <script src="/tale.js"></script>
 <script src="/studio.js"></script>
+<script src="/sounds.js"></script>
 <script src="/game.js"></script>
+<script src="/ui.js"></script>
 </body>
 </html>

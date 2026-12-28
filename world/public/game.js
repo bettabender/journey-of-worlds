@@ -105,8 +105,8 @@ const BLOCK_COL = ['#8a5a3a', '#c89a5a', '#9a96a8', '#b8504a', '#a8e0f5', '#7af0
 BLOCK_COL.push(...LD.BLOCK_COL); // кузница и блоки из материалов краёв
 const touch = matchMedia('(pointer:coarse)').matches;
 if (touch) document.body.classList.add('tch');
-{ const IC = { kick: '🦶', e1: '👋', e2: '💃', e3: '💖', e4: '🪑', emo: '😊', eat: '🍎', plant: '🌸', fw: '🎆', view: '🎥', pockets: '🎒', hs: '🙈', build: '🧱', map: '🗺️', role: '🎭', shop: '👕', worlds: '🌍', settings: '⚙️', chat: '💬', moreToggle: '☰' };
-  for (const b of document.querySelectorAll('#acts button')) { const ic = IC[b.dataset.a]; if (!ic) continue; const tn = [...b.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); if (!tn) continue; const s = document.createElement('span'); s.textContent = tn.textContent.replace('⚙', '').trim(); const i = document.createElement('i'); i.className = 'ic'; i.textContent = ic; i.style.fontStyle = 'normal'; if (touch) { b.replaceChild(s, tn); b.prepend(i); b.setAttribute('aria-label', s.textContent); } }
+{ const IC = { kick: '🦶', e1: '👋', e2: '💃', e3: '💖', e4: '🪑', emo: '😊', eat: '🍎', plant: '🌸', fw: '🎆', view: '🎥', pockets: '🎒', hs: '🙈', build: '🧱', map: '🗺️', role: '🎭', shop: '👕', worlds: '🌍', settings: '⚙️', chat: '💬', book: '🧭', journal: '📜', help: '❔' };
+  for (const b of document.querySelectorAll('#acts button')) { const ic = IC[b.dataset.a]; if (!ic) continue; const tn = [...b.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); if (!tn) continue; const s = document.createElement('span'); s.textContent = tn.textContent.replace('⚙', '').trim(); const i = document.createElement('i'); i.className = 'ic'; i.textContent = ic; i.style.fontStyle = 'normal'; b.replaceChild(s, tn); b.prepend(i); b.setAttribute('aria-label', s.textContent); }
   const TI = { actBtn: '✋', hitBtn: '👊', throwBtn: '❄️', jumpBtn: '⬆' };
   if (touch) for (const [id, ic] of Object.entries(TI)) { const b = document.getElementById(id); if (!b) continue; const s = document.createElement('span'); s.textContent = b.textContent; b.textContent = ic; b.append(s); }
 }
@@ -126,11 +126,12 @@ picker('colors', v => { myColor = v; drawJoinHero(); }); picker('hats', v => { m
 function pickSx(v, by) { mySx = v; if (by) sxPick = true; for (const b of $('jSex').children) b.setAttribute('aria-pressed', b.dataset.v === v); $('jSex').classList.remove('miss'); }
 pickSx(mySx); $('jSex').onclick = e => { const v = e.target.dataset.v; if (v) { pickSx(v, true); drawJoinHero(); } };
 $('hatBox').onclick = e => { const d = +e.target.dataset.d; if (d) $('hats').children[(myHat + d + HATS.length) % HATS.length].click(); };
-const KEYS = [['WASD', 'ходить, Shift — бежать'], ['Мышь', 'зажми и тяни — камера, колесо — приближение'], ['Клик', 'снежок (или Z). С лопатой — копать, ПКМ насыпать; с киркой — ломать блок; с гитарой — играть'], ['Пробел', 'прыжок · в наручниках — вырываться · на быке — держаться'],
-  ['E', 'меню действий: коровы, быки, зомби, игроки, деревья, камни, вода, костёр'], ['F / клик с оружием', 'удар, три подряд — серия; удержи — сильный удар'], ['ПКМ / Q с оружием', 'блок; закройся в самый момент удара — отбив, враг оглушён'], ['Дважды W A S D', 'перекат: от удара уходишь без урона'], ['C', 'вид от первого лица (клик — захватить мышь)'], ['X', 'стройка · B — все блоки, Q — убрать, 1–8 — выбор блока'],
-  ['M', 'карта'], ['I', 'карман: лопата, кирка, топор, удочка, фонарик, зонт, гитара, скейт, шарик'], ['P', 'прятки: участвовать · во время игры — сменить облик'], ['Y', 'съесть лучшее из еды (или клик по еде слева)'], ['R / T', 'наручники, освободить, лечить · украсть (вор)'], ['H / Q / B', 'дай пять / толкнуть / подарить кристалл'],
-  ['G / V', 'цветок / салют'], ['Tab / Shift + Tab', 'нижняя панель вперёд / назад'], ['1–8', 'быстрые ячейки'], ['O / B', 'все эмоции / все блоки в стройке'], ['ПКМ', 'заменить эмоцию или блок на панели'], ['Shift + 1–4', 'эмоции'], ['K / U / J / ,', 'роль / скины / миры / настройки'], ['Enter', 'чат']];
-$('keys').innerHTML = KEYS.map(([k, v]) => `<kbd>${k}</kbd><span>${v}</span>`).join('');
+const KEYS = [
+  ['Ходьба и камера', [['WASD', 'ходить, Shift — бежать'], ['Мышь', 'зажми и тяни — камера, колесо — приближение'], ['Пробел', 'прыжок · в наручниках — вырываться · на быке — держаться'], ['C', 'вид от первого лица (клик — захватить мышь)']]],
+  ['Бой', [['F / клик с оружием', 'удар, три подряд — серия; удержи — сильный удар'], ['ПКМ / Q с оружием', 'блок; закройся в самый момент удара — отбив, враг оглушён'], ['Дважды W A S D', 'перекат: от удара уходишь без урона'], ['Клик', 'снежок (или Z). С лопатой — копать, ПКМ насыпать; с киркой — ломать блок; с гитарой — играть']]],
+  ['Дела', [['E', 'меню действий: коровы, быки, зомби, игроки, деревья, камни, вода, костёр'], ['X', 'стройка · B — все блоки, Q — убрать, 1–8 — выбор блока'], ['Y', 'съесть лучшее из еды (или клик по еде слева)'], ['R / T', 'наручники, освободить, лечить · украсть (вор)'], ['H / Q / B', 'дай пять / толкнуть / подарить кристалл'], ['G / V', 'цветок / салют'], ['P', 'прятки: участвовать · во время игры — сменить облик']]],
+  ['Панель и окна', [['1–8', 'быстрые ячейки'], ['Tab / Shift + Tab', 'нижняя панель вперёд / назад'], ['I', 'карман: лопата, кирка, топор, удочка, фонарик, зонт, гитара, скейт, шарик'], ['M', 'карта'], ['K / U / J / ,', 'роль / скины / миры / настройки'], ['O / B', 'все эмоции / все блоки в стройке'], ['Shift + 1–4', 'эмоции'], ['ПКМ', 'заменить эмоцию или блок на панели'], ['Enter', 'чат']]]];
+$('keys').innerHTML = KEYS.map(([t, l]) => `<section><h3>${t}</h3><div class="kl">${l.map(([k, v]) => `<kbd>${k}</kbd><span>${v}</span>`).join('')}</div></section>`).join('');
 for (const b of document.querySelectorAll('.modal .close')) b.onclick = () => b.closest('.modal').hidden = true;
 
 // ================= рендер =================
@@ -4534,8 +4535,9 @@ function audioInit() {
   for (const k of ['wind', 'rain', 'waves', 'fire', 'lava', 'hum', 'leaves']) {
     const src = c.createBufferSource(); src.buffer = buf; src.loop = true; const f = c.createBiquadFilter(), g = c.createGain(); g.gain.value = 0;
     f.type = { wind: 'bandpass', rain: 'highpass', waves: 'lowpass', fire: 'bandpass', lava: 'lowpass', hum: 'lowpass', leaves: 'bandpass' }[k]; f.frequency.value = { wind: 500, rain: 2500, waves: 500, fire: 1800, lava: 220, hum: 160, leaves: 3400 }[k]; f.Q.value = k === 'wind' ? .7 : 1;
-    src.connect(f); f.connect(g); g.connect(SND.master); src.start(); SND.loops[k] = { g, f, v: 0 };
+    const o = c.createGain(); src.connect(f); f.connect(o); o.connect(g); g.connect(SND.master); src.start(); SND.loops[k] = { g, f, o, v: 0 };
   }
+  SMP.init(SND, SET.snd);
   return true;
 }
 function setVolume(v) { SND.vol = v; if (SND.master) SND.master.gain.value = v; try { localStorage.setItem('isle-vol', v); } catch (e) {} }
@@ -4679,7 +4681,7 @@ function sfx(name, at) {
   const f = SFX[name] || (typeof name === 'number' ? VOICES[name] : null); if (!f) return;
   if (d > 1.2) SND.dest = spatialNode(at); // слева/справа, спереди/сзади, за стеной — глуше
   else if (vol < .99) { const g = SND.ctx.createGain(); g.gain.value = vol; g.connect(SND.master); SND.dest = g; }
-  try { f(at || {}); } finally { SND.dest = null; }
+  try { if (name === 'step' && performance.now() < quackT || !SMP.play(name, at || {})) f(at || {}); } finally { SND.dest = null; }
 }
 function playDrum(seed, vol) {
   if (!audioInit()) return; const r = IslandWorld.rng(seed), c = SND.ctx, g = c.createGain(); g.gain.value = vol * 4; g.connect(SND.spat || SND.master); SND.dest = g;
@@ -4698,6 +4700,7 @@ function ambient(dt, now, p, night, inCave, speed) {
   set('waves', wd < 99 ? clamp(.22 - wd * .012, 0, .22) * (.7 + .3 * Math.sin(now / 1800)) : 0);
   let fd = 99; for (const b of blockData.values()) if (b.k === 6) fd = Math.min(fd, Math.hypot((b.x + .5) * BS - p.x, (b.z + .5) * BS - p.z));
   if (fireLight) { const fp = fireLight.getWorldPosition(tmpV); fd = Math.min(fd, Math.hypot(fp.x - p.x, fp.z - p.z)); }
+  if (L.cave) set('cave', inCave ? .3 : 0);
   set('fire', fd < 12 ? (1 - fd / 12) * .12 : 0); if (fd < 8 && Math.random() < dt * 6) sfx('crackle');
   const lv = !inCave && W.lavaAt(p.x, p.z); let ld = lavaNear.d; if (!inCave && performance.now() - lavaNear.t > 500) { lavaNear.t = performance.now(); ld = 99; for (const r of [0, 4, 9, 15]) if (ld === 99) for (let a = 0; a < 6.28; a += r ? 1.05 : 7) if (W.lavaAt(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)) { ld = r; break; } lavaNear.d = ld; }
   set('lava', ld < 18 ? (1 - Math.max(0, ld) / 18) * .35 : 0); if (ld < 10 && Math.random() < dt * 1.5) sfx('bubble');
@@ -5673,7 +5676,7 @@ $('seedForm').onsubmit = e => { e.preventDefault(); const v = parseInt($('seedIn
 $('copyLink').onclick = async () => { const l = worldLink(); try { await navigator.clipboard.writeText(l); $('copyLink').textContent = 'Ссылка скопирована'; } catch (e) { $('linkOut').hidden = false; $('linkOut').value = l; $('linkOut').select(); } setTimeout(() => $('copyLink').textContent = 'Скопировать ссылку', 2000); };
 function openRoles() {
   $('roles').textContent = '';
-  ROLES.forEach((r, i) => { const lk = ROLE_LVL[i] > myLvl, b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', i === (me?.role | 0)); if (lk) b.style.opacity = .55; const t = document.createElement('b'); t.textContent = r.n + (lk ? ' 🔒 ур.' + ROLE_LVL[i] : ''); t.style.color = i ? r.c.replace(/,[\d.]+\)$/, ',1)') : '#fff'; const s = document.createElement('small'); s.textContent = r.d; b.append(t, s); b.onclick = () => { if (lk) return toast('Роль откроется на уровне ' + ROLE_LVL[i] + '. Опыт дают дела в мире'); net({ t: 'role', r: i }); $('roleModal').hidden = true; }; $('roles').append(b); });
+  ROLES.forEach((r, i) => { const lk = ROLE_LVL[i] > myLvl, b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', i === (me?.role | 0)); b.classList.toggle('lock', lk); b.style.setProperty('--c', i ? r.c.replace(/,[\d.]+\)$/, ',1)') : '#8fb3bb'); const t = document.createElement('b'); t.textContent = r.n + (lk ? ' 🔒 ур.' + ROLE_LVL[i] : ''); const s = document.createElement('small'); s.textContent = r.d; b.append(t, s); b.onclick = () => { if (lk) return toast('Роль откроется на уровне ' + ROLE_LVL[i] + '. Опыт дают дела в мире'); net({ t: 'role', r: i }); $('roleModal').hidden = true; }; $('roles').append(b); });
   $('roleModal').hidden = false;
 }
 const slotsUI = { head:'Голова', face:'Лицо', neck:'Шея', body:'Тело', back:'Спина', waist:'Пояс', legs:'Ноги', feet:'Обувь', hands:'Руки' };
@@ -7312,7 +7315,7 @@ function roleKey() { // R
   net({ t: 'free' });
 }
 const ACT = { help: () => { $('helpModal').hidden=false; }, emo: () => openEmotes(), pockets: () => openPockets(), hs: () => hsKey(), kick: strike, plant: () => carBusy(true) || net({ t: 'plant' }), fw: () => net({ t: 'firework' }), journal: () => openJournal(), book: () => openBook(), eat: eatBest, view: () => toggleView(), build: () => toggleBuild(), map: openMap, role: openRoles, shop: openShop, worlds: openWorlds, settings: () => openSettings(), moreToggle: () => $('acts').classList.toggle('open'), chat: () => { const o = document.body.classList.toggle('chatOpen'); if (o) setTimeout(() => $('msg').focus(), 50); else $('msg').blur(); } };
-const SET = { sens: 1, fov: 60, amb: 1, inv: false, names: true, shake: true, mini: true, fps: false, bub: true, vib: true, vibk: 1, trg: 1, gyro: 1, gsens: 1, led: true, tpad: true, shd: 1.4, res: 1, cdist: 90, line: touch ? 0 : 1, lefty: false, glow: true, paint: true, water: true, grass: touch ? 1 : 2 };
+const SET = { sens: 1, fov: 60, amb: 1, inv: false, names: true, shake: true, mini: true, fps: false, snd: true, bub: true, vib: true, vibk: 1, trg: 1, gyro: 1, gsens: 1, led: true, tpad: true, shd: 1.4, res: 1, cdist: 90, line: touch ? 0 : 1, lefty: false, glow: true, paint: true, water: true, grass: touch ? 1 : 2 };
 try { Object.assign(SET, JSON.parse(localStorage.getItem('isle-set') || '{}')); } catch (e) {}
 function saveSet() { try { localStorage.setItem('isle-set', JSON.stringify(SET)); } catch (e) {} applySet(); }
 let fpsN = 0, fpsT = 0;
@@ -7321,6 +7324,7 @@ const softGpu = () => { try { const gl = renderer.getContext(), x = gl.getExtens
 $('softGpu').hidden = !softGpu();
 renderer.domElement.addEventListener('webglcontextrestored', () => { const soft = softGpu(); $('softGpu').hidden = !soft; if (soft && joined) toast('Видеокарта отключилась, игра будет тормозить. Полностью закрой браузер и открой снова'); });
 function applySet() {
+  SMP.set(SET.snd);
   $('mini').style.display = SET.mini ? '' : 'none';
   let fb = $('fpsBox'); if (SET.fps && !fb) { fb = document.createElement('div'); fb.id = 'fpsBox'; document.body.append(fb); } if (!SET.fps && fb) fb.remove();
   for (const a of [me, ...others.values()]) if (a && a.tag) a.tag.visible = (a.propK < 0 || a === me) && (SET.names || a === me);
@@ -7344,7 +7348,7 @@ function openSettings() {
   for (const b of $('setLang').children) b.setAttribute('aria-pressed', b.dataset.l === window.LANG);
   $('setQInfo').textContent = Q_INFO[QUAL];
   $('sSens').value = SET.sens; $('sFov').value = SET.fov; $('sAmb').value = SET.amb; $('sShd').value = SET.shd; $('sRes').value = SET.res; $('sCdist').value = SET.cdist; $('sLine').value = SET.line; $('sGrass').value = SET.grass; $('sHand').value = SET.lefty ? 1 : 0; for (const k of ['glow', 'paint', 'water']) $('s' + k[0].toUpperCase() + k.slice(1)).checked = !!SET[k]; for (const k of ['vibk', 'trg', 'gsens', 'gyro']) $('s' + k[0].toUpperCase() + k.slice(1)).value = SET[k];
-  for (const k of ['inv', 'names', 'shake', 'mini', 'fps', 'bub', 'vib', 'led', 'tpad']) $('s' + k[0].toUpperCase() + k.slice(1)).checked = !!SET[k];
+  for (const k of ['inv', 'names', 'shake', 'mini', 'fps', 'snd', 'bub', 'vib', 'led', 'tpad']) $('s' + k[0].toUpperCase() + k.slice(1)).checked = !!SET[k];
 }
 for (const k of ['glow', 'paint', 'water']) $('s' + k[0].toUpperCase() + k.slice(1)).onchange = e => { SET[k] = e.target.checked; saveSet(); };
 $('sLine').onchange = e => { SET.line = +e.target.value; saveSet(); };
@@ -7352,7 +7356,7 @@ $('sHand').onchange = e => { SET.lefty = e.target.value === '1'; saveSet(); net(
 $('sGrass').onchange = e => { SET.grass = +e.target.value; saveSet(); regrowChunks(); };
 $('sGyro').onchange = e => { SET.gyro = +e.target.value; DS.gyOff = false; saveSet(); };
 for (const k of ['sens', 'fov', 'amb', 'shd', 'res', 'cdist', 'vibk', 'trg', 'gsens']) $('s' + k[0].toUpperCase() + k.slice(1)).oninput = e => { SET[k] = +e.target.value; saveSet(); };
-for (const k of ['inv', 'names', 'shake', 'mini', 'fps', 'bub', 'vib', 'led', 'tpad']) $('s' + k[0].toUpperCase() + k.slice(1)).onchange = e => { SET[k] = e.target.checked; saveSet(); };
+for (const k of ['inv', 'names', 'shake', 'mini', 'fps', 'snd', 'bub', 'vib', 'led', 'tpad']) $('s' + k[0].toUpperCase() + k.slice(1)).onchange = e => { SET[k] = e.target.checked; saveSet(); };
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const canFS = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 const isIOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
