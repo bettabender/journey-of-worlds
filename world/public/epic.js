@@ -28,7 +28,7 @@ window.Epic = env => {
 
   const bb = new THREE.Box3(), tall = o => o.tall || (o.tall = bb.setFromObject(o.body).getSize(V()).y || 4); // рост босса: от него зависят все планы камеры
   function begin(m) {
-    if (!me()) return; if (C) finish(); const o = bossOf(m.id), t = T(); C = { ...m, t0: t, done: {}, k: 0, o }; env.closeTalk();
+    if (!me()) return; if (C) finish(); const o = bossOf(m.id), t = T(); C = { ...m, gen: /^g\d$/.test(m.b), t0: t, done: {}, k: 0, o }; env.closeTalk();
     const b = o ? o.g.position : V(m.x, m.y, m.z), p = me().g.position; C.p = V(b.x, b.y, b.z); if (m.a === 'in' && m.x !== undefined) C.p.set(m.x, m.y, m.z); C.f = atan2(p.x - C.p.x, p.z - C.p.z); { const free = s => { let d = 0; for (const [a, r] of [[.5, 8], [-.5, 5.5]]) { look.set(C.p.x, C.p.y + 2, C.p.z); at.set(C.p.x + sin(C.f + s * a) * r, C.p.y + 1.5, C.p.z + cos(C.f + s * a) * r); clearCam(look, at); d += at.distanceTo(look) / r; } return d; }; C.side = free(1) >= free(-1) ? 1 : -1; } // с какой стороны меньше деревьев
     C.big = o ? clamp(tall(o) / 4.2, .9, 2.6) : m.v === 19 ? 2.5 : 1; C.hero = m.by && avatar(m.by) || me(); box.hidden = false; void box.offsetWidth; box.classList.add('on'); document.body.classList.add('cine'); card.className = 'ct'; hint.textContent = tr(env.touch ? 'Коснись, чтобы пропустить' : 'Пробел — пропустить'); clearTimeout(hidT);
     if (m.a === 'in') { C.how = env.closed(m.b) ? 'rise' : (WHO[m.v] || [])[1] || 'drop'; sfx('erumble'); } if (m.a === 'ph') sfx('dull');

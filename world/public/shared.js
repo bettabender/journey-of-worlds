@@ -350,7 +350,7 @@
         let mn = 1e9, mx = -1e9; for (let a = 0; a < 6.28; a += .8) for (const d of [0, 4, 8]) { const y = baseHeight(cx + Math.cos(a) * d, cz + Math.sin(a) * d); mn = Math.min(mn, y); mx = Math.max(mx, y); }
         if (h > 1 && h < 16 && bw[6] < .4 && mn > .7 && mx - mn < 2.2) {
           const nm = (big ? TNAME : VNAME)[Math.floor(nr * (big ? TNAME : VNAME).length)];
-          t = { id: key, x: cx, z: cz, y: h, big: big ? 1 : 0, bi, R: big ? 64 : 40, name: nm[0], en: nm[1], houses: [], deco: [] };
+          t = { id: key, x: cx, z: cz, y: h, big: big ? 1 : 0, bi, R: big ? 64 : 40, name: nm[0], en: nm[1], houses: [] };
           const n = big ? 28 : 12;
           for (let i = 0; i < n * 5 && t.houses.length < n; i++) {
             const ring = big ? i % 3 : i & 1, a = r() * 6.283, d = (big ? [18, 31, 44][ring] : [15, 25][ring]) + r() * 6;
@@ -375,16 +375,7 @@
           }
           if (t.houses.length < 3) t = null;
           else {
-            t.deco.push({ k: big ? 'fountain' : 'well', x: cx, z: cz, y: h, obs: { x: cx, z: cz, r: big ? 2.3 : 1.25, top: h + 1 } });
-            for (let i = 0; i < (big ? 8 : 4); i++) { const a = i / (big ? 8 : 4) * 6.283 + .4, d = big ? 8.5 : 6.5, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; t.deco.push({ k: 'lamp', x, z, y: baseHeight(x, z), obs: { x, z, r: .15, top: 99 } }); }
-            for (let i = 0; i < (big ? 4 : 1); i++) { const a = i * 1.57 + .8 + r() * .3, d = big ? 12 : 10, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (t.houses.some(o => x > o.x0 - 2.5 && x < o.x1 + 2.5 && z > o.z0 - 2.5 && z < o.z1 + 2.5)) continue; t.deco.push({ k: 'stall', x, z, y: baseHeight(x, z), c: i, obs: { b: 1, x0: x - 1.1, x1: x + 1.1, z0: z - .5, z1: z + .5, top: baseHeight(x, z) + 1, bot: baseHeight(x, z) - 2 } }); }
-            { // украшения: клумбы, деревья, сено, бочки, фонари по улицам
-              const free = (x, z, m) => !t.houses.some(o => x > o.x0 - m && x < o.x1 + m && z > o.z0 - m && z < o.z1 + m) && !t.deco.some(o => Math.hypot(o.x - x, o.z - z) < 2.2);
-              for (let i = 0; i < (big ? 26 : 12); i++) { const a = r() * 6.283, d = 6 + r() * (t.R - 8), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, y = baseHeight(x, z), kk = r(); if (y < .6 || !free(x, z, 1.6)) continue;
-                const k = kk < .3 ? 'flowers' : kk < .5 ? 'ttree' : kk < .65 ? 'barrel' : kk < .8 ? 'hay' : big ? 'lamp' : 'cart';
-                t.deco.push({ k, x, z, y, c: Math.floor(r() * 6), ry: r() * 6.28, obs: k === 'flowers' ? { x, z, r: .01, top: y } : { x, z, r: k === 'ttree' ? .35 : k === 'lamp' ? .15 : k === 'cart' ? .9 : .5, top: k === 'lamp' || k === 'ttree' ? 99 : y + 1.1 } }); }
-            }
-            if (big) for (let i = 0; i < 6; i++) { const a = r() * 6.283, d = 13 + r() * 10, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (t.houses.some(o => x > o.x0 - 2 && x < o.x1 + 2 && z > o.z0 - 2 && z < o.z1 + 2)) continue; t.deco.push({ k: 'bench', x, z, y: baseHeight(x, z), ry: a, obs: { x, z, r: .5, top: baseHeight(x, z) + .5 } }); }
+            let dl = null, dv = -1; Object.defineProperty(t, 'deco', { get() { if (dv !== nhRev) { dv = nhRev; dl = townDeco(t); } return dl; } }); // считается, когда город рядом
           }
         }
       }
@@ -394,11 +385,79 @@
     const townAt = (x, z, pad = 0) => { const t = townOf(x, z); return t && Math.hypot(t.x - x, t.z - z) < t.R + pad ? t : null; };
     const houseRaw = (x, z) => { const t = townOf(x, z); if (!t) return null; for (const h of t.houses) if (x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) return h; return null; };
     const houseAt = (x, z) => { const h = houseRaw(x, z); return h && !noHouse.has(h.id) ? h : null; };
+    // ---------- улицы: сеть дорог между домами, у каждой двери — своя дорожка к ближайшей улице ----------
+    // Считается один раз, когда город понадобился. list: { p: точки, w: ширина, t: 0 улица · 1 дорожка к двери, id: дом }, spots: площади, gates: въезды
+    let nhRev = 0;
+    function townNet(t) {
+      if (t.net) return t.net; const big = t.big, G = 1.5, Rn = t.R + 7, n = Math.ceil(Rn * 2 / G), ox = t.x - Rn, oz = t.z - Rn, N = n * n, r = rng((Math.imul(Math.round(t.x), 73856093) ^ Math.imul(Math.round(t.z), 19349663) ^ seed) | 0);
+      const cost = new Float32Array(N), road = new Uint8Array(N), K = (x, z) => { const i = Math.floor((x - ox) / G), j = Math.floor((z - oz) / G); return i < 0 || j < 0 || i >= n || j >= n ? -1 : j * n + i; }, at = k => [ox + (k % n + .5) * G, oz + (Math.floor(k / n) + .5) * G], P0 = big ? 10 : 7.5;
+      const m = Math.ceil(n / 4) + 2, hs = new Float32Array(m * m); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) hs[j * m + i] = baseHeight(ox + i * 4 * G, oz + j * 4 * G);
+      for (let k = 0; k < N; k++) { const [x, z] = at(k), u = k % n / 4, v = Math.floor(k / n) / 4, i = u | 0, j = v | 0, a = u - i, b = v - j, h = (hs[j * m + i] * (1 - a) + hs[j * m + i + 1] * a) * (1 - b) + (hs[j * m + m + i] * (1 - a) + hs[j * m + m + i + 1] * a) * b, d = Math.hypot(x - t.x, z - t.z); cost[k] = h < .8 || d > Rn ? 1e6 : 1 + fbm(x * .11 + 40, z * .11 - 17) * (big ? 1.2 : 2.6) + (d < 3.4 ? 1e6 : 0); }
+      for (const h of t.houses) for (let x = h.x0 - 2.6; x < h.x1 + 2.6 + G; x += G / 2) for (let z = h.z0 - 2.6; z < h.z1 + 2.6 + G; z += G / 2) { const k = K(x, z); if (k < 0) continue; const [cx, cz] = at(k), e = Math.max(h.x0 - cx, cx - h.x1, h.z0 - cz, cz - h.z1); if (e < .7) cost[k] = Math.max(cost[k], 5e4); else if (e < 1.7) cost[k] = Math.max(cost[k], 5); }
+      // поиск самого дешёвого пути; to — номер клетки или -1: до ближайшей готовой улицы
+      const D = new Float32Array(N), from = new Int32Array(N), HK = new Int32Array(N * 9), HV = new Float32Array(N * 9);
+      const find = (a, to) => {
+        if (a < 0) return null; D.fill(1e9); let hn = 0; const push = (k, v) => { let i = hn++; while (i) { const p = (i - 1) >> 1; if (HV[p] <= v) break; HK[i] = HK[p]; HV[i] = HV[p]; i = p; } HK[i] = k; HV[i] = v; };
+        const tx = to < 0 ? 0 : to % n, tz = to < 0 ? 0 : Math.floor(to / n), est = k => to < 0 ? 0 : Math.hypot(k % n - tx, Math.floor(k / n) - tz) * .45; D[a] = 0; from[a] = -1; push(a, est(a));
+        while (hn) {
+          const k = HK[0], v = HV[0], lk = HK[--hn], lv = HV[hn]; { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= hn) break; if (c + 1 < hn && HV[c + 1] < HV[c]) c++; if (HV[c] >= lv) break; HK[i] = HK[c]; HV[i] = HV[c]; i = c; } HK[i] = lk; HV[i] = lv; }
+          if (v > D[k] + est(k) + .001) continue; if (to < 0 ? road[k] : k === to) { const l = []; for (let q = k; q >= 0; q = from[q]) l.push(q); return l.reverse(); }
+          const i = k % n, j = (k / n) | 0; for (let dz = -1; dz < 2; dz++) for (let dx = -1; dx < 2; dx++) { if (!dx && !dz) continue; const x = i + dx, z = j + dz; if (x < 0 || z < 0 || x >= n || z >= n) continue; const q = z * n + x, c = D[k] + (road[q] ? .45 : cost[q]) * (dx && dz ? 1.414 : 1); if (c < D[q]) { D[q] = c; from[q] = k; push(q, c + est(q)); } }
+        }
+        return null;
+      };
+      const smooth = l => { let p = l.filter((q, i) => i === 0 || i === l.length - 1 || i % 3 === 0); for (let s = 0; s < 3; s++) { const o = [p[0]]; for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1]; o.push([ax * .75 + bx * .25, az * .75 + bz * .25], [ax * .25 + bx * .75, az * .25 + bz * .75]); } o.push(p[p.length - 1]); p = o; } return p.map(q => [Math.round(q[0] * 100) / 100, Math.round(q[1] * 100) / 100]); };
+      const list = [], spots = [], gates = [], bad = l => l.some(k => cost[k] > 1e4);
+      const lay = (l, w, first, last) => { const p = l.map(at); if (first) p[0] = first; if (last) p[p.length - 1] = last; const s = smooth(p); list.push({ p: s, w, t: 0 }); for (const k of l) road[k] = 1; return s; };
+      for (let k = 0; k < N; k++) { const [x, z] = at(k); if (Math.hypot(x - t.x, z - t.z) < P0 - 1) road[k] = 1; }
+      const best = (a, R0, R1, sp = .3) => { let bk = -1, bv = 1e9; for (let i = 0; i < 14; i++) { const q = a + (r() - .5) * sp * 2, d = R0 + r() * (R1 - R0), k = K(t.x + Math.cos(q) * d, t.z + Math.sin(q) * d); if (k >= 0 && cost[k] < bv) { bv = cost[k]; bk = k; } } return bv < 1e4 ? bk : -1; };
+      const W0 = big ? 3.6 : 2.8, a0 = r() * 6.283, ng = big ? 4 : 2 + (r() < .5 ? 1 : 0);
+      for (let i = 0; i < ng; i++) { // улицы от площади к въездам
+        const a = a0 + i / ng * 6.283 + (r() - .5) * .5, k = best(a, t.R - 1, t.R + 3, .35); if (k < 0) continue; const e = at(k), ea = Math.atan2(e[1] - t.z, e[0] - t.x), l = find(k, K(t.x + Math.cos(ea) * (P0 - 1.6), t.z + Math.sin(ea) * (P0 - 1.6))); if (!l || bad(l)) continue; const q = [t.x + (at(l[l.length - 1])[0] - t.x) * .8, t.z + (at(l[l.length - 1])[1] - t.z) * .8], s = lay(l, W0, null, Math.hypot(at(l[l.length - 1])[0] - t.x, at(l[l.length - 1])[1] - t.z) < P0 + 1 ? q : null);
+        gates.push({ x: e[0], z: e[1], a: Math.atan2(s[4][0] - s[0][0], s[4][1] - s[0][1]), w: W0 });
+      }
+      const loop = (R0, R1, nn, w, arc = 1) => { const c = []; for (let i = 0; i < nn; i++) { const k = best(a0 + .4 + i / nn * 6.283 * arc, R0, R1, .22); if (k >= 0) c.push(k); } const e = arc === 1 ? c.length : c.length - 1; for (let i = 0; i < e; i++) { const l = find(c[i], c[(i + 1) % c.length]); if (!l || bad(l)) continue; const nw = l.map((k, q) => !road[k] || q && !road[l[q - 1]] || q < l.length - 1 && !road[l[q + 1]]); for (let q = 0; q < l.length;) { if (!nw[q]) { q++; continue; } let z = q; while (z < l.length && nw[z]) z++; if (z - q > 1) { lay(l.slice(q, z), w); list[list.length - 1].cut = 1; } q = Math.max(z, q + 1); } } return c; };
+      const ringK = big ? loop(24, 29, 9, 3) : loop(18, 23, 6, 2.2, .7); if (big) loop(39, 44, 8, 2.4, .45 + r() * .25);
+      for (const k of ringK) { const [x, z] = at(k), f = Math.min(...t.houses.map(h => Math.max(h.x0 - x, x - h.x1, h.z0 - z, z - h.z1))); if (big && f > 2.6 && Math.hypot(x - t.x, z - t.z) > 18) spots.push({ x, z, f }); } // маленькая площадь с памятником
+      spots.sort((a, b) => b.f - a.f); spots.length = Math.min(spots.length, 1); for (const s of spots) { s.r = Math.min(5, s.f + .9); }
+      for (const h of t.houses.slice().sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z))) { // дорожки к дверям
+        const s = h.side, o = [s === 0 ? 1 : s === 1 ? -1 : 0, s === 2 ? 1 : s === 3 ? -1 : 0], d = h.door, f = [d[0] + o[0] * 1.3, d[1] + o[1] * 1.3], st = [d[0] - o[0] * .75, d[1] - o[1] * .75], l = find(K(f[0], f[1]), -1); let p;
+        if (l) { p = l.map(at); const e = p[p.length - 1]; p[0] = f; p = smooth(p); p.unshift(d); void e; } else p = [d, f]; p.unshift(st); list.push({ p, w: big ? 1.5 : 1.3, t: 1, id: h.id, end: l ? l[l.length - 1] : -1 });
+      }
+      for (let pass = 0; pass < 3; pass++) for (let i = list.length - 1; i >= 0; i--) { // тупики, где нет ни домов, ни перекрёстков, убираем
+        const l = list[i]; if (!l.cut) continue; const joined = q => Math.hypot(q[0] - t.x, q[1] - t.z) < P0 + 1 || spots.some(s => Math.hypot(q[0] - s.x, q[1] - s.z) < s.r) || list.some(o => o !== l && o.p.some((e, j) => Math.hypot(e[0] - q[0], e[1] - q[1]) < (o.t && j < 3 ? 0 : 1.9)));
+        while (l.p.length > 2 && !joined(l.p[0])) l.p.shift(); while (l.p.length > 2 && !joined(l.p[l.p.length - 1])) l.p.pop(); if (l.p.length < 4) list.splice(i, 1);
+      }
+      return t.net = { list, spots, gates, P0, Rn };
+    }
+    // растр дорог: быстрый ответ «есть ли здесь дорога»
+    function townRaster(t) {
+      if (t.ras && t.ras.rev === nhRev) return t.ras; const net = townNet(t), q = .5, n = Math.ceil(net.Rn * 2 / q), a = new Uint8Array(n * n), ox = t.x - net.Rn, oz = t.z - net.Rn, disc = (x, z, R) => { const i0 = Math.max(0, Math.floor((x - R - ox) / q)), i1 = Math.min(n - 1, Math.ceil((x + R - ox) / q)), j0 = Math.max(0, Math.floor((z - R - oz) / q)), j1 = Math.min(n - 1, Math.ceil((z + R - oz) / q)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(ox + (i + .5) * q - x, oz + (j + .5) * q - z) < R) a[j * n + i] = 1; };
+      disc(t.x, t.z, net.P0); for (const s of net.spots) disc(s.x, s.z, s.r);
+      for (const l of net.list) { if (l.id && noHouse.has(l.id)) continue; for (let i = 1; i < l.p.length; i++) { const [ax, az] = l.p[i - 1], [bx, bz] = l.p[i], m = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / .6)); for (let k = 0; k <= m; k++) disc(ax + (bx - ax) * k / m, az + (bz - az) * k / m, l.w / 2); } }
+      return t.ras = { rev: nhRev, a, n, ox, oz, q };
+    }
     function onPath(x, z) {
-      const t = townAt(x, z, 2); if (!t) return 0;
-      const d0 = Math.hypot(x - t.x, z - t.z); if (d0 < (t.big ? 10 : 7.5)) return t.big ? 2 : 1;
-      for (const h of t.houses) { if (noHouse.has(h.id)) continue; const [ax, az] = h.door, bx = t.x - ax, bz = t.z - az, l2 = bx * bx + bz * bz, u = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / l2)); if (Math.hypot(x - ax - bx * u, z - az - bz * u) < (t.big ? 1.4 : 1.1)) return t.big ? 2 : 1; }
-      return 0;
+      const t = townAt(x, z, 7); if (!t) return 0; const g = townRaster(t), i = Math.floor((x - g.ox) / g.q), j = Math.floor((z - g.oz) / g.q);
+      return i >= 0 && j >= 0 && i < g.n && j < g.n && g.a[j * g.n + i] ? t.big ? 2 : 1 : 0;
+    }
+    const roadIn = (t, x, z, s) => { const g = townRaster(t), i0 = Math.floor((x - .9 - g.ox) / g.q), i1 = Math.floor((x + s + .9 - g.ox) / g.q), j0 = Math.floor((z - .9 - g.oz) / g.q), j1 = Math.floor((z + s + .9 - g.oz) / g.q); for (let j = Math.max(0, j0); j <= j1 && j < g.n; j++) for (let i = Math.max(0, i0); i <= i1 && i < g.n; i++) if (g.a[j * g.n + i]) return true; return false; }; // задета ли клетка земли дорогой
+    // украшения стоят вдоль улиц, а не посреди них
+    function townDeco(t) {
+      const big = t.big, cx = t.x, cz = t.z, h = t.y, r = rng((Math.imul(Math.round(cx), 83492791) ^ Math.imul(Math.round(cz), 29791) ^ seed) | 0), net = townNet(t), deco = [], yy = (x, z) => baseHeight(x, z);
+      const ob = { flowers: .01, ttree: .35, lamp: .15, cart: .9 }, free = (x, z, m = 1.5, gap = 2.2) => { for (const [u, v] of [[0, 0], [.7, 0], [-.7, 0], [0, .7], [0, -.7]]) if (onPath(x + u, z + v)) return false; return !t.houses.some(o => x > o.x0 - m && x < o.x1 + m && z > o.z0 - m && z < o.z1 + m) && !deco.some(o => Math.hypot(o.x - x, o.z - z) < gap) && yy(x, z) > .7; };
+      const put = (k, x, z, ry = r() * 6.28) => { const y = yy(x, z); deco.push({ k, x, z, y, c: Math.floor(r() * 6), ry, obs: { x, z, r: ob[k] ?? .5, top: k === 'flowers' ? y : k === 'lamp' || k === 'ttree' ? 99 : k === 'bench' ? y + .5 : y + 1.1 } }); };
+      deco.push({ k: big ? 'fountain' : 'well', x: cx, z: cz, y: h, obs: { x: cx, z: cz, r: big ? 2.3 : 1.25, top: h + 1 } });
+      for (const s of net.spots) deco.push({ k: 'statue', x: s.x, z: s.z, y: yy(s.x, s.z), c: Math.floor(r() * 3), ry: Math.atan2(cx - s.x, cz - s.z), obs: { x: s.x, z: s.z, r: 1.05, top: yy(s.x, s.z) + 1.4 } });
+      for (const g of net.gates) { const u = Math.cos(g.a), v = -Math.sin(g.a), w = g.w / 2 + 1.1, x = g.x + Math.sin(g.a) * 2, z = g.z + Math.cos(g.a) * 2, y = yy(x, z); if (t.houses.some(o => x > o.x0 - 4 && x < o.x1 + 4 && z > o.z0 - 4 && z < o.z1 + 4)) continue; deco.push({ k: 'gate', x, z, y, w, ry: g.a, t, ys: [yy(x - u * w, z - v * w), yy(x + u * w, z + v * w)], obs: [-1, 1].map(s => ({ x: x + u * w * s, z: z + v * w * s, r: .32, top: y + 4.6 })) }); }
+      for (let i = 0; i < (big ? 8 : 4); i++) { const a = i / (big ? 8 : 4) * 6.283 + .4, d = big ? 8.5 : 6.5; put('lamp', cx + Math.cos(a) * d, cz + Math.sin(a) * d); }
+      for (let i = 0; i < (big ? 5 : 1); i++) for (let k = 0; k < 6; k++) { const a = i * 1.257 + .8 + r() * .9, d = net.P0 + 1.9, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, y = yy(x, z); if (!free(x, z, 2.5, 3.4)) continue; deco.push({ k: 'stall', x, z, y, c: i, obs: { b: 1, x0: x - 1.1, x1: x + 1.1, z0: z - .5, z1: z + .5, top: y + 1, bot: y - 2 } }); break; }
+      let nl = 0; for (const l of net.list) { // вдоль улиц: фонари, деревья, скамейки, клумбы; у дверей — цветы
+        if (l.t) { if (noHouse.has(l.id) || r() < .35) continue; const [ax, az] = l.p[1], [bx, bz] = l.p[2], q = Math.hypot(bx - ax, bz - az) || 1; for (const s of r() < .5 ? [1, -1] : [1]) { const x = ax - (bz - az) / q * 1.75 * s, z = az + (bx - ax) / q * 1.75 * s; if (free(x, z, .75, 1.6)) put('flowers', x, z); } continue; }
+        let run = 3 + r() * 4, sd = r() < .5 ? 1 : -1; for (let i = 1; i < l.p.length; i++) { const [ax, az] = l.p[i - 1], [bx, bz] = l.p[i], q = Math.hypot(bx - ax, bz - az); run -= q; if (run > 0 || !q) continue; const kk = r(), k = kk < (big ? .42 : .3) && nl < (big ? 16 : 6) ? 'lamp' : kk < .62 ? 'ttree' : kk < .76 ? 'bench' : kk < .92 ? 'flowers' : 'barrel', o = l.w / 2 + (k === 'ttree' ? 1.5 : 1.15), x = bx - (bz - az) / q * o * sd, z = bz + (bx - ax) / q * o * sd; run = big ? 4.6 : 5.6; sd = -sd; if (!free(x, z, k === 'ttree' ? 2 : 1.2, 2.6)) { run = 1.6; continue; } if (k === 'lamp') nl++; put(k, x, z, Math.atan2(bx - x, bz - z)); }
+      }
+      for (let i = 0; i < (big ? 14 : 12); i++) { const a = r() * 6.283, d = 9 + r() * (t.R - 11), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, kk = r(); if (free(x, z, 1.6)) put(kk < .3 ? 'flowers' : kk < .5 ? 'ttree' : kk < .68 ? 'barrel' : kk < .86 ? 'hay' : 'cart', x, z); }
+      return deco;
     }
     function townsNear(x, z, R) { const out = []; for (let i = Math.floor((x - R) / REG); i <= Math.floor((x + R) / REG); i++) for (let j = Math.floor((z - R) / REG); j <= Math.floor((z + R) / REG); j++) { const t = town(i, j); if (t) out.push(t); } return out; }
     const blocked = (x, z) => !!townAt(x, z, 6) || Math.hypot(x, z) < 15 || inField(x, z, 4) || inZone(x, z, station.zone, 3) || Math.hypot(x - portal.x, z - portal.z) < 4;
@@ -456,7 +515,7 @@
             obs.push({ b: 1, house: 1, x0: x - dx, x1: x + dx, z0: z - dz, z1: z + dz,
               bot: h.fy + 2.2, top: h.roof.eave });
           }
-          for (const d of t.deco) if (inC(d.x, d.z)) { deco.push(d); obs.push(d.obs); } if (inC(t.x, t.z)) deco.push({ k: 'sign', x: t.x, z: t.z, y: t.y, t }); } }
+          for (const d of t.deco) if (inC(d.x, d.z)) { deco.push(d); obs.push(...[].concat(d.obs)); } if (inC(t.x, t.z)) deco.push({ k: 'sign', x: t.x, z: t.z, y: t.y, t }); } }
       const bushes = [];
       { const rb = rng((Math.imul(cx, 2654435761) ^ Math.imul(cz, 40503) ^ Math.imul(seed, 9301) ^ 0x5bd1) | 0);
         for (let i = 0; i < 9; i++) { const x = x0 + rb() * CH, z = z0 + rb() * CH, kr = rb(), s = .7 + rb() * .6;
@@ -627,7 +686,7 @@
       return '';
     }
     const biome = BIOMES[biomeAt(0, 0)];
-    return { support, hopOn, setMemo: v => { memo = v ? new Map() : null; }, rockY, rocksNear, fishable, townAt, townOf, townsNear, houseAt, houseRaw, houseAtRoof, roofHeight, houseLevel, houseInterior, facilityAt, grassHeight, digNode, digBlockReason, onPath, setNoHouse: s => { noHouse = s; cache.clear(); }, noHouse: () => noHouse, REG, setFlood: v => { flood = v; }, water: () => flood, wet, baseHeight, digAt, felled, fluids, fluidNode, pondVertex, pondAt, crackLava, crackAt, waterLevel, waterDepth, isFelled: (cx, cz, i) => felled.has(cx + ',' + cz + ',' + i), lavaAt, mineById, cave, CAVE_Y, NBASE, setExtra: f => { extra = f; }, DG, digs, meshHeight, fireBase, fitFire, fitBed, setDig: (i, j, v) => { digRevision++; if (v) digs.set(i + ',' + j, v); else digs.delete(i + ',' + j); }, seed, name: worldName(seed), biome, F, portal, station, inZone, fixed, CH, WATER, G0, height, ground, biomeW, biomeAt, chunk, obsNear, mobTrace, collide, inField, fbm, rng, BIOMES };
+    return { support, hopOn, setMemo: v => { memo = v ? new Map() : null; }, rockY, rocksNear, fishable, townAt, townOf, townsNear, houseAt, houseRaw, houseAtRoof, roofHeight, houseLevel, houseInterior, facilityAt, grassHeight, digNode, digBlockReason, onPath, townNet, roadIn, setNoHouse: s => { noHouse = s; nhRev++; cache.clear(); }, noHouse: () => noHouse, REG, setFlood: v => { flood = v; }, water: () => flood, wet, baseHeight, digAt, felled, fluids, fluidNode, pondVertex, pondAt, crackLava, crackAt, waterLevel, waterDepth, isFelled: (cx, cz, i) => felled.has(cx + ',' + cz + ',' + i), lavaAt, mineById, cave, CAVE_Y, NBASE, setExtra: f => { extra = f; }, DG, digs, meshHeight, fireBase, fitFire, fitBed, setDig: (i, j, v) => { digRevision++; if (v) digs.set(i + ',' + j, v); else digs.delete(i + ',' + j); }, seed, name: worldName(seed), biome, F, portal, station, inZone, fixed, CH, WATER, G0, height, ground, biomeW, biomeAt, chunk, obsNear, mobTrace, collide, inField, fbm, rng, BIOMES };
   }
   // строительство: кубики BS×BS×BS на сетке
   const BS = 1.25;

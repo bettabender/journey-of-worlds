@@ -53,12 +53,14 @@
       for (const [w, c] of [[.5, t.big ? 0x847c78 : 0x94744a], [0, t.big ? 0xb8b0aa : 0xcaa878]]) { // край, потом сама дорожка
         g.strokeStyle = g.fillStyle = hex(c); g.lineCap = 'round'; g.lineWidth = Math.max(w ? 0 : .8, ((t.big ? 2.8 : 2.2) + w) * s);
         if (w && s < .5) continue;
-        g.beginPath(); for (const h of hs) { g.moveTo(X(h.door[0]), Z(h.door[1])); g.lineTo(cx, cz); } g.stroke();
+        const N = s < .22 ? null : W.townNet(t); if (N) { g.lineJoin = 'round'; for (const l of N.list) { if (l.id && no.has(l.id) || l.t && s < .6) continue; g.lineWidth = Math.max(w ? 0 : .8, (l.w + w) * s); g.beginPath(); l.p.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[1])) : g.moveTo(X(q[0]), Z(q[1]))); g.stroke(); } for (const q of N.spots) { g.beginPath(); g.arc(X(q.x), Z(q.z), (q.r + w / 2) * s, 0, 6.3); g.fill(); } }
         g.beginPath(); g.arc(cx, cz, ((t.big ? 10 : 7.5) + w / 2) * s, 0, 6.3); g.fill();
       }
       if (s >= 1) for (const d of t.deco) {
         const x = X(d.x), z = Z(d.z);
         if (d.k === 'fountain' || d.k === 'well') { const r = (d.k === 'well' ? .9 : 2.4) * s; g.fillStyle = '#8a8490'; g.beginPath(); g.arc(x, z, r, 0, 6.3); g.fill(); g.fillStyle = '#5ac8e0'; g.beginPath(); g.arc(x, z, r * .74, 0, 6.3); g.fill(); }
+        else if (d.k === 'statue') { g.fillStyle = '#8a8490'; g.fillRect(x - .9 * s, z - .9 * s, 1.8 * s, 1.8 * s); g.fillStyle = '#d8a84a'; g.beginPath(); g.arc(x, z, .6 * s, 0, 6.3); g.fill(); }
+        else if (d.k === 'gate') { const u = Math.cos(d.ry) * d.w * s, v = -Math.sin(d.ry) * d.w * s; g.strokeStyle = d.t.big ? '#8a8490' : '#7a4a2a'; g.lineWidth = .7 * s; g.beginPath(); g.moveTo(x - u, z - v); g.lineTo(x + u, z + v); g.stroke(); }
         else if (d.k === 'stall') { const c = ['#e8545a', '#4fa8d8', '#5ab86a', '#ffb93a'][d.c & 3]; for (let i = 0; i < 4; i++) { g.fillStyle = i & 1 ? '#ffffff' : c; g.fillRect(x + (-1.3 + i * .65) * s, z - .9 * s, .66 * s, 1.8 * s); } }
         else if (d.k === 'ttree') { const r = 1.5 * s; g.fillStyle = 'rgba(20,10,40,.22)'; g.beginPath(); g.arc(x + r * .3, z + r * .35, r, 0, 6.3); g.fill(); blob(g, x, z, r, 0x5fa85a, 5, d.x); }
         else if (d.k === 'flowers') { for (let i = 0; i < 5; i++) { g.fillStyle = ['#ff5d8f', '#ffd166', '#ffffff', '#b57bff'][(i + d.c) & 3]; g.beginPath(); g.arc(x + Math.cos(i * 1.26) * .5 * s, z + Math.sin(i * 1.26) * .5 * s, .26 * s, 0, 6.3); g.fill(); } }

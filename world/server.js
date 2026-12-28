@@ -143,6 +143,7 @@ const FILES = {
   '/craft.js': 'public/craft.js',
   '/rig.js': 'public/rig.js',
   '/epic.js': 'public/epic.js',
+  '/tale.js': 'public/tale.js',
   '/studio.js': 'public/studio.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
@@ -3179,13 +3180,14 @@ const rooms = new Map(), extras = require('./extras')(Room, { ACH, BLOCKS, BS, V
 require('./machines')(Room, { EL, COOKED, ITEMS, BLOCKS, VEH, TUNE, tuneCost, BS, ITEM_NAMES, HOST, isVeh, int, num, clean, hasBad, censor, r2, wrap, blockBox, mobHits, seatHeight, mobBody, collide, EL_N: Math.max(1, Math.round(.2 / TICK)) });
 require('./voyage')(Room, { VEH, BS, isVeh, num, r2, wrap, mobHits, seatHeight, mobBody, MAXHP, TICK });
 require('./feats')(Room, { VEH, isVeh, lvlOf, markProf: () => { profDirty = true; } });
-require('./story')(Room, { BS, BIOMES, ACC, VEH, TOOLS, DUR, SKIN_PRICE, HOST, BIG, MAXHP, r2, wrap, int, readJSON, writeJSON, markProf: () => { profDirty = true; }, blockBox, mobHits, mobBody, rng, ITEMS, ITEM_NAMES });
+const storyD = require('./story')(Room, { BS, BIOMES, ACC, VEH, TOOLS, DUR, SKIN_PRICE, HOST, BIG, MAXHP, r2, wrap, int, readJSON, writeJSON, markProf: () => { profDirty = true; }, blockBox, mobHits, mobBody, rng, ITEMS, ITEM_NAMES });
 require('./play')(Room, { BS, VEH, isVeh, int, num, r2, readJSON, writeJSON, markProf: () => { profDirty = true; }, MINED: new Set(['chop', 'shake', 'mine', 'ore', 'dig', 'harvest', 'grass', 'house', 'fish', 'bush', 'bushcut']) });
 require('./foes')(Room, { BS, HOST, BIG, r2, collide, WEAPON, markProf: () => { profDirty = true; } });
 require('./town')(Room, { BS, BLOCKS, ITEMS, ITEM_NAMES, HOST, VNAMES, isVeh, int, r2, clean, censor, readJSON, writeJSON, markProf: () => { profDirty = true; } });
 require('./ways')(Room, { BS, HOST, mobHits, mobBody, r2 });
 require('./fight')(Room, { HOST, BOSS, AHP, r2, isVeh, wrap, markProf: () => { profDirty = true; } });
 require('./epic')(Room, { r2, markProf: () => { profDirty = true; } });
+require('./tale')(Room, { S: storyD, BS, r2, int, rng, mobHits, markProf: () => { profDirty = true; } });
 const atelier = require('./atelier')(Room, { ACC, SKIN_PRICE, accounts, profiles, outfit, lvlOf, rooms: () => rooms, int, clean, hasBad, readJSON, writeJSON, markProf: () => { profDirty = true; }, dataPath: f => path.join(DATA, f) });
 function getRoom(seed) {
   if (!validSeed(seed)) seed = MAIN_SEED;

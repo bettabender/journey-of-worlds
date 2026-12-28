@@ -47,7 +47,8 @@ module.exports = (Room, D) => {
     lavender: { v: 14, dm: .9, hp: 1.3, spd: 3.8, atk: ['charge', 'summon', 'ring'], say: ['Ж-ж-жалобы в письменном виде', 'Мёд — по накладной', 'Кто опылял без допуска?!'], rage: 'Налоговая прове-ж-ж-жка!' },
     final: { v: 19, dm: 1, hp: 4, spd: 2.6, atk: ['slam', 'volley', 'ring', 'leap', 'summon'], say: ['Ну вот, пришли. А я прилёг', 'Веселье вызывает морщины', 'Давайте просто посидим и помолчим'], rage: 'Хватит меня СМЕШИТЬ!' },
   };
-  const prog = p => { let s = p.prof.story; if (!s || typeof s !== 'object') s = p.prof.story = { c: 1, i: 0, sh: {}, tr: {} }; if (!s.sh) s.sh = {}; if (!s.tr) s.tr = {}; return s; };
+  const prog = p => { let s = p.prof.story; if (!s || typeof s !== 'object') s = p.prof.story = { c: 1, i: 0, sh: {}, tr: {} }; if (!s.sh) s.sh = {}; if (!s.tr) s.tr = {};
+    if (!s.v2) { const n = Object.keys(s.sh).length; s.v2 = 1; s.td = {}; s.g = s.c >= 4 ? { 1: 1, 2: 1, 3: 1 } : s.c === 3 ? n >= 10 ? { 1: 1, 2: 1 } : { 1: 1 } : {}; } return s; }; // кто играл до появления генералов, проходит дальше без них
   const cnt = s => Object.keys(s.sh).length;
 
   // ---------- места в мире ----------
@@ -267,7 +268,7 @@ module.exports = (Room, D) => {
     const G = GUARD[m.sKey], r = this.S && this.S.run[m.sKey], s = this.S && this.sAt(m.sKey); if (!G || !r || r.mob !== m.id || !s) { this.mobs.delete(m.id); return; }
     let t = null, td = 34; for (const p of players) { if (p.sleep || p.jailUntil > now || Math.abs(p.y - m.y) > 7) continue; const d = hyp(p.x - m.x, p.z - m.z); if (d < td && hyp(p.x - m.sx, p.z - m.sz) < 40) { td = d; t = p; } }
     m.st = 0; if (t) m.idle = now; else if (!m.idle) m.idle = now;
-    const rage = m.rage ? 1.3 : 1, T = m.tele, dm = G.dm * (G.v >= 5 ? 1.2 : 1) * (r.hd ? 1.5 : 1); if (r.b === 'final') { const ox = m.x - s.x, oz = m.z - s.z, od = hyp(ox, oz); if (od > 11.5) { m.x = s.x + ox / od * 11.4; m.z = s.z + oz / od * 11.4; } m.y = s.y; if (r.shield) { if (t) m.ry = Math.atan2(t.x - m.x, t.z - m.z); m.tele = null; return; } }
+    const rage = m.rage ? 1.3 : 1, T = m.tele, dm = G.dm * (G.v >= 5 ? 1.2 : 1) * (r.hd ? 1.5 : 1); if (s.sky || r.b === 'final') { const ox = m.x - s.x, oz = m.z - s.z, od = hyp(ox, oz); if (od > 11.5) { m.x = s.x + ox / od * 11.4; m.z = s.z + oz / od * 11.4; } m.y = s.y; if (r.shield) { if (t) m.ry = Math.atan2(t.x - m.x, t.z - m.z); m.tele = null; return; } }
     if (T) {
       if (T.k === 'charge' && now >= T.at) { m.st = 2; this.moveMob(m, T.dx, T.dz, 13, dt); for (const p of players) if (!T.hit.has(p.id) && hyp(p.x - m.x, p.z - m.z) < 1.9 && Math.abs(p.y - m.y) < 2.4) { T.hit.add(p.id); this.hurt(p, Math.round(14 * dm), T.dx, T.dz, 'guard', 1.8); } if (now > T.at + 850) m.tele = null; return; }
       if (now < T.at) return; m.tele = null; this.broadcast({ t: 'matk', id: m.id });
@@ -300,6 +301,7 @@ module.exports = (Room, D) => {
     const r = this.S.run[m.sKey], s = this.sAt(m.sKey), win = new Set(m.hitters); this.mobs.delete(m.id); this.broadcast({ t: 'mdie', id: m.id, x: r2(m.x), z: r2(m.z), k: KIND });
     if (r) for (const p of people(this, r)) if (hyp(p.x - m.x, p.z - m.z) < 50) win.add(p.id);
     if (m.sKey === 'final') { if (r) this.sFinal(m, r); delete this.S.run.final; this.sRun('final'); return; }
+    if (s.gen) return this.tGenWin(m, r || {}, win, s);
     const names = []; for (const id of win) { const p = this.byId(id); if (p && prog(p).c >= (NEAR.includes(m.sKey) ? 2 : 3)) { names.push(p.name); this.sShard(p, s, r && r.hd); } }
     if (names.length) this.sys(`Хранитель края «${BIOMES[s.L.b].name}» повержен! Герои: ${names.join(', ')}`); delete this.S.run[m.sKey]; this.sRun(m.sKey);
   };
@@ -500,5 +502,5 @@ module.exports = (Room, D) => {
       if (++r.pos < r.seq.length) return; r.i++; if (r.i >= r.n) return this.sWin(s, r); r.seq.push(Math.random() * 5 | 0); r.show = now + 1700; this.sSay(r, { k: 'sgood', i: r.i, n: r.n }); return this.sRun(s.key);
     }
   };
-  return { KEYS };
+  return { KEYS, NEAR, GUARD, LANDS, prog, cnt, people, seaId };
 };
