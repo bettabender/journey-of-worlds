@@ -149,7 +149,7 @@ const FILES = {
   '/rig.js': 'public/rig.js',
   '/epic.js': 'public/epic.js',
   '/tale.js': 'public/tale.js',
-  '/lands.js': 'public/lands.js',
+  '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js',
   '/studio.js': 'public/studio.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
@@ -183,7 +183,7 @@ const censor = s => s.split(/(\s+)/).map(w => (hasBad(w) ? '*'.repeat(Math.min(w
 const COLORS = ['#ff5d8f', '#ffd166', '#4fc1c6', '#8f7aa8', '#7bd389', '#ff9a5a', '#5b8def', '#ffffff'];
 const FLOWER_COLORS = ['#ff5d8f', '#ffd166', '#ffffff', '#b57bff', '#ff9a5a', '#7af0ff'];
 const send = (ws, msg) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); };
-const pub = p => ({ sleep: !!p.sleep, id: p.id, name: p.name, color: p.color, hat: p.hat, skin: p.skin, x: p.x, y: p.y, z: p.z, ry: p.ry, role: p.role, wanted: p.wanted, gems: p.gems, cuffedBy: p.cuffedBy, jailed: p.jailUntil > Date.now() ? 1 : 0, riding: p.riding, hand: p.hand || '', acc: p.prof ? p.prof.accOn | 0 : 0, worn: p.prof?.worn || [], clan: p.clan || 0, lvl: p.prof ? lvlOf(p.prof.xp) : 1, ...(p.lh ? { lh: 1 } : {}), ...(p.prof?.sx ? { sx: p.prof.sx } : {}), ...lookDefs(p) });
+const pub = p => ({ sleep: !!p.sleep, id: p.id, name: p.name, color: p.color, hat: p.hat, skin: p.skin, x: p.x, y: p.y, z: p.z, ry: p.ry, role: p.role, wanted: p.wanted, gems: p.gems, cuffedBy: p.cuffedBy, jailed: p.jailUntil > Date.now() ? 1 : 0, riding: p.riding, hand: p.hand || '', acc: p.prof ? p.prof.accOn | 0 : 0, worn: p.prof?.worn || [], clan: p.clan || 0, lvl: p.prof ? lvlOf(p.prof.xp) : 1, ...(p.lh ? { lh: 1 } : {}), ...(p.prof?.sx ? { sx: p.prof.sx } : {}), ...(p.room && p.room.armShown(p) ? { arm: p.room.armShown(p) } : {}), ...lookDefs(p) });
 // чужие облики не из набора: рецепт едет вместе с игроком
 const lookDefs = p => { const ud = atelier.ud(p); return ud.length ? { ud } : {}; };
 const r2 = v => Math.round(v * 100) / 100;
@@ -954,10 +954,11 @@ class Room {
 
   // ----- здоровье -----
   hurt(p, dmg, dx, dz, why, knock = 1) {
-    if (p.hand === 'shield' && why !== 'hunger' && why !== 'lava') { this.wear(p, 'shield'); dmg = Math.ceil(dmg * .45); knock *= .4; if (Math.random() < .5) this.broadcast({ t: 'fx', k: 'clang', x: p.x, y: p.y + 1.2, z: p.z }); }
+    if (p.hand === 'shield' && why !== 'hunger' && why !== 'lava' && why !== 'climate') { this.wear(p, 'shield'); dmg = Math.ceil(dmg * .45); knock *= .4; if (Math.random() < .5) this.broadcast({ t: 'fx', k: 'clang', x: p.x, y: p.y + 1.2, z: p.z }); }
     if (!p || p.jailUntil > Date.now()) return;
     if (p.role === 18 && ['zombie', 'bite', 'bull', 'ghost', 'bone'].includes(why)) dmg *= .5;
     if (p.role === 15 && (why === 'storm' || why === 'meteor' || why === 'lava')) dmg *= .3;
+    dmg = Math.round(this.armCut(p, dmg, why, dx, dz) * 10) / 10; if (!(dmg > 0)) return;
     p.hp -= dmg; p.hurtT = Date.now();
     this.broadcast({ t: 'hurt', id: p.id, dx: r2(dx), dz: r2(dz), k: knock });
     if (p.hp <= 0) this.faint(p, why); else this.sendHp(p);
@@ -996,7 +997,7 @@ class Room {
     this.sendTo(p, { t: 'tp', x: p.x, z: p.z, y: home ? p.y + .2 : undefined });
     this.sendHp(p);
     this.broadcast({ t: 'faint', id: p.id, why, infected });
-    const cause = { zombie: 'зомби', bite: 'укус зомби', bull: 'бык', hunger: 'голод', storm: 'буря', lava: 'лава', hit: 'охотник', tornado: 'торнадо', skeleton: 'скелет', snowball: 'снежный великан', cannon: 'пушечное ядро', kraken: 'кракен', crash: 'авария', trap: 'ловушка', guard: 'хранитель', fall: 'падение', ghost: 'призрак', meteor: 'метеорит' }[why] || 'усталость';
+    const cause = { zombie: 'зомби', bite: 'укус зомби', bull: 'бык', hunger: 'голод', storm: 'буря', lava: 'лава', hit: 'охотник', tornado: 'торнадо', skeleton: 'скелет', snowball: 'снежный великан', cannon: 'пушечное ядро', kraken: 'кракен', crash: 'авария', trap: 'ловушка', guard: 'хранитель', fall: 'падение', ghost: 'призрак', meteor: 'метеорит', climate: 'непогода' }[why] || 'усталость';
     this.sys(`${p.name} теряет силы (${cause}) и приходит в себя у костра` + (infected ? '. Заражение — теперь это зомби!' : ''));
   }
 
@@ -2202,7 +2203,7 @@ class Room {
         if (!u || now - u.t > 180000) u = { n: 0, t: now };
         if (a === 'chop' && o.k !== 5 && u.n + 1 >= (AX ? LD.AXE[me.hand] : me.role === 6 ? 4 : 5)) { // дерево падает
           this.uses.delete(key); const tk = cx + ',' + cz + ',' + (m.i | 0); this.felled.set(tk, now + 300000); W.felled.add(tk);
-          const dx = o.x - me.x, dz = o.z - me.z, d = Math.hypot(dx, dz) || 1, n = (3 + Math.floor(Math.random() * 3) + (AX ? 2 : 0) + (me.hand === 'staxe' || me.hand === 'taxe' ? 2 : 0)) * (me.hand === 'xaxe' ? 2 : 1);
+          const dx = o.x - me.x, dz = o.z - me.z, d = Math.hypot(dx, dz) || 1, n = (3 + Math.floor(Math.random() * 3) + (AX ? 2 : 0) + (me.hand === 'staxe' || me.hand === 'taxe' ? 2 : 0)) * (me.hand === 'xaxe' ? 2 : 1) + (me.armSet === 1 ? 3 : 0);
           this.addItem(me, 'wood', n); anim(60); toast(`Дерево падает! +${n} дерева`); if (AX) this.wear(me);
           this.broadcast({ t: 'fell', cx, cz, i: m.i | 0, dx: dx / d, dz: dz / d, by: me.id }); this.blocksDirty = true;
           if (Math.random() < .3) { this.addItem(me, 'seeds', 1); }
@@ -2803,13 +2804,13 @@ class Room {
     for (const p of this.players.values()) {
       let changed = false;
       p.foodAcc++;
-      if (p.foodAcc >= 27) { p.foodAcc = 0; if (p.food > 0) { p.food--; changed = true; } }
+      if (p.foodAcc >= (p.armSet === 3 ? 54 : 27)) { p.foodAcc = 0; if (p.food > 0) { p.food--; changed = true; } }
       if (p.food <= 0 && now % 2000 < 1000) { this.hurt(p, 1, 0, 0, 'hunger', 0); continue; }
       if (p.food > 60 && p.hp < 100 && now - (p.hurtT || 0) > 4000) { p.hp = Math.min(100, p.hp + 1); changed = true; }
       const lv = W.lavaAt(p.x, p.z);
       if (lv && p.role !== 15 && p.y < lv.y + .7 && p.y > -20) { this.hurt(p, 14, 0, 0, 'lava', 0); this.sendTo(p, { t: 'fling', dx: 0, dz: 0, up: 9, k: 'lava' }); if (now - (p.lavaT || 0) > 4000) { p.lavaT = now; this.toast(p, 'Горячо! Это лава'); } continue; }
       const w = this.wAt(p.x, p.z);
-      if (w.lvl >= 3 && [2, 3, 6, 8, 10, 12].includes(w.b) && !p.jailUntil && (p.stormAcc = (p.stormAcc || 0) + 1) % 3 === 0 && !this.sheltered(p) && !this.nearFire(p.x, p.z, 6)) {
+      if (w.lvl >= 3 && [2, 3, 6, 8, 10, 12].includes(w.b) && !p.jailUntil && (p.stormAcc = (p.stormAcc || 0) + 1) % 3 === 0 && !this.sheltered(p) && !this.nearFire(p.x, p.z, 6) && !this.climOk(p, w.b === 2 || w.b === 8 ? 1 : 0)) {
         if (now - (p.stormToast || 0) > 12000) { p.stormToast = now; this.toast(p, w.b === 2 || w.b === 8 ? 'Мороз! Спрячься под крышу или к костру' : w.b === 6 ? 'Пепел жжёт! Спрячься под крышу' : 'Песок режет глаза! Спрячься под крышу'); }
         this.hurt(p, 2, 0, 0, 'storm', 0); continue;
       }
@@ -3189,6 +3190,7 @@ require('./ways')(Room, { BS, HOST, mobHits, mobBody, r2 });
 require('./fight')(Room, { HOST, BOSS, AHP, r2, isVeh, wrap, markProf: () => { profDirty = true; } });
 require('./epic')(Room, { r2, markProf: () => { profDirty = true; } });
 require('./lands')(Room, { LD, BS, TOOLS, DUR, ITEMS, ITEM_NAMES, rng, int, markProf: () => { profDirty = true; } });
+require('./armor')(Room, { LD, AR: require('./public/armor.js'), BS, BLOCKS, VEH, HOST, r2, int, lvlOf, markProf: () => { profDirty = true; } });
 require('./tale')(Room, { S: storyD, BS, r2, int, rng, mobHits, markProf: () => { profDirty = true; } });
 const atelier = require('./atelier')(Room, { ACC, SKIN_PRICE, accounts, profiles, outfit, lvlOf, rooms: () => rooms, int, clean, hasBad, readJSON, writeJSON, markProf: () => { profDirty = true; }, dataPath: f => path.join(DATA, f) });
 function getRoom(seed) {

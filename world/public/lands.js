@@ -26,6 +26,7 @@
   Object.assign(RES, {
     tin: { n: 'Олово', ic: '⚪', sh: 'ore', c: 0xd8dce0, c2: 0xffffff, kind: 3, t: 1 },
     bronze: { n: 'Бронза', ic: '🟤', sh: 'ingot', c: 0xc8843a, kind: 4 }, steel: { n: 'Сталь', ic: '⬜', sh: 'ingot', c: 0x7a8a9e, kind: 4 }, star: { n: 'Звёздный сплав', ic: '🌟', sh: 'ingot', c: 0x9a7aff, kind: 4, glow: 1 },
+    cloth: { n: 'Ткань', ic: '🧶', sh: 'roll', c: 0xf0e8d8, c2: 0x7aa8f0, kind: 4 }, leath: { n: 'Кожа', ic: '🟫', sh: 'roll', c: 0xa8683a, c2: 0x6a3e20, kind: 4 },
   });
   // руда по краям: чем больше число, тем чаще. Нефть и каучук — отдельно
   const ORE = [{ copper: 1 }, { coal: 1, tin: .8 }, { iron: 1, coal: .3 }, { gold: .7, copper: .3 }, { copper: .5, tin: .5 }, { tin: .4, gold: .5 }, { coal: 1, diamond: .6 }, { copper: .8, coal: .4 }, { iron: .3, titan: 1 },
@@ -56,17 +57,22 @@
   // это куют только в кузнице
   const METAL = new Set(['ipick', 'gpick', 'iaxe', 'ibucket', 'isword', 'gsword', 'dsword', 'hammer', 'dagg', 'baxe', 'fsword', ...Object.keys(TOOL)]);
   const SMELT = { bronze: [{ copper: 2, tin: 1, coal: 1 }, 2], steel: [{ iron: 2, coal: 2, sulfur: 1 }, 1], star: [{ titan: 2, steel: 1, meteor: 1, reson: 1 }, 1] };
+  const WEAVE = { cloth: [{ flax: 2, wool: 1 }, 2], leath: [{ hide: 1, resin: 1 }, 2] }; // это делают на ткацком станке
   // новые блоки идут подряд, начиная с 104
-  const FORGE = 104, BLK = [
+  const FORGE = 104, LOOM = 122, BLK = [
     { name: 'Кузница', cost: { stone: 8, clay: 3, wood: 2 }, tip: 'Плавит руду, куёт металл и чинит вещи. E — открыть' },
     { name: 'Янтарная плитка', cost: { amber: 1, stone: 1 } }, { name: 'Смоляные доски', cost: { wood: 1, resin: 1 } }, { name: 'Хрустальный блок', cost: { rcryst: 1, stone: 1 } }, { name: 'Кактусовая плетёнка', cost: { cfib: 2 } },
     { name: 'Карамельный блок', cost: { caramel: 2 } }, { name: 'Нефритовая плитка', cost: { jade: 1, stone: 1 } }, { name: 'Обсидиановый блок', cost: { obsid: 1, stone: 1 } }, { name: 'Грибной светоблок', cost: { spore: 2, wood: 1 } },
     { name: 'Блок вечного льда', cost: { eice: 2 } }, { name: 'Сакуровые доски', cost: { petal: 1, wood: 1 } }, { name: 'Кварцевый блок', cost: { quartz: 1, stone: 1 } }, { name: 'Торфяной кирпич', cost: { peat: 2 } },
     { name: 'Охристый кирпич', cost: { ochre: 1, clay: 1 } }, { name: 'Плетень саванны', cost: { sgrass: 2 } }, { name: 'Лавандовая штукатурка', cost: { lavd: 1, stone: 1 } }, { name: 'Бронзовый блок', cost: { bronze: 1 } }, { name: 'Стальной блок', cost: { steel: 1 } },
+    { name: 'Ткацкий станок', cost: { wood: 8, flax: 3, stone: 2 }, tip: 'Ткёт ткань, выделывает кожу и шьёт доспехи краёв. E — открыть' },
   ];
   // кузница из брусков: [ширина, высота, глубина, x, y, z, цвет, светится]
   const FORGE_PARTS = [[1.2, .5, .95, 0, .25, .1, 0x7a7684], [1.24, .1, 1, 0, .55, .1, 0x5a5664], [.62, .26, .5, -.22, .72, .12, 0x8a4a3a], [.46, .03, .36, -.22, .86, .12, 0xff8a2a, 1], [.2, .08, .2, -.28, .87, .06, 0xffd23a, 1], [.42, .5, .3, -.36, 1, .42, 0x6a6674], [.3, .16, .24, -.36, 1.17, .42, 0x4a4654],
     [.14, .22, .16, .36, .7, .05, 0x3a3e48], [.42, .13, .2, .36, .86, .05, 0x4a505c], [.14, .08, .12, .36, .86, -.1, 0x5a606c], [.4, .2, .03, -.2, .28, -.39, 0xff7a1e, 1], [.46, .05, .05, -.2, .41, -.4, 0x4a4654], [.05, .34, .05, .1, .74, -.28, 0x9a6a3a], [.18, .1, .1, .1, .93, -.28, 0x5a606c]];
+  // ткацкий станок: рама, нити, готовое полотно и лавка
+  const LOOM_PARTS = [[.1, 1.3, .1, -.52, .65, .2, 0x7a4a2a], [.1, 1.3, .1, .52, .65, .2, 0x7a4a2a], [.1, .8, .1, -.52, .4, -.3, 0x7a4a2a], [.1, .8, .1, .52, .4, -.3, 0x7a4a2a], [.1, .09, .62, -.52, .78, -.05, 0x8a5a34], [.1, .09, .62, .52, .78, -.05, 0x8a5a34], [1.2, .12, .12, 0, 1.27, .2, 0x9a6a3e], [1.1, .13, .13, 0, .78, -.3, 0x9a6a3e], [1.1, .08, .08, 0, .22, .2, 0x7a4a2a], [1.1, .08, .08, 0, .2, -.3, 0x7a4a2a],
+    [.84, .03, .5, 0, .84, -.03, 0xf4ecd8], ...Array.from({ length: 9 }, (_, i) => [.02, .42, .02, -.36 + i * .09, 1.03, .2, i % 3 ? 0xf4ecd8 : 0x7aa8f0]), [.84, .035, .07, 0, .85, -.12, 0x5a8ae0], [.84, .035, .05, 0, .85, -.2, 0xe8703a], [.9, .1, .05, 0, .92, .1, 0xb8804a], [.84, .42, .03, 0, .56, -.38, 0xf4ecd8], [.84, .07, .035, 0, .62, -.385, 0x5a8ae0], [.84, .05, .035, 0, .5, -.385, 0xe8703a], [.18, .18, .18, .38, .1, .02, 0xe8703a], [.16, .16, .16, .2, .09, -.05, 0x5a8ae0]];
   const SCALE = c => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, Math.ceil(v * 1.4)]));
   const repairCost = (cost, frac) => { const c = {}; for (const [k, v] of Object.entries(cost)) if (k !== 'gems') { const n = Math.ceil(v * frac * .5 - .001); if (n > 0 && !(RES[k] && RES[k].kind === 2)) c[k] = n; } return c; };
   // где искать ресурс: «Осенний лес, Саванна»
@@ -87,8 +93,8 @@
   // ---------- то, что видит игрок ----------
   // цвета и рисунок новых блоков: [основа, вторая, рисунок]
   const BTEX = [['#7a7684'], ['#ffb23a', '#ffe08a', 'tile'], ['#a8602a', '#5a2e14', 'plank'], ['#cfeeff', '#ffffff', 'crys'], ['#b8c84a', '#6a8a2a', 'weave'], ['#e09030', '#ffd890', 'swirl'], ['#2fae72', '#9af0c0', 'tile'], ['#2a1e3a', '#7a4ac0', 'crys'], ['#d8f4e0', '#58e8b0', 'dots'],
-    ['#8fd8fa', '#e8fbff', 'crys'], ['#f0a8c4', '#b05a80', 'plank'], ['#e8d8fa', '#ffffff', 'tile'], ['#4e3828', '#2e1e14', 'brick'], ['#d8693a', '#8a3a1a', 'brick'], ['#e0bc58', '#a07a28', 'weave'], ['#c0a0f0', '#e4d4ff', 'plaster'], ['#c8843a', '#ffd09a', 'metal'], ['#8494a8', '#d4e0ee', 'metal']];
-  const BLOCK_COL = BTEX.map(t => t[0]), isBlock = k => k > FORGE && k < FORGE + BLK.length;
+    ['#8fd8fa', '#e8fbff', 'crys'], ['#f0a8c4', '#b05a80', 'plank'], ['#e8d8fa', '#ffffff', 'tile'], ['#4e3828', '#2e1e14', 'brick'], ['#d8693a', '#8a3a1a', 'brick'], ['#e0bc58', '#a07a28', 'weave'], ['#c0a0f0', '#e4d4ff', 'plaster'], ['#c8843a', '#ffd09a', 'metal'], ['#8494a8', '#d4e0ee', 'metal'], ['#8a5a34']];
+  const BLOCK_COL = BTEX.map(t => t[0]), isBlock = k => k > FORGE && k < LOOM;
   function paint(k, g, r) {
     const [a, b, m] = BTEX[k - FORGE], S = 64, box = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, sh = (n, lo) => { for (let i = 0; i < n; i++) box(r() < .5 ? `rgba(0,0,0,${lo})` : `rgba(255,255,255,${lo})`, r() * S | 0, r() * S | 0, 2, 2); };
     box(a, 0, 0, S, S); sh(70, .08);
@@ -131,6 +137,7 @@
       cloth: (P, c, d) => { P('y', 0xe8dcc8, 0, .26, 0, .3, .52, .3); P('h', d, 0, .5, 0, 1, .7, 1); ring(9, (a, i) => { P('y', c, cos(a) * .42, .3, sin(a) * .42, .025, .5, .025, sin(a) * .2, 0, -cos(a) * .2); if (i % 3 === 0) P('s', c, cos(a) * .3, .72, sin(a) * .3, .16, .08, .16); }); P('t', c, 0, .12, 0, 1.1, 1.1, .5, 1.57); },
       pearl: (P, c, d) => { P('h', d, 0, .16, 0, 1.05, .34, .85, 3.14); P('h', d, 0, .34, -.3, 1.05, .4, .85, -1.05); ring(5, (a, i) => P('b', 0xa8b87a, (i - 2) * .18, .46 + .04 * (2 - Math.abs(i - 2)), -.42, .03, .42, .03, -.5)); P('s', c, 0, .3, .04, .36, .36, .36, 0, 0, 0, 1); P('s', 0xffffff, .08, .4, .16, .08); },
       ore: (P, c, d, k) => { P('d', 0x837c8c, 0, .3, 0, 1.15, .85, 1.05); P('d', 0x6f6878, .4, .14, .28, .5, .42, .5, 1); P('d', 0x918a9a, -.42, .12, -.2, .46, .36, .46, 2); ring(8, (a, i) => { const y = .2 + (i * 7 % 5) * .11, r = .56 - Math.abs(y - .3) * .45; P(k === 'coal' ? 'd' : 'o', i & 1 ? c : d, cos(a) * r, y, sin(a) * r, .24, .2, .24, a, i, 0, (k === 'meteor' || k === 'titan') && i & 1); }); P('o', c, .05, .72, .06, .26, .24, .26); },
+      roll: (P, c, d) => { for (const [x, y, z, k] of [[-.24, .2, 0, 0], [.24, .2, 0, 1], [0, .54, 0, 0]]) { P('y', k ? d : c, x, y, z, .42, .9, .42, 1.57); P('y', k ? c : d, x, y, z, .2, .93, .2, 1.57); P('b', k ? c : d, x, y, .3, .44, .44, .05); } P('b', c, .1, .03, .3, .5, .04, .6); },
       ingot: (P, c, d, k) => { const g = !!RES[k].glow, L = new THREE.Color(c).lerp(new THREE.Color(0xffffff), .45).getHex(); for (const [x, y, z] of [[-.25, .1, 0], [.25, .1, 0], [0, .31, 0]]) { P('b', c, x, y, z, .44, .2, .9); P('b', L, x, y + .1, z, .32, .03, .76, 0, 0, 0, g); } },
     };
     const TRO = {
@@ -188,8 +195,8 @@
     }
     const weak = (k, t) => { toast(tr(nameOf(k)) + ': ' + tr('нужна') + ' ' + toolN(t) + ' ' + tr('или лучше')); sfx('no'); };
     // что из этого делают
-    function uses(k) { const o = []; for (const r in SMELT) if (SMELT[r][0][k]) o.push(nmOf(r)); for (const [t, c] of Object.entries(env.cost)) if (c[k]) o.push(tr(env.toolName(t))); env.blocks.forEach(b => { if (b.cost && b.cost[k]) o.push(tr(b.name)); }); return o; }
-    const info = k => { const w = where(k), u = uses(k), R = RES[k]; toast(nmOf(k) + ' — ' + (R && R.kind === 2 ? tr('трофей хранителя') + ': ' + landTxt(w) : SMELT[k] ? tr('плавят в кузнице') : w.length ? tr('ищи тут') + ': ' + landTxt(w) : tr('добывают повсюду')) + (u.length ? '. ' + tr('Идёт на') + ': ' + u.slice(0, 5).join(', ') : '')); };
+    function uses(k) { const o = []; for (const r in SMELT) if (SMELT[r][0][k]) o.push(nmOf(r)); for (const r in WEAVE) if (WEAVE[r][0][k]) o.push(nmOf(r)); const arm = env.armUses(k); o.push(...arm.slice(0, 2)); for (const [t, c] of Object.entries(env.cost)) if (c[k]) o.push(tr(env.toolName(t))); env.blocks.forEach(b => { if (b.cost && b.cost[k]) o.push(tr(b.name)); }); return [...new Set([...o, ...arm])]; }
+    const info = k => { const w = where(k), u = uses(k), R = RES[k]; toast(nmOf(k) + ' — ' + (R && R.kind === 2 ? tr('трофей хранителя') + ': ' + landTxt(w) : WEAVE[k] ? tr('делают на ткацком станке') : SMELT[k] ? tr('плавят в кузнице') : w.length ? tr('ищи тут') + ': ' + landTxt(w) : tr('добывают повсюду')) + (u.length ? '. ' + tr('Идёт на') + ': ' + u.slice(0, 5).join(', ') : '')); };
     const known = new Set(JSON.parse(localStorage.getItem('isle-lres') || '[]'));
     function found(k) { if (known.has(k) || !RES[k]) return; known.add(k); try { localStorage.setItem('isle-lres', JSON.stringify([...known])); } catch (e) {} const u = uses(k); banner(RES[k].ic + ' ' + nmOf(k), u.length ? tr('Новый ресурс! Идёт на') + ': ' + u.slice(0, 3).join(', ') : tr('Новый ресурс!')); }
     const at = key => near.find(e => e.n.key === key), hex = c => '#' + c.toString(16).padStart(6, '0'), colOf = k => (RES[k] ? [RES[k].c, RES[k].c2] : ORE_C[k]).map(hex);
@@ -198,7 +205,7 @@
       if (m.k === 'lhit') { const q = at(m.n); if (q) { burst(q.n.x, q.y + .6, q.n.z, { kind: 'g', ch: '•', colors: colOf(q.n.k), n: 7, sp: 2.4, up: 2.6, g: 9, life: .6, size: .3 }); sfx('mine', { x: q.n.x, y: q.y, z: q.n.z }); } return true; }
       if (m.k === 'lgot') { const q = at(m.n), me = env.me(); back.set(m.n, Date.now() + m.s * 1000); if (q) { burst(q.n.x, q.y + .7, q.n.z, { kind: 'g', ch: q.n.kind ? '◆' : '•', colors: colOf(m.r), n: 14, sp: 3, up: 4, g: 9, life: .9, size: .4 }); sfx(q.n.kind ? 'ole' : 'pop', { x: q.n.x, y: q.y, z: q.n.z }); } dirty = true; wait = 0;
         if (me && m.by === me.id) { const p = me.g.position; floatAt(p.x, p.y + 2.1, p.z, '+' + m.c + ' ' + nmOf(m.r), colOf(m.r)[0]); found(m.r); } return true; }
-      if (m.k === 'llack') { toast(tr('Не хватает') + ': ' + (m.r === 'gems' ? tr('кристаллы') : tr(env.itemName(m.r))) + ' — ' + tr('нужно') + ' ' + m.v + ', ' + tr('есть') + ' ' + m.h + (m.w === 1 ? '. ' + tr('Плавят в кузнице') : m.w && m.w.length ? '. ' + tr(RES[m.r] && RES[m.r].kind === 2 ? 'Даёт хранитель края' : 'Ищи тут') + ': ' + landTxt(m.w) : '')); return true; }
+      if (m.k === 'llack') { toast(tr('Не хватает') + ': ' + (m.r === 'gems' ? tr('кристаллы') : tr(env.itemName(m.r))) + ' — ' + tr('нужно') + ' ' + m.v + ', ' + tr('есть') + ' ' + m.h + (m.w === 1 ? '. ' + tr(WEAVE[m.r] ? 'Делают на ткацком станке' : 'Плавят в кузнице') : m.w && m.w.length ? '. ' + tr(RES[m.r] && RES[m.r].kind === 2 ? 'Даёт хранитель края' : 'Ищи тут') + ': ' + landTxt(m.w) : '')); return true; }
       if (m.k === 'lweak') { weak(m.r, m.t); return true; }
       if (m.k === 'lnof') { toast(tr('Металл куют в кузнице. Она есть в каждом городе, или поставь свою: B → «Машины и дороги»')); return true; }
       if (m.k === 'ltro') { setTimeout(() => toast(RES[m.r].ic + ' ' + nmOf(m.r) + (m.n > 1 ? ' ×' + m.n : '') + '. ' + tr('Трофей хранителя! Пригодится для звёздных вещей')), 6000); known.add(m.r); return true; }
@@ -213,13 +220,13 @@
     // ---- прилавок с привозным товаром ----
     const stall = A => { const t = env.town(); if (!t) return []; return imports(t.id, Math.floor(env.now() / 3600000), env.rng).map(([k, n, c]) => A(tr('Привозное') + ': ' + tr(env.itemName(k)) + ' ×' + n + ' — ' + c + ' ✦', () => xnet('lb', { k }), env.itemIc(k))); };
     // ---- окно кузницы ----
-    let tab = 'melt'; const TABS = [['melt', 'Плавка'], ['make', 'Ковка'], ['fix', 'Починка'], ['land', 'Где что найти']];
+    let tab = 'melt'; const TABS = [['melt', 'Плавка'], ['make', 'Ковка'], ['fix', 'Починка'], ['land', 'Где что найти'], ['arm', 'Доспехи']];
     const nearForge = () => { const p = env.me().g.position, f = env.W().facilityAt(p.x, p.y, p.z); return f && f.k === 'forge' || env.blockNear(FORGE, 4); };
     const have = r => r === 'gems' ? env.me().gems : env.inv()[r] | 0;
     const costEl = c => { const d = E('div', 'lcost'); for (const [r, v] of Object.entries(c)) { const s = E('button', have(r) >= v ? 'ok' : 'no', (r === 'gems' ? '✦' : env.itemIc(r)) + ' ' + have(r) + '/' + v, () => r === 'gems' ? 0 : info(r)); s.title = r === 'gems' ? '' : tr(env.itemName(r)); s.setAttribute('aria-label', (r === 'gems' ? tr('кристаллы') : tr(env.itemName(r))) + ' ' + have(r) + ' / ' + v); d.append(s); } return d; };
     const enough = c => Object.entries(c).every(([r, v]) => have(r) >= v);
     function draw(box) {
-      const T = E('div', 'ltabs'), F = nearForge(), lvl = env.lvl(); for (const [k, n] of TABS) { const b = E('button', '', n, () => { tab = k; env.redraw(); }); b.setAttribute('aria-pressed', tab === k); T.append(b); } box.append(T);
+      const T = E('div', 'ltabs'), F = nearForge(), lvl = env.lvl(); for (const [k, n] of TABS) { const b = E('button', '', n, () => { if (k === 'arm') return env.armor(); tab = k; env.redraw(); }); b.setAttribute('aria-pressed', tab === k); T.append(b); } box.append(T);
       if (!F && tab !== 'land') box.append(E('p', 'xhint', 'Ты не у кузницы. Кузница есть в каждом городе, а свою можно поставить: B → «Машины и дороги»'));
       const pic = (r, key) => { env.icon(r.children[0], key); return r; }, row = (ic, n, d, c, btn, on, fn, key) => { const b = btn ? E('button', on && F ? 'primary' : 'ghost', btn, fn) : null; if (b && !F && btn !== 'Взять') b.disabled = true; const r = xRow(ic, n, d, b); if (c) r.children[1].append(costEl(c)); if (key) pic(r, key); box.append(r); return r; };
       if (tab === 'melt') for (const k in SMELT) { const [c, n] = SMELT[k], five = Object.fromEntries(Object.entries(c).map(([r, v]) => [r, v * 5])); const r = row(RES[k].ic, nmOf(k) + ' ×' + n, tr({ bronze: 'Первый сплав: бронзовая кирка берёт железо', steel: 'Крепче железа. Нужна сера с вулканов', star: 'Лучший металл мира. Собирается из четырёх краёв' }[k]) + ' · ' + tr('у тебя') + ' ' + have(k), c, 'Выплавить', enough(c), () => xnet('ls', { k, n: 1 }), 'res:' + k); if (F && enough(five)) r.append(E('button', 'ghost', '×5', () => xnet('ls', { k, n: 5 }))); }
@@ -229,8 +236,8 @@
       if (tab === 'land') { const p = env.me().g.position, here = env.W().biomeAt(p.x, p.z), ord = LAND_N.map((_, i) => i).sort((a, b) => (b === here) - (a === here));
         for (const b of ord) { const [a, r, t] = SPEC[b], ores = Object.keys(ORE[b]), L = [a[0], r[0], ...ores, ...(OIL.has(b) ? ['oil'] : []), ...(RUBBER.has(b) ? ['rubber'] : []), t[0]]; const q = xRow(a[2], tr(LAND_N[b]) + (b === here ? ' · ' + tr('ты здесь') : ''), tr('Редкость') + ': ' + nmOf(r[0]) + ' — ' + toolN(r[6]), null), d = E('div', 'lcost'); for (const k of L) d.append(E('button', have(k) ? 'ok' : '', env.itemIc(k) + ' ' + tr(env.itemName(k)) + (have(k) ? ' ' + have(k) : ''), () => info(k))); q.children[1].append(d); q.classList.toggle('done', b === here); pic(q, 'res:' + a[0]); box.append(q); } }
     }
-    return { step, msg, cands, click, take: o => take(o.q), title, stall, draw, info, model, geoOf, near, set tab(v) { tab = v; }, reset() { dirty = true; back.clear(); near.length = 0; } };
+    return { step, msg, cands, costEl, blockNear: env.blockNear, click, take: o => take(o.q), title, stall, draw, info, model, geoOf, near, set tab(v) { tab = v; }, reset() { dirty = true; back.clear(); near.length = 0; } };
   }
-  const D = { BTEX, BLOCK_COL, isBlock, paint, LAND_N, LAND_K, SPEC, RES, TROPHY, ORE, OIL, RUBBER, ORE_C, ORE_T, PICK, PICK_N, AXE, TOOL, EXTRA, METAL, SMELT, FORGE, BLK, FORGE_PARTS, SCALE, repairCost, where, imports, nodesOf, nodeTier, nodeHp, nodeBack, nameOf };
+  const D = { BTEX, BLOCK_COL, isBlock, paint, LAND_N, LAND_K, SPEC, RES, TROPHY, ORE, OIL, RUBBER, ORE_C, ORE_T, PICK, PICK_N, AXE, TOOL, EXTRA, METAL, SMELT, WEAVE, FORGE, LOOM, BLK, FORGE_PARTS, LOOM_PARTS, SCALE, repairCost, where, imports, nodesOf, nodeTier, nodeHp, nodeBack, nameOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = D; else { root.LANDS_D = D; root.Lands = Lands; }
 })(typeof self === 'undefined' ? globalThis : self);

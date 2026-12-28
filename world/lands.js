@@ -5,7 +5,7 @@ module.exports = (Room, D) => {
   const nm = k => (ITEM_NAMES[k] || k).toLowerCase(), HOUR = 3600000;
   // «Не хватает: смола (нужно 2, есть 0). Ищи: Осенний лес»
   R.lack = function (p, cost) {
-    for (const [r, v] of Object.entries(cost)) if ((r === 'gems' ? p.gems : p.inv[r] | 0) < v) { const w = LD.where(r), S = LD.SMELT[r]; this.sendTo(p, { t: 'x', k: 'llack', r, v, h: r === 'gems' ? p.gems : p.inv[r] | 0, w: S ? 1 : w }); return true; }
+    for (const [r, v] of Object.entries(cost)) if ((r === 'gems' ? p.gems : p.inv[r] | 0) < v) { const w = LD.where(r), S = LD.SMELT[r]; this.sendTo(p, { t: 'x', k: 'llack', r, v, h: r === 'gems' ? p.gems : p.inv[r] | 0, w: S || LD.WEAVE[r] ? 1 : w }); return true; }
     return false;
   };
   R.pay = function (p, cost) { for (const [r, v] of Object.entries(cost)) r === 'gems' ? this.setGems(p, p.gems - v) : this.addItem(p, r, -v); };
@@ -13,7 +13,7 @@ module.exports = (Room, D) => {
   R.add = function (ws, me) { o.add.call(this, ws, me); const now = Date.now(); if (!this.nodeT) { this.nodeT = new Map(); this.nodeH = new Map(); } this.sendTo(me, { t: 'x', k: 'lnd', n: [...this.nodeT].filter(q => q[1] > now).map(([k, t]) => [k, Math.ceil((t - now) / 1000)]) }); };
   // добыча при копании: у каждого края своя руда
   R.digOre = function (me, tool, layer, deep, x, z, miner, fx) {
-    const bi = this.W.biomeAt(x, z), tier = (LD.PICK[tool] || [0])[0], M = LD.ORE[bi] || {}, luck = miner ? 1.6 : 1, got = (k, t) => { this.addItem(me, k, 1); this.toast(me, t || `+1 ${nm(k)}`); };
+    const bi = this.W.biomeAt(x, z), tier = (LD.PICK[tool] || [0])[0], M = LD.ORE[bi] || {}, luck = (miner ? 1.6 : 1) * (me.armSet === 10 ? 1.5 : 1), got = (k, t) => { this.addItem(me, k, 1); this.toast(me, t || `+1 ${nm(k)}`); };
     if (layer >= 1 && LD.OIL.has(bi) && Math.random() < .24) got('oil', '+1 нефть — чёрное золото!');
     if (layer < 2) { if (layer === 1) for (const k of ['coal', 'copper', 'tin']) if (M[k] && Math.random() < .07 * M[k]) got(k); return; }
     const rate = { copper: .17, coal: .2, tin: .15, iron: layer === 3 ? .26 : deep >= 8 ? .2 : .14, gold: layer === 3 ? .1 : deep >= 8 ? .07 : .035, diamond: layer === 3 ? .03 : 0, titan: layer === 3 ? .07 : 0 };
@@ -38,7 +38,7 @@ module.exports = (Room, D) => {
       if (T && !P) return this.sendTo(me, { t: 'x', k: 'lweak', r: n.k, t: T }); if (T && P[0] < T) { if (cool('w', 900)) this.sendTo(me, { t: 'x', k: 'lweak', r: n.k, t: T }); return; }
       if (!cool('n', T ? 520 : 450)) return; anim(T ? 61 : 66);
       if (T) { this.wear(me, me.hand); const q = this.nodeH.get(n.key), h = (q && now - q[1] < 60000 ? q[0] : LD.nodeHp(n)) - P[4] - (me.role === 10 ? 1 : 0); if (h > 0) { this.nodeH.set(n.key, [h, now]); if (this.nodeH.size > 2000) this.nodeH.clear(); return this.broadcast({ t: 'x', k: 'lhit', n: n.key }); } this.nodeH.delete(n.key); }
-      const s = LD.nodeBack(n), c = (n.kind === 0 ? 2 : n.kind === 1 ? 1 : 2) + (Math.random() < .4 ? 1 : 0) + (T && me.role === 10 ? 1 : 0); this.nodeT.set(n.key, now + s * 1000);
+      const s = LD.nodeBack(n), c = (n.kind === 0 ? 2 : n.kind === 1 ? 1 : 2) + (Math.random() < .4 ? 1 : 0) + (T && me.role === 10 ? 1 : 0) + (me.armSet === 0 && Math.random() < .5 ? 1 : 0); this.nodeT.set(n.key, now + s * 1000);
       if (this.nodeT.size > 3000) for (const [k, t] of this.nodeT) if (t < now) this.nodeT.delete(k);
       this.broadcast({ t: 'x', k: 'lgot', n: n.key, s, by: me.id, r: n.k, c }); this.addItem(me, n.k, c); this.addXp(me, [0, 4, 1][n.kind]); return;
     }

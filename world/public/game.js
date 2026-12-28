@@ -812,6 +812,13 @@ function buildDeco(d, grp, pos, col, wp, wc) {
     for (const s of [-1, 1]) q(new THREE.BoxGeometry(2.6, .1, 1.2), 0x6a4a58, 0, 2.85, .05 + s * .48).rotation.x = s * .42;
     q(new THREE.CylinderGeometry(.2, .26, 1.3, 7), 0x6a6674, -.45, 3, .5); g.add(c);
   }
+  if (d.k === 'loom') { // городской ткацкий станок под навесом
+    const c = new THREE.Group(); c.position.set(d.x, y, d.z); c.rotation.y = d.ry; const q = (geo, col, x, yy, z) => { const o = new THREE.Mesh(geo, mat(col)); o.position.set(x, yy, z); c.add(o); return o; };
+    for (const [w, h, l, x, yy, z, col] of LD.LOOM_PARTS) q(new THREE.BoxGeometry(w * 1.25, h * 1.25, l * 1.25), col, x * 1.25, yy * 1.25, z * 1.25);
+    for (const s of [-1, 1]) for (const z of [-.7, .7]) q(new THREE.BoxGeometry(.11, 2.5, .11), 0x7a4a2a, s * .98, 1.25, z);
+    for (let i = 0; i < 5; i++) q(new THREE.BoxGeometry(.46, .07, 1.75), i & 1 ? 0xfff4e0 : 0x5a8ae0, -.92 + i * .46, 2.55, 0).rotation.x = .09;
+    for (const [x, col] of [[-.75, 0xe8703a], [-.45, 0x5ab87a], [.75, 0xc08aff]]) q(new THREE.CylinderGeometry(.11, .11, .5, 8), col, x, 2.2, .62).rotation.z = Math.PI / 2; g.add(c);
+  }
   if (d.k === 'stall') {
     for (const [x, z] of [[-1, -.45], [1, -.45], [-1, .45], [1, .45]]) add(new THREE.BoxGeometry(.1, 2.2, .1), 0x7a4a2a, x, 1.1, z);
     add(new THREE.BoxGeometry(2.1, .8, .9), 0xa8743a, 0, .4, 0);
@@ -1506,7 +1513,7 @@ const fireFlameGeo = flameGeo(-BS / 2 + .23);
 const NO_SHADOW = new Set([4, 11, 22, 37, 40, 41, 55, 61, 65, 67, 83]); // стекло, лёд, ковёр, дорога, гирлянда, провод, лампочка
 const SEE_THROUGH = k => (k >= 42 && !LD.isBlock(k) && k !== 47 && k !== 48 && k !== 82 && !STAIRS.has(k)) || k === 36 || k === 37 || k === 15 || k === 28 || k === 4 || k === 11 || k === 14 || k === 17 || k === 15 || k === 21 || k === 20 || k === 22;
 const landMat = k => { const map = blockTex(k); return new THREE.MeshLambertMaterial(k === 112 ? { map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .6 } : { map }); };
-const blkMat0 = BLOCKS.map((_, k) => LD.isBlock(k) ? landMat(k) : k === 54 || k === 55 || k === LD.FORGE ? glowMaterial() : k === 14 || k === 15 || k === 16 || k === 28 || (k >= 42 && !STAIRS.has(k)) ? new THREE.MeshLambertMaterial({ vertexColors: true }) : k === 36 ? new THREE.MeshBasicMaterial({ visible: false }) : k === 37 ? new THREE.MeshLambertMaterial({ map: blockTex(k), transparent: true, depthWrite: false }) : k === 6 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : k === 5 || k === 9 || k === 18 ? new THREE.MeshBasicMaterial({ map: blockTex(k) }) : new THREE.MeshLambertMaterial({ map: blockTex(k), transparent: k === 4 || k === 11 || k === 21, depthWrite: !(k === 4 || k === 11 || k === 21) }));
+const blkMat0 = BLOCKS.map((_, k) => LD.isBlock(k) ? landMat(k) : k === 54 || k === 55 || k === LD.FORGE || k === LD.LOOM ? glowMaterial() : k === 14 || k === 15 || k === 16 || k === 28 || (k >= 42 && !STAIRS.has(k)) ? new THREE.MeshLambertMaterial({ vertexColors: true }) : k === 36 ? new THREE.MeshBasicMaterial({ visible: false }) : k === 37 ? new THREE.MeshLambertMaterial({ map: blockTex(k), transparent: true, depthWrite: false }) : k === 6 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : k === 5 || k === 9 || k === 18 ? new THREE.MeshBasicMaterial({ map: blockTex(k) }) : new THREE.MeshLambertMaterial({ map: blockTex(k), transparent: k === 4 || k === 11 || k === 21, depthWrite: !(k === 4 || k === 11 || k === 21) }));
 const blkMat = blkMat0.map(m => { m.shadowSide = THREE.FrontSide; return m; }); // в тень идут лицевые стороны блоков: под стеной и на стыках свет не просачивается
 // Дверь: ручка на одном и том же крае с обеих сторон (задняя грань зеркалится), тогда створки пары ставим ручками к центру.
 function doorGeo() {
@@ -1575,7 +1582,7 @@ function FURN_GEO() {
       if (d < 0 !== !!inner) for (let k = 0; k < 3; k++) uv.setXY(i + k, .5 - p.getZ(i + k) / BS, .5 - p.getX(i + k) / BS); }
     return g; };
   const stairOut = cornerStair([[1, 1]]), stairIn = cornerStair([[-1, 1], [1, 1], [1, -1]], true);
-  return { ...NEW_FURN(W0, W1), ...X_FURN(), ...TOWN_GEO(), ...EL_GEO(), [LD.FORGE]: vcGeo(LD.FORGE_PARTS), 40: new THREE.BoxGeometry(BS, .2, BS).translate(0, -BS / 2 + .1, 0), 41: new THREE.BoxGeometry(BS, .2, BS).translate(0, -BS / 2 + .1, 0), 15: chair, 16: bed, 28: table, 24: half, 25: half, 26: stair, 27: stair, 95: stairOut, 96: stairOut, 97: stairIn, 98: stairIn, 36: new THREE.BoxGeometry(.01, .01, .01) };
+  return { ...NEW_FURN(W0, W1), ...X_FURN(), ...TOWN_GEO(), ...EL_GEO(), [LD.FORGE]: vcGeo(LD.FORGE_PARTS), [LD.LOOM]: vcGeo(LD.LOOM_PARTS), 40: new THREE.BoxGeometry(BS, .2, BS).translate(0, -BS / 2 + .1, 0), 41: new THREE.BoxGeometry(BS, .2, BS).translate(0, -BS / 2 + .1, 0), 15: chair, 16: bed, 28: table, 24: half, 25: half, 26: stair, 27: stair, 95: stairOut, 96: stairOut, 97: stairIn, 98: stairIn, 36: new THREE.BoxGeometry(.01, .01, .01) };
 }
 const trampGeo = new THREE.BoxGeometry(BS, .45, BS).translate(0, -BS / 2 + .225, 0);
 const flameU = { uTime: { value: 0 } };
@@ -1644,7 +1651,7 @@ function rebuildBlocks(k, anim) {
         dm.rotation.y = right ? a0 + Math.PI - th : a0 + th; dm.position.x += ox * Math.cos(a0) + oz * Math.sin(a0); dm.position.z += -ox * Math.sin(a0) + oz * Math.cos(a0); }
     }
     if (k === 16 || k === 36) dm.position.y = W.fitBed(b) + BS / 2;
-    if (k === LD.FORGE) dm.position.y = elLift((b.x + .5) * BS, b.y, (b.z + .5) * BS) + BS / 2; // на склоне кузница стоит на земле, а не в ней
+    if (k === LD.FORGE || k === LD.LOOM) dm.position.y = elLift((b.x + .5) * BS, b.y, (b.z + .5) * BS) + BS / 2; // на склоне кузница стоит на земле, а не в ней
     if (isElK(k)) { dm.position.y = elY(b) + BS / 2; if (elWall(b)) dm.quaternion.copy(attQ(b.c)); }
     if (k === 6) {
       const f = W.fitFire(b, blockData.get(bkey(b.x, b.y - 1, b.z)));
@@ -2553,7 +2560,7 @@ function makeAvatar(p, preview = false) {
   hatG.position.y = .28; addHat(hatG, p.hat | 0, new THREE.Color(p.color));
   const roleG = new THREE.Group(), skinG = new THREE.Group(), handG = new THREE.Group(), accG = new THREE.Group(); body.add(roleG, skinG, accG); const elbows = arms.map(p => joint(p, -.25)), knees = legs.map(p => joint(p, -.2)); handG.position.y = -.5; elbows[1].hold.add(handG);
   const toolG = new THREE.Group(), toolBody = new THREE.Group(), feetG = new THREE.Group(), propG = new THREE.Group(); toolG.position.y = -.5; elbows[1].hold.add(toolG); body.add(toolBody); g.add(feetG, propG);
-  const a = { face, mouthG, hairG, smile, mouth, brows, browY: .155, glowM: glowMat, shineM: shineMat, turn: 0, id: p.id, name: p.name, color: p.color, g, body, torso, hd, tS: new THREE.Vector3(1, 1, 1), eyes, eyeM, arms, legs, elbows, knees, lh: !!p.lh, hatG, roleG, skinG, handG, accG, preview, lit, worn: outfit(p.worn || [p.acc]), lvl: p.lvl || 1, toolG, toolBody, feetG, propG, hatK: p.hat | 0, propK: -1, hand: p.hand || '', mB, mL, mD, tag: null,
+  const a = { face, mouthG, hairG, smile, mouth, brows, browY: .155, glowM: glowMat, shineM: shineMat, turn: 0, id: p.id, name: p.name, color: p.color, g, body, torso, hd, tS: new THREE.Vector3(1, 1, 1), eyes, eyeM, arms, legs, elbows, knees, lh: !!p.lh, hatG, roleG, skinG, handG, accG, preview, lit, worn: outfit(p.worn || [p.acc]), arm: p.arm || null, lvl: p.lvl || 1, toolG, toolBody, feetG, propG, hatK: p.hat | 0, propK: -1, hand: p.hand || '', mB, mL, mD, tag: null,
     target: { x: p.x, y: p.y || 0, z: p.z, ry: p.ry || 0 }, mv: 0, spd: 0, bubble: null, bubbleT: 0, emote: 0, emoteT: 0, sit: false, phase: Math.random() * 6, seed: Math.random() * 100,
     role: p.role | 0, wanted: p.wanted | 0, gems: p.gems | 0, cuffedBy: p.cuffedBy | 0, jailed: !!p.jailed, riding: p.riding | 0, clan: p.clan || 0, skin: p.skin | 0, sx: p.sx || '',
     chain: null, fish: null, kx: 0, kz: 0, captive: 0, squash: 0, blinkT: 2, flash: 0, baseEm: 0 };
@@ -2567,7 +2574,7 @@ const NO_GEO = new THREE.BufferGeometry(); NO_GEO.keep = true;
 // Шапки, которые закрывают макушку: под ними прячутся чёлка, уши и рожки.
 const CAPS = new Set([26, 29, 30, 31, 32, 33, 34, 37, 38, 39, 42]), HATCAP = new Set([1, 4, 5, 6, 7, 8]);
 function fitBody(a, roleHat) {
-  const R = a.H, F = R.fit, { rx, ry, rz, blob, cube } = F, P = R.P, B = R.body, has = s => a.worn.some(k => ACC[k].slot.split('+').includes(s));
+  const R = a.H, F = R.fit, { rx, ry, rz, blob, cube } = F, P = R.P, B = R.body, wr = a.wr = ARM.wear(a.worn, a.arm), has = s => wr.some(k => ACC[k].slot.split('+').includes(s));
   const covered = has('body'), hide = covered && !a.worn.includes(58), pants = has('legs'), feet = has('feet');
   a.eyeScaleY = a.eyes.scale.y; a.restH = Math.max(.3, F.back + (covered ? .02 : -.015));
   a.fit = { ...F, P, on: covered ? .04 : .016 }; a.chest = P.z(0, .88) + a.fit.on;
@@ -2577,7 +2584,7 @@ function fitBody(a, roleHat) {
   a.toolG.position.set(blob ? -.16 : 0, blob ? -.3 : -.5, blob ? .16 : .04); // предмет в кисти; у скинов без рук — прижат к боку
   const own = R.top || R.S.nohat, hatsOn = !own && !(has('head') || a.worn.includes(8)), cap = roleHat || HATCAP.has(a.hatK), k = cube ? 1.24 : 1;
   a.hatG.position.set(0, ry - .04, 0); a.hatG.scale.set(rx / .34 * k, 1, rz / .34 * k); a.hatG.visible = !roleHat && hatsOn;
-  const capOn = a.worn.some(k => CAPS.has(k) || ACC[k].r?.k === 'head' && ![4, 5, 13].includes(ACC[k].r.m)) || (hatsOn && (roleHat || a.hatG.children.length > 0) && cap);
+  const capOn = wr.some(k => CAPS.has(k) || ACC[k].arm && ACC[k].slot === 'head' || ACC[k].r?.k === 'head' && ![4, 5, 13].includes(ACC[k].r.m)) || (hatsOn && (roleHat || a.hatG.children.length > 0) && cap);
   for (const o of a.hairG.children) o.visible = o.userData.hair ? !capOn : o.userData.top ? !has('head') : !(has('face') && R.S.mask);
   const mount = a.roleHead = new THREE.Group(); a.hd.add(mount); mount.position.set(0, ry - .34 + (cube ? .05 : 0), 0); mount.scale.set(rx / .34 * k, 1, rz / .34 * k); mount.visible = hatsOn;
   if (blob) for (const m of a.roleG.children) if (m.position.y <= 1.4) m.position.y *= .61;
@@ -3152,13 +3159,14 @@ function equipModel(a) {
   equipExtras(a, h, tg);
 }
 function dress(a) {
-  a.accG.clear(); a.wings = null; a.wearBody = a.worn.some(k => ACC[k].slot.split('+').includes('body'));
+  a.accG.clear(); a.wings = null; a.wearBody = a.wr.some(k => ACC[k].slot.split('+').includes('body'));
   if (a.worn.some(k => ACC[k].slot === 'back')) for (const p of a.skinG.children) if (p.userData.bk) p.visible = false; // ранец вместо хвоста и плаща скина
-  for (const id of a.worn) {
+  for (const id of a.wr) {
     const ag = new THREE.Group();
     ag.userData.back = ACC[id].slot === 'back';
     a.accG.add(ag);
-    if (id < 0) { a.ugc = 1; Craft.dress(a, ag, ACC[id].r, { ...tailor(a, ag, id), feather: featherWing, bat: batWing }); }
+    if (ACC[id].arm) ARM.dress(a, ag, id, tailor(a, ag, id));
+    else if (id < 0) { a.ugc = 1; Craft.dress(a, ag, ACC[id].r, { ...tailor(a, ag, id), feather: featherWing, bat: batWing }); }
     else if (id < 16) basicDress(a, ag, id);
     else if (id >= 29) newDress(a, ag, id);
     else if (id >= 26) xDress(a, ag, id);
@@ -3750,7 +3758,7 @@ function stepFlyers(dt) {
 // ================= мобы =================
 const mobs = new Map();
 const MOB_NAMES = ['Корова', 'Бык', 'Телёнок', 'Зомби', 'Овца', 'Курица', 'Свинья', 'Лошадь', 'Призрак', 'Скелет', 'Великан', 'Житель', 'Лиса', 'Заяц', 'Олень', 'Медведь', 'Пингвин', 'Лягушка', 'Верблюд', 'Обезьянка', 'Утка', 'Кот', 'Собака', 'Птица', 'Тележка', 'Велосипед', 'Машина «Жук»', 'Грузовик', 'Гоночный болид', 'Монстр-трак', 'Амфибия', 'Диско-кар', 'Снежный великан', 'Кракен', 'Пиратский корабль', 'Лодка', 'Парусный корабль', 'Самолёт', 'Воздушный шар', 'Сани Деда Мороза'];
-const BIRD_N = ['Воробей', 'Ворона', 'Голубь', 'Чайка'], petMode = new Map(), cleared = new Set(), ROT_B = new Set([104, 12, 14, 15, 16, 17, 21, 23, 26, 27, 36, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 56, 58, 59, 60, 66, 70, 74, 77, 78, 79, 80, 81, 87, 88, 91, 93, 94, 95, 96, 97, 98]);
+const BIRD_N = ['Воробей', 'Ворона', 'Голубь', 'Чайка'], petMode = new Map(), cleared = new Set(), ROT_B = new Set([104, 122, 12, 14, 15, 16, 17, 21, 23, 26, 27, 36, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 56, 58, 59, 60, 66, 70, 74, 77, 78, 79, 80, 81, 87, 88, 91, 93, 94, 95, 96, 97, 98]);
 MOB_NAMES[40] = 'Хранитель края'; MOB_NAMES[41] = 'Плот'; const HOSTILE = new Set([3, 8, 9, 10, 32, 33, 34, 40]);
 const COW_COL = [[0xffffff, 0x2a2228], [0x8a5a3a, 0xffffff], [0xc8955a, 0x7a4a2a], [0xf2e8d8, 0x6a4a3a]];
 const BULL_COL = [[0x3a2418, 0x1e120c], [0x1a1a1f, 0x444450], [0x6a3a1e, 0x3a1e0e], [0x2a1a12, 0x5a3a2a]];
@@ -4818,7 +4826,7 @@ const EMO_TABS=['Частые','Привет','Танцы','Чувства','Ш�
 // в какой момент движение узнаётся лучше всего (секунды)
 const EMO_AT={1:.75,2:2.2,3:.9,21:.9,22:1.2,23:.7,24:.47,25:3,26:1.1,28:.95,29:.95,30:.8,31:3,32:2.7,33:1.9,34:.8,35:1,36:1.1,37:.6,38:.9,39:.9,40:1.5,41:1.6,42:2.4,43:.8,44:.7,45:2.9,46:.9,47:.9,48:1.9,49:3,50:1.3,51:1.3,52:.7,53:.65,54:1,55:1.3,56:.8,57:.7,58:.65,59:.45};
 const emoPics=new Map();let emoTab=0,emoRecent=[],emoDoll=null,emoSig='',emoRaf=0,emoQ=[];
-const emoLook=()=>JSON.stringify([me.skin,me.sx,me.worn,myHat,me.role,me.color,me.hs,Craft.rev]);
+const emoLook=()=>JSON.stringify([me.skin,me.sx,me.worn,me.arm,myHat,me.role,me.color,me.hs,Craft.rev]);
 function openEmotes(slot=-1){
   if(!me||me.sleep)return;
   if(document.pointerLockElement)document.exitPointerLock();
@@ -4971,7 +4979,7 @@ function drawBelt(){
 }
 function drawDoll(){
   if(!me)return;
-  const sig=JSON.stringify([me.skin,me.sx,me.worn,myHat,me.role,me.color,Craft.rev]);
+  const sig=JSON.stringify([me.skin,me.sx,me.worn,me.arm,myHat,me.role,me.color,Craft.rev]);
   if(sig===lastPortrait)return;
   try{localStorage.setItem('isle-look',JSON.stringify({skin:me.skin,worn:me.worn,ud:Craft.pack([me.skin,...me.worn])}));}catch(e){}
   const doll=previewAvatar(me.skin,me.worn,true).g;
@@ -5003,7 +5011,7 @@ $('nextBelt')?.addEventListener('click',e=>cycleBelt(e.shiftKey));
 $('showEmotes').onclick=openEmotes;
 $('openBag').onclick=openPockets;
 $('hero').onclick=openShop;
-$('wardrobeLink').onclick=openShop;
+$('wardrobeLink').onclick=openShop;$('armorLink').onclick=$('armorLink2').onclick=()=>openArmor();
 $('bagLink').onclick=openPockets;
 $('pinCancel').onclick=()=>{pinSlot=-1;renderPockets();};
 $('pinAuto').onclick=()=>pinItem(null);
@@ -5781,8 +5789,8 @@ function openShop() {
 // Изображения создаются при появлении карточки в области просмотра.
 const pocketIcons = new Map(), pendingIcons = new Set(), iconTargets = new Map();
 let iconFrame = 0;
-function previewAvatar(skin, worn, player = false) {
-  const a = makeAvatar({ x:0,z:0,sx:previewAvatar.sx ?? me?.sx ?? mySx,skin,worn,color:me?.color || myColor,hat:player ? myHat : 0,role:player ? me.role : 0 }, true);
+function previewAvatar(skin, worn, player = false, arm = player && me ? me.arm : null) {
+  const a = makeAvatar({ arm, x:0,z:0,sx:previewAvatar.sx ?? me?.sx ?? mySx,skin,worn,color:me?.color || myColor,hat:player ? myHat : 0,role:player ? me.role : 0 }, true);
   if (a.rainbow) { a.mB.color.set(0xd76cf3); a.mL.color.set(0xffcc66); a.mD.color.set(0x5bcacf); }
   a.arms[0].rotation.z=-.12*a.hs; a.arms[1].rotation.z=.12*a.hs;
   return a;
@@ -5799,11 +5807,11 @@ function itemMesh(key) {
     a.g.rotation.set(.105,-.33,0); return a.g;
   }
   const m=new THREE.Group();
-  if(type==='wear'){
-    const a=previewAvatar(0,[k]);
+  if(type==='wear'||type==='arm'){
+    const a=previewAvatar(0,type==='arm'?[]:[k],false,type==='arm'?[k]:null);
     m.add(a.accG,...a.hd.children.slice(a.accStart));
     for(const l of a.limbs){const w=new THREE.Group();w.position.copy(l.parent.position);w.add(l);if(l.low)w.add(l.low);m.add(w);} // перчатки и обувь лежат в нижней половине
-    m.rotation.set([9,17,18,21,25].includes(k)?.48:.19,ACC[k].slot==='back'?2.65:-.47,0);
+    m.rotation.set(type==='wear'&&[9,17,18,21,25].includes(k)?.48:.19,type==='wear'&&ACC[k].slot==='back'?2.65:-.47,0);
     return m;
   }
   const geo = k===6 ? fireLogGeo : k===8 ? trampGeo : BLK_GEO[k] || blkGeo;
@@ -6578,7 +6586,7 @@ function ghostShape(k) { // лестницу показываем лестниц
 }
 function costOf(k) { const c = {}; for (const [r, v] of Object.entries(BLOCKS[k].cost)) c[r] = me && me.role === 6 ? Math.ceil(v / 2) : v; return c; }
 function canAfford(k) { return Object.entries(costOf(k)).every(([r, v]) => (r === 'gems' ? me.gems : inv[r] | 0) >= v); }
-const BGROUPS = [['Стены и пол', [0, 1, 38, 2, 39, 3, 31, 29, 30, 33, 34, 35, 4, 37, 11, 7, 32, 10, 22]], ['Полублоки, лестницы, двери', [13, 24, 25, 26, 27, 95, 96, 97, 98, 14, 12]], ['Материалы краёв', Array.from({ length: LD.BLK.length - 1 }, (_, i) => LD.FORGE + 1 + i)], ['Машины и дороги', [104, 44, 43, 40, 41, 42, 53]], ['Мебель, свет и уют', [15, 28, 16, 45, 46, 47, 48, 49, 50, 51, 52, 23, 5, 6, 9, 17, 20, 21]], ['Веселье и участок', [99, 19, 8, 18, 100, 101, 102, 103]], ['Клан и торговля', [58, 59, 60]], ['Электричество: провода и сигналы', [61, 82, 62, 63, 72, 64, 73, 74, 71, 75]], ['Электричество: сильный ток', [76, 77, 81]], ['Электричество: логика', [70, 78, 79, 80]], ['Электричество: свет, звук и двери', [65, 83, 85, 69, 86, 93, 66, 67]], ['Электричество: машины и ловушки', [84, 87, 88, 94, 89, 91, 92, 90, 68]], ['Новый год', [54, 55, 56, 57]]];
+const BGROUPS = [['Стены и пол', [0, 1, 38, 2, 39, 3, 31, 29, 30, 33, 34, 35, 4, 37, 11, 7, 32, 10, 22]], ['Полублоки, лестницы, двери', [13, 24, 25, 26, 27, 95, 96, 97, 98, 14, 12]], ['Материалы краёв', Array.from({ length: LD.LOOM - LD.FORGE - 1 }, (_, i) => LD.FORGE + 1 + i)], ['Машины и дороги', [104, 122, 44, 43, 40, 41, 42, 53]], ['Мебель, свет и уют', [15, 28, 16, 45, 46, 47, 48, 49, 50, 51, 52, 23, 5, 6, 9, 17, 20, 21]], ['Веселье и участок', [99, 19, 8, 18, 100, 101, 102, 103]], ['Клан и торговля', [58, 59, 60]], ['Электричество: провода и сигналы', [61, 82, 62, 63, 72, 64, 73, 74, 71, 75]], ['Электричество: сильный ток', [76, 77, 81]], ['Электричество: логика', [70, 78, 79, 80]], ['Электричество: свет, звук и двери', [65, 83, 85, 69, 86, 93, 66, 67]], ['Электричество: машины и ловушки', [84, 87, 88, 94, 89, 91, 92, 90, 68]], ['Новый год', [54, 55, 56, 57]]];
 const defaultBlocks=[1,0,2,3,4,7,14,12];
 build.slots=defaultBlocks.slice();
 build.k=build.slots[0];
@@ -6843,7 +6851,7 @@ function jump() {
   if (me.cuffedBy) return net({ t: 'struggle' });
   if (me.riding) { const o = mobs.get(me.riding); if (o && o.kind === 1) { net({ t: 'hold' }); if (buckUntil) buckUntil = 0; } return; }
   if (inCar()) return;
-  if (me.g.position.y <= me.groundY + .02) { me.vy = !me.cave && inWater(me.g.position.x, me.g.position.z, me.g.position.y) ? 5 : me.hand === 'balloon' ? 9.5 : buffs.jump > performance.now() ? 12.5 : 8.5; me.sit = false; }
+  if (me.g.position.y <= me.groundY + .02) { me.vy = !me.cave && inWater(me.g.position.x, me.g.position.z, me.g.position.y) ? 5 : me.hand === 'balloon' ? 9.5 : buffs.jump > performance.now() ? 12.5 : ARM.set === 5 ? 11.6 : 8.5; me.sit = false; }
 }
 function takePhoto() {
   drawFrame();
@@ -7197,6 +7205,7 @@ function menuFor(t) {
   if (t.k === 'drop') { const d = t.o, L = d.tl ? '' : ' ×' + d.n; return { title: 'На земле', opts: [A('Поднять: ' + (d.nm || 'вещь') + L, () => { net({ t: 'act', a: 'pickup', id: d.id }); emote(me, 17); }, '✋')] }; }
   if (t.k === 'node') return { title: LAND.title(t.o), opts: [A('Добыть', () => LAND.take(t.o))] };
   if (t.k === 'forge') return { title: 'Кузница', opts: [A('Открыть кузницу', openForge, '🔥')] };
+  if (t.k === 'loom') return { title: 'Ткацкий станок', opts: [A('Открыть станок', () => openArmor('make'), '🧵')] };
   if (t.k === 'stall') return { title: 'Рыночный прилавок', opts: [
     ...LAND.stall(A),
     A('Купить хлеб за 1 ✦', act('trade', { stall: true, op: 'bread' })),
@@ -7254,6 +7263,7 @@ function openMenu(sub) { // sub — вложенное меню (игрок вн
   if (ctx.target.k === 'sq' && !sub?.k) return storyUse(ctx.target.o);
   if (ctx.target.k === 'node' && !sub?.k) return LAND.take(ctx.target.o); // растение или жила — сразу, без меню
   if (ctx.target.k === 'forge' && !sub?.k) return openForge();
+  if (ctx.target.k === 'loom' && !sub?.k) return openArmor('make');
   const m = menuFor(sub?.k ? sub : ctx.target); if (!m) return;
   menu = { ...m, key: targetKey(sub?.pet ? sub : ctx.target) }; if (document.pointerLockElement === cv) { menuLock = true; document.exitPointerLock(); }
   const el = $('menu'); el.textContent = '';
@@ -8723,14 +8733,14 @@ const X_HOW = { wood: 'Руби деревья', stone: 'Добывай каме
 const X_GROUPS = [['Добыча и хозяйство', 'wood stone fish harvest cook pet tame breed bug plant'], ['Бой и отвага', 'kill boss sea night faint'], ['Путешествия', 'walk swim horse drive taxi fly sky chute world'], ['Сокровища', 'gem chest isle tmap gift'], ['Мастерство', 'place build tune repair el'], ['Друзья и игры', 'quest sale buy goal win emote'], ['Упорство', 'day time level star']];
 const xnet = (a, o = {}) => net({ t: 'x', a, ...o });
 function openX() { if (document.pointerLockElement) document.exitPointerLock(); closeMenu(); $('xModal').hidden = false; drawJournal(); }
-function openJournal() { if (!me) return; if (!$('xModal').hidden) { $('xModal').hidden = true; return; } if (xTab === 'shop' || xTab === 'tune' || xTab === 'forge') xTab = 'day'; xnet(xTab); if (xTab === 'day') xnet('games'); openX(); }
+function openJournal() { if (!me) return; if (!$('xModal').hidden) { $('xModal').hidden = true; return; } if (xTab === 'shop' || xTab === 'tune' || xTab === 'forge' || xTab === 'arm') xTab = 'day'; xnet(xTab); if (xTab === 'day') xnet('games'); openX(); }
 const E = (tag, cls = '', text = '', on = null) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== '') e.textContent = text; if (on) { e.type = 'button'; e.onclick = on; } return e; };
 const xInput = (id, ph, max, num, val = '') => { const i = E('input', 'field'); i.id = id; i.placeholder = tr(ph); i.setAttribute('aria-label', tr(ph)); i.maxLength = max; if (num) { i.type = 'number'; i.min = 1; i.max = num; } i.value = val; i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') $('xModal').hidden = true; }; return i; };
 function xItems(have, on, empty) { const g = E('div', 'xitems'); for (const [k, n] of have) { const b = E('button', '', '', () => on(k, n)); b.append(E('i', '', itemIc(k)), E('span', '', itemName(k)), E('b', '', String(n))); g.append(b); } if (!have.length) g.append(E('p', 'xhint', empty)); return g; }
 let xPick = '', xColor = 0;
 function drawJournal() {
-  const box = $('xBody'), y = box.scrollTop, keep = {}; if (xTab === 'forge') clearIcons(box); for (const i of box.querySelectorAll('input')) keep[i.id] = i.value; const foc = document.activeElement?.id;
-  box.textContent = ''; const shop = xTab === 'shop', tune = xTab === 'tune', forge = xTab === 'forge'; $('xTabs').hidden = shop || tune || forge; $('xTitle').textContent = forge ? 'Кузница' : shop ? 'Магазин' : tune ? 'Починка и тюнинг' : 'Задания и клан';
+  const box = $('xBody'), y = box.scrollTop, keep = {}; if (xTab === 'forge' || xTab === 'arm') clearIcons(box); for (const i of box.querySelectorAll('input')) keep[i.id] = i.value; const foc = document.activeElement?.id;
+  box.textContent = ''; const shop = xTab === 'shop', tune = xTab === 'tune', forge = xTab === 'forge', arm = xTab === 'arm'; $('xTabs').hidden = shop || tune || forge || arm; $('xTitle').textContent = arm ? 'Снаряжение' : forge ? 'Кузница' : shop ? 'Магазин' : tune ? 'Починка и тюнинг' : 'Задания и клан';
   for (const b of $('xTabs').children) b.setAttribute('aria-pressed', b.value === xTab);
   if (xTab === 'games') drawGames(box);
   if (xTab === 'tw') drawTown(box);
@@ -8745,7 +8755,7 @@ function drawJournal() {
     for (const [t, ks] of X_GROUPS) { const L = ks.split(' '); box.append(E('h3', 'xgr', tr(t) + ' · ' + L.reduce((s, k) => s + lv(k), 0) + ' / ' + L.length * 3 + ' ★')); for (const k of L) { const v = Math.floor(xDay.st[k] || 0), T = X_TIER[k], l = lv(k), n = T[Math.min(l, 2)]; const r = xBar(X_ACH[k], Math.min(v, n), n, '★'.repeat(l) + '☆'.repeat(3 - l), l === 3), q = r.children[1].children[1]; q.textContent = tr(X_HOW[k]) + ' · ' + q.textContent; box.append(r); } }
   }
   if (xTab === 'top') { if (!xTop) box.append(E('p', 'xhint', 'Загружаем…')); else { const c = E('div', 'xcols'); for (const [t, l, f] of [['Опыт', xTop.xp, v => tr('ур.') + ' ' + (1 + Math.floor(Math.sqrt(v / 25)))], ['Достижения', xTop.ach, v => v + ' ★'], ['Богачи', xTop.gems, v => v + ' ✦']]) { const o = E('ol'); o.append(E('h3', '', t)); for (const [n, v] of l) { const r = E('li', n === me.name ? 'me' : ''); r.append(E('span', '', n), E('b', '', f(v))); o.append(r); } c.append(o); } box.append(c); } }
-  if (xTab === 'clan') drawClan(box); if (shop) drawShop(box); if (tune) drawTune(box); if (forge) LAND.draw(box);
+  if (xTab === 'clan') drawClan(box); if (shop) drawShop(box); if (tune) drawTune(box); if (forge) LAND.draw(box); if (arm) ARM.draw(box);
   for (const i of box.querySelectorAll('input')) if (keep[i.id]) i.value = keep[i.id]; if (foc) box.querySelector('#' + CSS.escape(foc))?.focus(); box.scrollTop = y;
 }
 function xRow(ic, a, b, btn) { const r = E('div', 'xrow'), t = E('div'); t.append(E('b', '', a), E('small', '', b)); r.append(E('i', '', ic), t); if (btn) r.append(btn); return r; }
@@ -8780,6 +8790,7 @@ function drawShop(box) {
 for (const b of $('xTabs').children) b.onclick = () => { xTab = b.value; $('xBody').scrollTop = 0; xnet(xTab === 'ach' ? 'day' : xTab); if (xTab === 'day') xnet('games'); drawJournal(); };
 function xBlockMenu(b, A) {
   const B = { x: b.x, y: b.y, z: b.z }, X = (a, o = {}) => () => xnet(a, { ...B, ...o });
+  if (b.k === LD.LOOM) return { title: 'Ткацкий станок', opts: [A('Открыть станок', () => openArmor('make'), '🧵')] };
   if (b.k === LD.FORGE) return { title: 'Кузница', opts: [A('Открыть кузницу', openForge, '🔥')] };
   if (b.k === 99) return { title: 'Ратуша', opts: [A('Управлять городом', () => { xTab = 'tw'; xnet('tw'); openX(); }, '🏛'), A('Забрать со склада', X('twg'), '📦')] };
   if (b.k === 100) return { title: 'Резиновая утка', opts: [A('Сжать', X('fun'), '🦆')] };
@@ -8854,6 +8865,7 @@ function animTune(o, dt) {
   const p = o.g.position, r = o.g.rotation.y, f = o.kind === 28 ? -1.2 : 1.1; if (me && Math.hypot(p.x - me.g.position.x, p.z - me.g.position.z) < 60) burst(p.x + Math.sin(r) * f, p.y + 1.1, p.z + Math.cos(r) * f, { kind: 'g', ch: '☁', colors: hp <= 0 ? ['#2a2a2e', '#4a4a50'] : ['#7a7a80', '#a0a0a8'], n: 1, sp: .4, up: 1.6, g: -1, life: 1.3, size: .7 });
 }
 const myTu = () => { const o = me && mobs.get(me.riding); return o?.vi?.u || [100, 0, 0, 0, 0, '']; };
+function openArmor(t = 'me') { if (!me) return; $('pocketModal').hidden = $('shopModal').hidden = true; xTab = 'arm'; ARM.tab = t; openX(); }
 function openForge() { xTab = 'forge'; LAND.tab = 'melt'; openX(); }
 function openTune(o) { tuneId = o.id; xTab = 'tune'; openX(); }
 const partCost = c => costStr(Object.fromEntries(Object.entries(c).filter(([, n]) => n > 0)));
@@ -9234,9 +9246,12 @@ const E_COL = [0xffffff, 0xff9a3a, 0x8fd8ff, 0xffd166, 0xff8fc8, 0x5ade6a, 0xff7
 const EPIC = Epic({ THREE, scene, camera, mobs, burst, floatAt, sfx, tone, hiss, SFX, tr, textSprite, dropSprite, act, banner, mobHp, shardGeo, touch, me: () => me, W: () => W, avatar: avatarById, name: v => guardName(v), rumble, bump: v => { bumpT = Math.max(bumpT, v); }, shake: () => SET.shake ? shake : 0, fov: () => SET.fov + (camera.aspect < .8 ? 12 : 0), color: v => E_COL[v] || 0xc8c8d8, clearCam: cineCam, closed: b => !!siteOf(b)?.room, dark: o => Math.max(nt, ceilingAt(o.g.position.x, o.g.position.z, o.g.position.y) < Infinity ? .6 : 0),
   closeTalk: () => { $('talkModal').hidden = true; closeMenu(); }, faceTo: (x, z) => { const p = me.g.position; camYaw = Math.atan2(p.x - x, p.z - z); camPitch = .34; fpPitch = .05; if (!me.riding) me.g.rotation.y = Math.atan2(x - p.x, z - p.z); } });
 // ---------- ресурсы краёв и кузница: облики, месторождения и окно — в lands.js ----------
-const LAND = Lands({ THREE, scene, mats: { glow: landGlow() }, tr, E, xRow, toast, sfx: (n, at) => sfx({ no: 'pop', craft: 'clang', ole: 'gem' }[n] || n, at), burst, floatAt, banner, net, xnet, BS, me: () => me, W: () => W, inv: () => inv, dur: () => tDur, tools: () => tools, lvl: () => myLvl, tlv: k => TLV[k] || 1, durMax: DUR_C, cost: TOOL_COST, blocks: BLOCKS, rng: IslandWorld.rng, icon: modelIcon,
+const LAND = Lands({ THREE, scene, mats: { glow: landGlow() }, tr, E, xRow, toast, sfx: (n, at) => sfx({ no: 'pop', craft: 'clang', ole: 'gem' }[n] || n, at), burst, floatAt, banner, net, xnet, BS, me: () => me, W: () => W, inv: () => inv, dur: () => tDur, tools: () => tools, lvl: () => myLvl, tlv: k => TLV[k] || 1, durMax: DUR_C, cost: TOOL_COST, armUses: k => ARM.uses(k), armor: () => openArmor('make'), blocks: BLOCKS, rng: IslandWorld.rng, icon: modelIcon,
   toolRow: k => TOOLS.find(t => t[0] === k), toolName: k => TOOLS.find(t => t[0] === k)?.[1] || k, itemName, itemIc, ver: () => blkVer, blk: (x, y, z) => blockData.has(bkey(x, y, z)), emote: e => emote(me, e), open: () => xTab === 'forge' && !$('xModal').hidden, redraw: () => drawJournal(), now: () => sNow(),
   town: () => W.townAt(me.g.position.x, me.g.position.z), blockNear: (k, r) => { const p = me.g.position; for (const b of blockData.values()) if (b.k === k && Math.hypot((b.x + .5) * BS - p.x, (b.z + .5) * BS - p.z) < r && Math.abs(b.y * BS - p.y) < 3) return true; return false; } });
+// ---------- доспехи, ткацкий станок и погода краёв: облики и окно — в armor.js ----------
+const ARM = Armor({ THREE, tr, E, xRow, toast, banner, floatAt, xnet, forge, ACC, sfx: n => sfx({ craft: 'clang' }[n] || n), me: () => me, inv: () => inv, lvl: () => myLvl, itemName, icon: modelIcon, avatar: avatarById, costEl: c => LAND.costEl(c), openWin: () => openArmor('clim'), open: () => xTab === 'arm' && !$('xModal').hidden, redraw: () => drawJournal(),
+  restyle: a => { restyle(a); if (a === me) drawDoll(); }, near: s => { const p = me.g.position, f = W.facilityAt(p.x, p.y, p.z); return !!(f && f.k === (s ? 'forge' : 'loom')) || LAND.blockNear(s ? LD.FORGE : LD.LOOM, 4); } });
 // цвет по вершинам, свечение редких пород и общий с миром снег, дождь и сумрак
 function landGlow() { const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); envTint(m); const old = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { old.call(m, sh, r); sh.uniforms.uTime = flameU.uTime; sh.fragmentShader = 'uniform float uTime;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
   if (vColor.r >= 1.99) { vec3 gc = vColor - 2.0; diffuseColor.rgb = gc * .5; totalEmissiveRadiance += gc * (.5 + .3 * sin(uTime * 2.2 + dot(gc, vec3(3.0, 7.0, 11.0)))); }
@@ -9599,7 +9614,7 @@ function drawLog(box) { // сундук за вход: семь дней по к
 
 // ---------- сообщения сервера ----------
 function storyMsg(m) {
-  if (EPIC.msg(m) || TALE.msg(m) || LAND.msg(m)) return; if (['sget', 'shard', 'sagain', 'sfin'].includes(m.k) && !m.lt && EPIC.left()) { m.lt = 1; return void setTimeout(() => storyMsg(m), EPIC.left() + 250); } // награда — после сцены
+  if (EPIC.msg(m) || TALE.msg(m) || LAND.msg(m) || ARM.msg(m)) return; if (['sget', 'shard', 'sagain', 'sfin'].includes(m.k) && !m.lt && EPIC.left()) { m.lt = 1; return void setTimeout(() => storyMsg(m), EPIC.left() + 250); } // награда — после сцены
   if (m.k === 'sw') { sW = m; sEv = m.ev || []; sSea = m.sea; sOff = m.now - Date.now(); sRuns = {}; for (const r of m.runs) if (r) { sRuns[r.b] = r; r.endAt = performance.now() + r.end; } storyBuild(); return; }
   if (m.k === 'st') { const was = sSt; sSt = m; storyShards(); if (!$('bookModal').hidden) drawBook(); if (!was && !m.in) setTimeout(() => { if (!modalOpen()) openBook(true); }, 2600); return; }
   if (m.k === 'bags') { sBagL = m.l; storyBags(); return; }
@@ -10215,7 +10230,7 @@ function frame(now) {
       if (me.mv && !car) {
         const base = ridingMob ? ({ 1: 7.5, 6: 6, 7: 13, 14: 12, 15: 8, 18: 9.5 }[ridingMob.kind] || 8.5) : (keys.ShiftLeft || keys.ShiftRight ? 10 : 6.5);
         const snow = me.hand === 'sled' && !ridingMob && !swim && [2, 8].includes(W.biomeAt(p.x, p.z));
-        const sp = base * (swim ? (me.hand === 'boat' ? 1.5 : .5) : 1) * (food <= 0 ? .7 : 1) * (me.hand === 'skate' && !ridingMob && !swim ? 1.45 : 1) * (buffs.speed > now && !ridingMob ? 1.35 : 1) * (snow ? 1.5 : 1) * (me.role === 14 && !ridingMob ? 1.2 : 1) * (FT.blk ? .5 : FT.chg ? .6 : 1); sx = mx * sp * dt; sz = mz * sp * dt;
+        const sp = base * (swim ? (me.hand === 'boat' ? 1.5 : ARM.set === 11 ? .92 : .5) : 1) * (food <= 0 ? .7 : 1) * (me.hand === 'skate' && !ridingMob && !swim ? 1.45 : 1) * (buffs.speed > now && !ridingMob ? 1.35 : 1) * (!ridingMob && ARM.set === 9 ? 1.15 : !ridingMob && ARM.set === 15 ? 1.1 : 1) * (snow ? 1.5 : 1) * (me.role === 14 && !ridingMob ? 1.2 : 1) * (FT.blk ? .5 : FT.chg ? .6 : 1); sx = mx * sp * dt; sz = mz * sp * dt;
         if (!fp && !(me.actT > now) && !(FT.blk && FT.near && fFace(dt))) { const want = Math.atan2(mx, mz); me.g.rotation.y += wrap(want - me.g.rotation.y) * Math.min(1, dt * 12); }
       }
       if (fp && !car) me.g.rotation.y = camYaw + Math.PI;

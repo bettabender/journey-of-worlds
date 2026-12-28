@@ -460,6 +460,8 @@
       for (let i = 0; i < (big ? 14 : 12); i++) { const a = r() * 6.283, d = 9 + r() * (t.R - 11), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, kk = r(); if (free(x, z, 1.6)) put(kk < .3 ? 'flowers' : kk < .5 ? 'ttree' : kk < .68 ? 'barrel' : kk < .86 ? 'hay' : 'cart', x, z); }
       // кузница: в каждом городе и деревне, сбоку от площади
       { const q = rng((Math.imul(Math.round(cx), 15485863) ^ Math.imul(Math.round(cz), 32452843) ^ seed) | 0); for (let i = 0; i < 60; i++) { const a = q() * 6.283, d = net.P0 + 2.2 + i * .18, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (!free(x, z, 1.7, 2.6)) continue; const y = yy(x, z), c = Math.abs(cx - x) > Math.abs(cz - z); deco.push({ k: 'forge', x, z, y, ry: c ? (cx > x ? -1 : 1) * Math.PI / 2 : cz > z ? Math.PI : 0, obs: { b: 1, x0: x - (c ? .7 : .85), x1: x + (c ? .7 : .85), z0: z - (c ? .85 : .7), z1: z + (c ? .85 : .7), top: y + 1, bot: y - 2 } }); break; } }
+      // ткацкий станок: тоже в каждом городе, по другую сторону площади
+      { const q = rng((Math.imul(Math.round(cx), 49979687) ^ Math.imul(Math.round(cz), 67867967) ^ seed) | 0), f = deco[deco.length - 1], a0 = f && f.k === 'forge' ? Math.atan2(f.z - cz, f.x - cx) + Math.PI : q() * 6.283; for (let i = 0; i < 90; i++) { const a = a0 + (q() - .5) * Math.min(6.283, .5 + i * .12), d = net.P0 + 2.2 + i * .13, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (!free(x, z, 1.7, 2.6) || f && Math.hypot(f.x - x, f.z - z) < 4) continue; const y = yy(x, z), c = Math.abs(cx - x) > Math.abs(cz - z); deco.push({ k: 'loom', x, z, y, ry: c ? (cx > x ? -1 : 1) * Math.PI / 2 : cz > z ? Math.PI : 0, obs: { b: 1, x0: x - (c ? .55 : .8), x1: x + (c ? .55 : .8), z0: z - (c ? .8 : .55), z1: z + (c ? .8 : .55), top: y + 1, bot: y - 2 } }); break; } }
       return deco;
     }
     function townsNear(x, z, R) { const out = []; for (let i = Math.floor((x - R) / REG); i <= Math.floor((x + R) / REG); i++) for (let j = Math.floor((z - R) / REG); j <= Math.floor((z + R) / REG); j++) { const t = town(i, j); if (t) out.push(t); } return out; }
@@ -675,7 +677,7 @@
       if (!t || houseAt(x, z)) return null;
       return t.deco.find(d => {
         if (Math.abs(d.y - y) > 1.5) return false;
-        const radius = d.k === 'stall' ? 2.4 : d.k === 'well' ? 2.6 : d.k === 'fountain' ? 3.65 : d.k === 'forge' ? 2.7 : 0;
+        const radius = d.k === 'stall' ? 2.4 : d.k === 'well' ? 2.6 : d.k === 'fountain' ? 3.65 : d.k === 'forge' || d.k === 'loom' ? 2.7 : 0;
         return radius && Math.hypot(x - d.x, z - d.z) <= radius;
       }) || null;
     }
@@ -757,7 +759,7 @@
     { name: 'Золотой трон', cost: { gold: 3, stone: 2 }, tip: 'Туалет для королей. Смывает с ветерком' },
     { name: 'Говорящий кактус', cost: { wool: 2, copper: 1, dirt: 1 }, tip: 'Повторяет всё, что рядом пишут в чат' },
     { name: 'Подушка-пукалка', cost: { rubber: 1, wool: 1 }, tip: 'Наступи. Или подложи другу' },
-    ...LD.BLK, // кузница и блоки из материалов краёв (104–121)
+    ...LD.BLK, // кузница и блоки из материалов краёв (104–121), ткацкий станок (122)
   ];
   for (const [k, t] of Object.entries({61: 'Соедини источник сигнала с прибором. Кладётся на пол, стены и потолок', 62: 'Включает и выключает ток. Вешается и на стену', 63: 'Короткий сигнал. На стене работает и сквозь неё: дверь рядом откроется', 64: 'Сигнал, когда рядом игрок. Вешается и на стену', 65: 'Светит, пока есть сигнал. E — сменить цвет', 66: 'Открывается по сигналу', 67: 'Поставь две площадки одна над другой', 68: 'Шипы бьют всех, кто стоит сверху', 69: 'Играет ноту по сигналу. E — сменить ноту', 70: 'Сигнал есть на входе — нет на выходе, и наоборот', 71: 'Сигнал ночью', 55: 'Вешается на стену, на которую смотришь. В углу можно повесить на обе стены. С проводом мигает по сигналу'})) BLOCKS[k].tip = t;
   // Электричество. ATT — вешается на стены и потолок: c = 0 на полу, 1–4 на стене, 5 на потолке. PAS — обычные блоки, которые слушаются провода.

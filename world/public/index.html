@@ -675,7 +675,15 @@ body.tch #gHud{top:8px;font-size:14px;white-space:nowrap}@media (max-width:560px
 @media (max-width:560px){.glog i{font-size:19px}.glog small{font-size:10px}.ggame{flex-wrap:wrap}.ggame button{margin-left:38px}}
 .ltabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.ltabs button{min-width:0;padding:8px 4px;font-size:13px;background:#21414e;color:#e1f8fb;border:1px solid #47646f}.ltabs button[aria-pressed=true]{background:var(--sun);color:#2a1a10;border-color:var(--sun)}
 .modal .lcost{display:flex;flex-wrap:wrap;gap:4px}.modal .lcost button{width:auto;height:auto;min-height:0;padding:3px 7px;font-size:12px;background:#183640;color:#cfe6ea;border:1px solid #35545f;border-radius:6px}.modal .lcost .ok{border-color:#4fae8f;color:#a8f0d0}.modal .lcost .no{border-color:#a8544a;color:#ffb8a8}
-@media(max-width:480px){.ltabs{grid-template-columns:repeat(2,1fr)}}
+.ltabs{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
+.modal .astat{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.modal .astat b{font-size:20px;color:#ffe6a0;margin-right:4px}.modal .astat span{padding:4px 8px;border-radius:7px;background:#183640;color:#cfe6ea;font-size:13px}
+.modal .aslots{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.modal .aslots button{position:relative;min-width:0;height:auto;padding:4px 2px 9px;display:flex;flex-direction:column;align-items:center;gap:2px;background:#21414e;color:#e1f8fb;border:1px solid #47646f;border-radius:9px}.modal .aslots button[aria-pressed=true]{border-color:var(--sun);box-shadow:0 0 0 1px var(--sun)}.modal .aslots .none{opacity:.6}.modal .aslots .broke{border-color:#e0604a}.modal .aslots i{display:grid;place-items:center;width:52px;height:52px;font-style:normal;font-size:24px}.modal .aslots i canvas,.modal .aslots i img{width:52px;height:52px}.modal .aslots small{font-size:11px;color:#bfdbe0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.abar{position:absolute;left:8px;right:8px;bottom:4px;height:3px;border-radius:3px;background:#0d2229;overflow:hidden}.abar u{display:block;height:100%;background:#5ad8a0}.abar .low{background:#ff6a5a}
+.modal .asets{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.modal .asets button{min-width:0;height:auto;padding:6px 7px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;background:#21414e;color:#e1f8fb;border:1px solid #47646f;border-left:5px solid;border-radius:8px}.modal .asets b{font-size:12px;line-height:1.15;overflow-wrap:anywhere}.modal .asets small{font-size:11px;color:#bfdbe0}.modal .asets button[aria-pressed=true]{background:#35606f;box-shadow:0 0 0 1px var(--sun)}
+.modal .xhint.aok{color:#a8f0d0}
+#climHud{position:absolute;left:0;bottom:calc(100% + 8px);pointer-events:auto;display:flex;align-items:center;gap:7px;width:auto;height:auto;padding:5px 10px;border:0;border-radius:16px;background:rgba(16,34,42,.84);color:#fff;font-size:13px}#climHud[hidden]{display:none}#climHud i{font-style:normal;font-size:16px}#climHud b{font-weight:600;white-space:nowrap}#climHud span{width:84px;height:7px;border-radius:5px;background:#0b1a20;overflow:hidden}#climHud u{display:block;height:100%;background:#ff9a3a;transition:width .9s linear}#climHud.h1 u{background:#7ad4ff}#climHud.h2 u{background:#a6d838}#climHud.h3 u{background:#a07aff}#climHud.bad{animation:climBad 1.2s infinite}@keyframes climBad{50%{background:rgba(130,30,26,.92)}}
+#climFx{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity 1s;box-shadow:inset 0 0 130px 30px #ff7a2a}#climFx.h1{box-shadow:inset 0 0 130px 34px #bfeaff}#climFx.h2{box-shadow:inset 0 0 130px 30px #86b81e}#climFx.h3{box-shadow:inset 0 0 170px 60px #0a0418}
+@media(max-width:480px){.modal .aslots{grid-template-columns:repeat(3,1fr)}.modal .asets{grid-template-columns:repeat(2,1fr)}}
 .xrow>i[data-icon]{width:44px;height:44px;flex:none}.xrow>i canvas{width:44px;height:44px}
 .xrow.done{border-color:#4fae8f}.xrow.done small{color:#7be0b8}
 .xrow button,.xform .primary,.xout{padding:7px 12px;font-size:14px}.xout{justify-self:start;margin-top:8px}
@@ -1187,7 +1195,7 @@ body.tch #emoList kbd{display:none}
   <div id="xBody"></div>
 </div></div>
 <div id="shopModal" class="modal" hidden><div class="card wide">
-  <div class="caseHead"><h2>Гардероб</h2><button id="bagLink" type="button">Карман</button><span class="wallet"><b id="shopGems">0</b> ✦</span><button class="ghost close" type="button" aria-label="Закрыть">×</button></div>
+  <div class="caseHead"><h2>Гардероб</h2><button id="bagLink" type="button">Карман</button><button id="armorLink2" class="ghost" type="button">🛡️ Снаряжение</button><span class="wallet"><b id="shopGems">0</b> ✦</span><button class="ghost close" type="button" aria-label="Закрыть">×</button></div>
   <div class="caseFilters">
     <button id="skinTab" type="button">Скины</button><button id="wearTab" type="button">Одежда</button><button id="folkTab" type="button">От игроков</button>
     <input id="shopFind" type="search" maxlength="60" placeholder="Поиск в гардеробе" aria-label="Поиск в гардеробе">
@@ -1221,7 +1229,7 @@ body.tch #emoList kbd{display:none}
 </div></div>
 
 <div id="pocketModal" class="modal" hidden><div class="card wide">
-  <div class="caseHead"><h2>Карман</h2><button id="wardrobeLink" type="button"><canvas id="pocketDoll" width="160" height="160"></canvas>Гардероб</button><small id="caseLevel"></small><span class="wallet"><b id="pocketGems">0</b> ✦</span><button class="ghost close" type="button" aria-label="Закрыть">×</button></div>
+  <div class="caseHead"><h2>Карман</h2><button id="wardrobeLink" type="button"><canvas id="pocketDoll" width="160" height="160"></canvas>Гардероб</button><button id="armorLink" class="ghost" type="button">🛡️ Снаряжение</button><small id="caseLevel"></small><span class="wallet"><b id="pocketGems">0</b> ✦</span><button class="ghost close" type="button" aria-label="Закрыть">×</button></div>
   <div class="caseFilters">
     <div class="caseTabs" id="caseTabs"><button type="button" value="all">Все</button><button type="button" value="mine">Мои</button><button type="button" value="ready">Можно создать</button></div>
     <input id="pocketFind" type="search" maxlength="60" placeholder="Поиск предметов" aria-label="Поиск предметов" autocomplete="off">
@@ -1293,6 +1301,7 @@ body.tch #emoList kbd{display:none}
 <script src="/i18n.js"></script>
 <script src="/three.min.js"></script>
 <script src="/lands.js"></script>
+<script src="/armor.js"></script>
 <script src="/shared.js"></script>
 <script src="/map.js"></script>
 <script src="/trees.js"></script>
