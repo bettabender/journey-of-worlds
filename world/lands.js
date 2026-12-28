@@ -19,7 +19,7 @@ module.exports = (Room, D) => {
     const rate = { copper: .17, coal: .2, tin: .15, iron: layer === 3 ? .26 : deep >= 8 ? .2 : .14, gold: layer === 3 ? .1 : deep >= 8 ? .07 : .035, diamond: layer === 3 ? .03 : 0, titan: layer === 3 ? .07 : 0 };
     for (const k in M) {
       if (Math.random() >= rate[k] * M[k] * luck) continue;
-      if (tier < LD.ORE_T[k]) { if (Date.now() > (me.oreHint || 0)) { me.oreHint = Date.now() + 25000; this.sendTo(me, { t: 'x', k: 'lweak', r: k, t: LD.ORE_T[k] }); } continue; }
+      if (tier < LD.ORE_T[k]) { if (Date.now() > (me.oreHint || 0)) { me.oreHint = Date.now() + 25000; this.sendTo(me, { t: 'x', k: 'lweak', r: k, v: LD.ORE_T[k] }); } continue; }
       got(k, k === 'diamond' ? 'АЛМАЗ! +1' : k === 'gold' ? 'Золото! +1' : ''); if (k === 'diamond' || k === 'gold') fx('ole'); if (k === 'diamond') this.sys(`${me.name} нашёл(ла) алмаз на глубине ${Math.round(deep)} м!`); break;
     }
   };
@@ -35,9 +35,9 @@ module.exports = (Room, D) => {
       const cx = int(m.cx, -9999, 9999), cz = int(m.cz, -9999, 9999); if (cx === null || cz === null || hyp((cx + .5) * 32 - me.x, (cz + .5) * 32 - me.z) > 60) return;
       const n = this.W.chunk(cx, cz).nodes[m.i | 0]; if (!n || hyp(n.x - me.x, n.z - me.z) > 3 || Math.abs(me.y - this.W.height(n.x, n.z)) > 3 || (this.nodeT.get(n.key) || 0) > now) return;
       const T = LD.nodeTier(n), P = this.hasTool(me, me.hand) && LD.PICK[me.hand], anim = e => this.broadcast({ t: 'anim', id: me.id, e });
-      if (T && !P) return this.sendTo(me, { t: 'x', k: 'lweak', r: n.k, t: T }); if (T && P[0] < T) { if (cool('w', 900)) this.sendTo(me, { t: 'x', k: 'lweak', r: n.k, t: T }); return; }
+      if (T && !P) return this.sendTo(me, { t: 'x', k: 'lweak', r: n.k, v: T }); if (T && P[0] < T) { if (cool('w', 900)) this.sendTo(me, { t: 'x', k: 'lweak', r: n.k, v: T }); return; }
       if (!cool('n', T ? 520 : 450)) return; anim(T ? 61 : 66);
-      if (T) { this.wear(me, me.hand); const q = this.nodeH.get(n.key), h = (q && now - q[1] < 60000 ? q[0] : LD.nodeHp(n)) - P[4] - (me.role === 10 ? 1 : 0) - (this.sk(me, 3) ? 2 : 0); if (h > 0) { this.nodeH.set(n.key, [h, now]); if (this.nodeH.size > 2000) this.nodeH.clear(); return this.broadcast({ t: 'x', k: 'lhit', n: n.key }); } this.nodeH.delete(n.key); }
+      if (T) { this.wear(me, me.hand); const q = this.nodeH.get(n.key), h = (q && now - q[1] < 60000 ? q[0] : LD.nodeHp(n)) - P[4] - (me.role === 10 ? 1 : 0) - (this.sk(me, 3) ? 2 : 0) - this.loPick(me); if (h > 0) { this.nodeH.set(n.key, [h, now]); if (this.nodeH.size > 2000) this.nodeH.clear(); return this.broadcast({ t: 'x', k: 'lhit', n: n.key }); } this.nodeH.delete(n.key); }
       const s = LD.nodeBack(n), c = (n.kind === 0 ? 2 : n.kind === 1 ? 1 : 2) + (Math.random() < .4 ? 1 : 0) + (T && me.role === 10 ? 1 : 0) + (me.armSet === 0 && Math.random() < .5 ? 1 : 0) + this.skMore(me, T ? 0 : 3); this.skGrow(me, T ? 0 : 3, T ? 4 : 1.5); this.nodeT.set(n.key, now + s * 1000);
       if (this.nodeT.size > 3000) for (const [k, t] of this.nodeT) if (t < now) this.nodeT.delete(k);
       this.broadcast({ t: 'x', k: 'lgot', n: n.key, s, by: me.id, r: n.k, c }); this.addItem(me, n.k, c); this.addXp(me, [0, 4, 1][n.kind]); return;

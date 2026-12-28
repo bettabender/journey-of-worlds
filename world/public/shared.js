@@ -876,7 +876,7 @@
   const ACH = { wood: [100, 1000, 5000], stone: [100, 1000, 5000], kill: [20, 200, 1000], boss: [1, 5, 25], fish: [20, 150, 600], gem: [50, 400, 2000], harvest: [30, 300, 1500], place: [200, 2000, 10000],
     drive: [2000, 20000, 100000], quest: [5, 40, 200], cook: [10, 80, 400], pet: [20, 150, 600], sale: [5, 50, 300], day: [3, 20, 100], gift: [3, 20, 80], sea: [1, 5, 20], fly: [1000, 10000, 50000],
     walk: [3000, 30000, 150000], swim: [200, 2000, 10000], horse: [1000, 10000, 50000], taxi: [1000, 10000, 50000], chute: [1, 10, 50], sky: [30, 55, 80], world: [4, 12, 30],
-    chest: [5, 50, 300], spot: [1, 8, 30], haul: [5, 50, 300], isle: [1, 10, 50], tmap: [1, 10, 40], night: [3, 25, 100], faint: [3, 25, 100], win: [1, 10, 50], goal: [3, 30, 150],
+    chest: [5, 50, 300], spot: [1, 8, 30], haul: [5, 50, 300], ngift: [10, 100, 500], brew: [3, 30, 150], isle: [1, 10, 50], tmap: [1, 10, 40], night: [3, 25, 100], faint: [3, 25, 100], win: [1, 10, 50], goal: [3, 30, 150],
     bug: [3, 30, 150], plant: [5, 50, 300], tame: [1, 5, 20], breed: [2, 20, 100], build: [1, 5, 20], tune: [3, 15, 60], repair: [3, 25, 100], el: [10, 100, 500],
     buy: [5, 50, 300], emote: [10, 100, 500], time: [60, 600, 3000], level: [5, 15, 30], star: [15, 50, 100] };
   const api = { LD, WORLD_R: 5e4, ACH, VEH, PARTS, TUNE, tuneCost, priceUp, costUp, ACC, outfit, extraSkins, instruments, songs, makeWorld, mobBody, mobHits, seatHeight, worldInfo, rng, BIOMES, collide, BS, BLOCKS, EL, STAIRS, blockBox };

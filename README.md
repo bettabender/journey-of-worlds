@@ -63,6 +63,7 @@ No build step and no game engine: plain JavaScript, [three.js](https://threejs.o
 | `world/pets.js`, `world/public/pets.js` | Pets: mood, upbringing, character and a job for every kind of animal |
 | `world/places.js`, `world/public/places.js` | Big caves, ancient cities with traps, sunken ships and sky islands |
 | `world/trade.js`, `world/public/trade.js` | Vehicle cargo, town-to-town crates, breakdowns and player trades |
+| `world/lore.js`, `world/public/lore.js` | Laboratory, potions, runes, item upgrades, recipe books, greenhouse, night and weather finds |
 | `world/story.js`, `play.js`, `foes.js`, `town.js`, `ways.js` and others | Story, mini-games, bosses, town, pathfinding |
 | `world/public/game.js` | The client: rendering, controls, interface |
 | `world/public/shared.js` | Terrain and rules shared by the client and the server |

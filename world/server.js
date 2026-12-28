@@ -85,7 +85,7 @@ const HIDE = { 0: 1, 1: 1, 14: 1, 15: 2, 18: 1 };
 const COOKED = { beef: 'steak', pork: 'cpork', mutton: 'cmutton', chicken: 'cchicken', venison: 'cvenison', rabbit: 'crabbit', bearm: 'cbear', game: 'cgame' };
 const RAW = new Set(Object.keys(COOKED));
 const PDMG = { 22: 14, 15: 24, 12: 9, 1: 20, 7: 10, 21: 7, 0: 8, 6: 8, 14: 12 }; // укус питомца-защитника
-const ROT = new Set([12, 14, 15, 16, 17, 21, 23, 26, 27, 36, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 56, 58, 59, 60, 66, 70, 74, 77, 78, 79, 80, 81, 87, 88, 91, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102]); // блоки, которые ставятся по направлению взгляда
+const ROT = new Set([12, 14, 15, 16, 17, 21, 23, 26, 27, 36, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 56, 58, 59, 60, 66, 70, 74, 77, 78, 79, 80, 81, 87, 88, 91, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 104, 122, 123, 124]); // блоки, которые ставятся по направлению взгляда
 const RIDE = new Set([0, 1, 6, 7, 14, 15, 18, 24, 25, 26, 27, 28, 29, 30, 31, 35, 36, 37, 38, 39, 41]);
 const isVeh = k => !!VEH[k];
 const TRD = require('./public/trade.js'), CARGO_RES = TRD.HAUL;
@@ -150,7 +150,7 @@ const FILES = {
   '/rig.js': 'public/rig.js',
   '/epic.js': 'public/epic.js',
   '/tale.js': 'public/tale.js',
-  '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js', '/skills.js': 'public/skills.js', '/pets.js': 'public/pets.js', '/places.js': 'public/places.js', '/trade.js': 'public/trade.js',
+  '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js', '/skills.js': 'public/skills.js', '/pets.js': 'public/pets.js', '/places.js': 'public/places.js', '/trade.js': 'public/trade.js', '/lore.js': 'public/lore.js',
   '/studio.js': 'public/studio.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
@@ -1639,6 +1639,7 @@ class Room {
         this.chests.delete(c.id); this.broadcast({ t: 'chest-', id: c.id, by: me.id });
         if (me.role === 16) { const g = this.gain(me, 'chest', 3); if (g) this.toast(me, `Пиратская удача: +${g} кристалла`); }
         this.broadcast({ t: 'anim', id: me.id, e: 75 });
+        if (Math.random() < .12) { this.addItem(me, 'book', 1); this.toast(me, 'В сундуке лежит старая книга. Открой карман и прочитай её'); }
         const r = Math.random(), missing = Object.keys(TOOLS).filter(k => !this.hasTool(me, k) && (TOOLS[k].lv || 1) < 8 && !PLD.GEAR[k]); // вершину ремесла в сундуке не найти
         if (r < .3 && missing.length) { const k = missing[Math.floor(Math.random() * missing.length)]; me.prof.tools.push(k); if (DUR[k]) me.prof.dur[k] = DUR[k]; profDirty = true; this.sendTo(me, { t: 'tools', tools: me.prof.tools, dur: me.prof.dur, tn: me.prof.tn }); this.toast(me, `В сундуке: ${TOOLS[k].n}!`); }
         else if (r < .45 && !me.prof.treasure) this.giveTreasureMap(me);
@@ -3199,6 +3200,7 @@ require('./skills')(Room, { SK: require('./public/skills.js'), LD, WEAPON, HOST,
 require('./pets')(Room, { PT: require('./public/pets.js'), LD, FOOD, r2, int, markProf: () => { profDirty = true; } });
 require('./places')(Room, { PL: PLD, LD, BS, ITEMS, collide, rng, r2, int, lvlOf, markProf: () => { profDirty = true; } });
 require('./trade')(Room, { TD: TRD, LD, VEH, isVeh, ITEMS, int, markProf: () => { profDirty = true; } });
+require('./lore')(Room, { LO: require('./public/lore.js'), LD, DUR, WEAPON, TOOLS, BS, int, clean, hasBad, markProf: () => { profDirty = true; } });
 require('./tale')(Room, { S: storyD, BS, r2, int, rng, mobHits, markProf: () => { profDirty = true; } });
 const atelier = require('./atelier')(Room, { ACC, SKIN_PRICE, accounts, profiles, outfit, lvlOf, rooms: () => rooms, int, clean, hasBad, readJSON, writeJSON, markProf: () => { profDirty = true; }, dataPath: f => path.join(DATA, f) });
 function getRoom(seed) {
