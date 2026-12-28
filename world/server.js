@@ -138,7 +138,7 @@ function loadProfile(token) {
 const FILES = {
   '/': 'public/index.html',
   '/index.html': 'public/index.html',
-  '/game.js': 'public/game.js',
+  '/game.js': 'public/game.js', '/ui.js': 'public/ui.js', '/ui.css': 'public/ui.css',
   '/shared.js': 'public/shared.js',
   '/map.js': 'public/map.js',
   '/trees.js': 'public/trees.js',
@@ -156,7 +156,7 @@ const FILES = {
   '/logo.svg': 'public/logo.svg',
   '/three.min.js': 'node_modules/three/build/three.min.js',
 };
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.css': 'text/css; charset=utf-8' };
 const carAudio = require('./car-audio'), site = require('./site');
 const server = http.createServer((req, res) => {
   if (req.url.startsWith('/car-sound/')) return carAudio.serve(req, res);

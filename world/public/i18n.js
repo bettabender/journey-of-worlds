@@ -47,6 +47,8 @@
     ["Еда", "Food"],
     ["УР", "LV"]
   );
+  PAIRS.unshift( // интерфейс: вкладки настроек и справки
+    ["Окна", "Windows"],["Действия", "Actions"],["Основное", "General"],["Клавиатура и мышь", "Keyboard and mouse"],["Пальцы", "Touch"],["Ходьба и камера", "Moving and camera"],["Панель и окна", "Bar and windows"],["Дела", "Things to do"],["Бой", "Combat"],["Ходить", "Walk"],["Веди пальцем по левой половине экрана", "Drag on the left half of the screen"],["Смотреть вокруг", "Look around"],["Веди пальцем по правой половине экрана", "Drag on the right half of the screen"],["Поговорить, сесть в машину, погладить зверя: подойди и нажми", "Talk, get in a car, pet an animal: come closer and tap"],["Три подряд — серия, удержи — сильный удар", "Three in a row make a combo, hold for a strong hit"],["Выбери предмет на нижней панели и коснись места в мире", "Pick an item on the bottom bar and tap a spot in the world"],["Нажми «Блоки» внизу, наведи рамку камерой и жми «Поставить»", "Tap “Blocks” below, aim the frame with the camera and tap “Place”"],["Карта, задания, гардероб и всё остальное — справа вверху", "Map, tasks, wardrobe and everything else: top right"],["Закрыть чат", "Close chat"],["Камера", "Camera"],["Вещи", "Items"],["ПКМ", "RMB"]);
   PAIRS.sort((a, b) => b[0].length - a[0].length); // длинные фразы раньше коротких
   let lang = 'ru';
   try { lang = localStorage.getItem('isle-lang') || ((navigator.language || 'ru').toLowerCase().startsWith('ru') ? 'ru' : 'en'); } catch (e) {}
