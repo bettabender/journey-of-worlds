@@ -56,7 +56,7 @@
 
   // чья очередь шагать: [сдвиг шага задняя левая, задняя правая, передняя левая, передняя правая], доля шага на земле, размах, подъём
   const GAIT = {
-    walk: [[0, .5, .25, .75], .66, .5, .13], trot: [[0, .5, .5, 0], .48, .52, .2], run: [[0, .12, .44, .56], .32, .72, .3],
+    walk: [[0, .5, .25, .75], .66, .5, .13], trot: [[0, .5, .5, 0], .48, .52, .2], run: [[0, .12, .48, .6], .36, .72, .24],
     hop: [[0, .03, .4, .47], .36, .7, .34], frog: [[0, 0, .06, .06], .4, .62, .4], step: [[0, .5, 0, .5], .62, .5, .16], jog: [[0, .5, 0, .5], .42, .7, .3]
   };
   const idx = (o, l) => (o.paw.length > 2 && l.z > 0 ? 2 : 0) + (l.x > 0 ? 0 : 1);
@@ -102,12 +102,13 @@
       if (four0 && f.s === -1 && go) { const ex = f.x - rx, ez = f.z - rz, q = ex * C - ez * S, r = clamp(q, -lim, lim) - q; if (r) { f.x += C * r; f.z -= S * r; } }
       const d = hypot(f.x - rx, f.z - rz), ph = frac(P.u - f.off);
       if (f.s === -1) {
-        if (go && !(br && busy > 1) && (ph >= du && ph < du + (1 - du) * .55 || d > A * 1.2 + H * .16 || d > H * .3 && hypot(d, p.y + P.y + P.by + l.hip * w - f.y - l.fh * w) > (l.L1 + l.L2) * w * 1.05)) { lift(f, br ? min(.2, (1 - du) / rate) : (1 - du) / rate); busy++; }
+        const beh = !run4 || (f.x - rx) * dx + (f.z - rz) * dz < -H * .12; // толчок: пока лапа впереди бедра, она не отрывается, иначе все ноги остаются вынесены вперёд
+        if (go && !(br && busy > 1) && (ph >= du && ph < du + (1 - du) * .55 || d > (beh ? A * 1.2 + H * .16 : A * 1.5 + H * .4) || beh && d > H * .3 && hypot(d, p.y + P.y + P.by + l.hip * w - f.y - l.fh * w) > (l.L1 + l.L2) * w * (mode === 'run' ? 1.1 : 1.05))) { lift(f, br ? min(.2, (1 - du) / rate) : (run4 ? min(1 - ph, (1 - du) * 1.5) : 1 - du) / rate); busy++; /* опустится в свой такт, даже если оторвалась раньше */ }
         else if (!go && d > wd) { wd = d; worst = f; }
       }
       if (f.s >= 0) {
         if (br) f.T = min(f.T, .17); f.s += dt / f.T; const rem = max(0, 1 - f.s) * f.T, tr = go ? ahead(rem) : 0, ra = P.w * min(rem, .3), s1 = sin(ry + ra), c1 = cos(ry + ra), sh = sin(ra / 2), ch = cos(ra / 2), ox = (l.x * c1 + l.z * s1) * w, oz = (l.z * c1 - l.x * s1) * w, ax = p.x + ox + (dx * ch + dz * sh) * tr, az = p.z + oz + (dz * ch - dx * sh) * tr; // где будет бедро, когда лапа опустится
-        let hx = 0, hz = 0; if (go) { const cv = cos(ra), sv = sin(ra); hx = P.vx * cv + P.vz * sv + P.w * oz; hz = P.vz * cv - P.vx * sv - P.w * ox; const hv = hypot(hx, hz) || 1, aa = br ? min(A, max(0, left - tr) + H * (l.z > 0 ? .3 : .14) * min(1, P.top / (3 * sqrt(H)))) : min(H * .95, A * hv / max(v, .3)); hx *= aa / hv; hz *= aa / hv; if (four0) { const q = hx * c1 - hz * s1, r = clamp(q, -lim * .8, lim * .8) - q; hx += c1 * r; hz -= s1 * r; } } const X = ax + hx, Z = az + hz;
+        let hx = 0, hz = 0; if (go) { const cv = cos(ra), sv = sin(ra); hx = P.vx * cv + P.vz * sv + P.w * oz; hz = P.vz * cv - P.vx * sv - P.w * ox; const hv = hypot(hx, hz) || 1, aa = br ? min(A, max(0, left - tr) + H * (l.z > 0 ? .3 : .14) * min(1, P.top / (3 * sqrt(H)))) : min(H * .95, A * hv / max(v, .3)) - (run4 ? min(A * .3, H * .1) : 0); hx *= aa / hv; hz *= aa / hv; if (four0) { const q = hx * c1 - hz * s1, r = clamp(q, -lim * .8, lim * .8) - q; hx += c1 * r; hz -= s1 * r; } } const X = ax + hx, Z = az + hz;
         if (f.q === 0 || f.q === 1 && f.s > .4 || f.q === 2 && f.s > .78) { const a = f.q++; seek(o, f, X, Z, E, H, p.y, a === 0 || a === 2); if (!a) { f.tx = f.gx; f.ty = f.gy; f.tz = f.gz; } }
         const k = min(1, dt * 22); f.tx += (f.gx - f.tx) * k; f.ty += (f.gy - f.ty) * k; f.tz += (f.gz - f.tz) * k;
         const s = min(1, f.s), u = ss(s), hy = f.ty > f.fy ? ss(s * 1.8) : ss((s - .4) / .6), arc = sin(PI * s); // вверх — сначала поднять, потом вперёд; вниз — наоборот
@@ -133,7 +134,7 @@
     });
     P.y += (clamp(ty, -H * (wet ? 1.2 : .75) - .1, H * .75 + .1) - P.y) * (P.fresh ? 1 : min(1, dt * 13)); P.fresh = 0;
     const u = P.u * TAU, m = P.m; let by = sin(now / 850 + o.id) * .005 * H * (1 - m), pa = 0;
-    if (mode === 'walk' || mode === 'step') by -= cos(u * 2) * .014 * H * m; else if (mode === 'trot' || mode === 'jog') by += (.5 + .5 * cos(u * 2)) * .06 * H * m; else if (mode === 'run') { by += cos(u - 5.9) * .06 * H * m; pa = sin(u - 2.3) * .075 * m; } else { by += max(0, cos(u - (mode === 'frog' ? 4.6 : 5.15))) ** 2 * max(.12 * w, H * .55) * m; pa = sin(u - 2.4) * .16 * m; }
+    if (mode === 'walk' || mode === 'step') by -= cos(u * 2) * .014 * H * m; else if (mode === 'trot' || mode === 'jog') by += (.5 + .5 * cos(u * 2)) * .06 * H * m; else if (mode === 'run') { by += (cos(u - 5.9) * .05 - .09) * H * m; pa = sin(u - 2.3) * .075 * m; } else { by += max(0, cos(u - (mode === 'frog' ? 4.6 : 5.15))) ** 2 * max(.12 * w, H * .55) * m; pa = sin(u - 2.4) * .16 * m; }
     if (four) { // вес: при торможении туловище подаётся вперёд над ногами и мягко возвращается, при разгоне — отстаёт
       const zt = air ? 0 : clamp(-P.ac * .009, -.13, .15) * H; P.zv += ((zt - P.z) * 130 - P.zv * 13) * dt; P.z += P.zv * dt; pa += P.z / H * .22; by -= abs(P.z) * .15;
       P.hy += (clamp(P.w * .13, -.5, .5) - P.hy) * min(1, dt * 8); if (o.st !== 4) { o.head.rotation.y = P.hy; if (m > .2) o.tail.rotation.y = -P.hy * .8; } // голова смотрит в поворот
@@ -152,8 +153,8 @@
       Rig.reach(l.pv, l.kn, l.L2, v0.x, v0.y, v0.z, l.sgn, 1.14);
       l.ft.quaternion.copy(l.pv.quaternion).multiply(l.kn.quaternion).invert().multiply(qb).multiply(qg);
       if (four) { // копыто сгибается вслед за голенью: нога позади — смотрит носком вниз, в воздухе подобрано, на земле лежит ровно
-        q2.copy(l.ft.quaternion).invert(); up.set(0, 1, 0).applyQuaternion(q2); const th = atan2(up.x * S + up.z * C, up.y), k = f.s >= 0 ? min(1, sin(PI * min(1, f.s)) * 1.5) * (go ? 1 : .4) : air ? 1 : 0, lo = l.lo + (1 - m) * .9;
-        const to = clamp(f.a + (th + .4 - f.a) * k, th - lo, th + .9); f.tp = f.tp === undefined ? to : f.tp + clamp(to - f.tp, -1.2, 1.2) * min(1, dt * 32);
+        q2.copy(l.ft.quaternion).invert(); up.set(0, 1, 0).applyQuaternion(q2); const t0 = atan2(up.x * S + up.z * C, up.y), th = f.th = f.th === undefined ? t0 : f.th + turn(t0 - f.th), k = f.s >= 0 ? min(1, sin(PI * min(1, f.s)) * 1.5) * (go ? 1 : .4) : air ? 1 : 0, lo = l.lo + (1 - m) * .9;
+        const to = clamp(f.a + (th + .4 - f.a) * k, th - lo, th + .9); f.tp = f.tp === undefined ? to : clamp(f.tp + (to - f.tp) * min(1, dt * 32), th - lo - .15, th + 1.05); if (f.s === -1 && abs(f.th) > PI) { const q = turn(f.th) - f.th; f.th += q; f.tp += q; }
       }
       l.ft.quaternion.multiply(q1);
     });
