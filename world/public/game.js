@@ -57,6 +57,7 @@ const TOOL_COST = { ...Object.fromEntries(Object.entries(instruments).map(([k,v]
 // ступени инструментов из материалов краёв — см. lands.js
 const LD = IslandWorld.LD, isAxe = k => Object.hasOwn(LD.AXE, k), isDigger = k => /pick/.test(k || '') || isAxe(k) || k === 'shovel' || k === 'hoe';
 for (const [k, T] of Object.entries(LD.TOOL)) { TOOLS.push([k, T[0], T[1], T[2], T[6] ? 'Оружие' : 'Инструменты получше']); TOOL_COST[k] = { ...T[3] }; if (T[6]) MELEE_C.add(k); }
+for (const [k, T] of Object.entries(PLACE_D.GEAR)) { TOOLS.push([k, T[0], T[1], T[2], 'Полезное']); TOOL_COST[k] = { ...T[3] }; }
 for (const [k, c] of Object.entries(LD.EXTRA)) Object.assign(TOOL_COST[k], c);
 for (const k of Object.keys(TOOL_COST)) if (!instruments[k]) TOOL_COST[k] = costUp(TOOL_COST[k]);
 const RES_IC = { rubber: '🟤', copper: '🟠', oil: '🛢️', wheel: '🛞', engine: '⚙️', fuel: '⛽', grass: '🌿', wood: '🪵', stone: '🪨', gems: '✦', dirt: '🟫', candy: '🍬', wool: '🧶', fish: '🐟', coal: '⚫', iron: '🔩', gold: '🥇', clay: '🧱', diamond: '💎', fossil: '🐚', arrow: '🏹', sand: '🏜️', wheat: '🌾' };
@@ -96,6 +97,7 @@ let tDur = {}, tSpare = {}, dropMode = false; const drops = new Map(), bushT = n
 const TLV = { ...Object.fromEntries(Object.entries(instruments).map(([k,v]) => [k,v.lv])), skate: 2, boat: 2, sled: 2, net: 2, kite: 2, drum: 2, sling: 2, bucket: 2, knife: 2, compass: 2, lamp: 3, camera: 3, pogo: 3, club: 3, ssword: 3, spear: 3, binoc: 3, bow: 4, iaxe: 4, ipick: 4, shield: 4, magnet: 4, parachute: 4, hotair: 5, ibucket: 5, isword: 5, crossbow: 6, hammer: 6, gpick: 7, gsword: 7, dsword: 9, salmon: 2, slipper: 3, dagg: 4, baxe: 5, iwand: 5, fwork: 6, fsword: 7, lwand: 8 };
 const DUR_C = { shovel: 60, pickaxe: 60, axe: 60, hoe: 50, rod: 40, ipick: 160, iaxe: 160, gpick: 300, bucket: 40, ibucket: 120, wsword: 40, club: 50, sling: 60, ssword: 80, spear: 80, bow: 80, shield: 60, isword: 160, crossbow: 140, hammer: 140, gsword: 220, dsword: 500, knife: 120, torch: 90, net: 50, dagg: 260, baxe: 140, fsword: 220, salmon: 70, slipper: 120, iwand: 160, lwand: 160, fwork: 110 };
 for (const [k, T] of Object.entries(LD.TOOL)) { TLV[k] = T[4]; DUR_C[k] = T[5]; }
+for (const [k, T] of Object.entries(PLACE_D.GEAR)) TLV[k] = T[4];
 for (const [k, r] of Object.entries(LD.RES)) { ITEMS.push([k, r.n, r.ic]); RES_IC[k] = r.ic; }
 let buffs = {}, myLvl = 1, myXp = 0, ownAcc = [], treasure = null, evState = null, evEnd = 0, bloodMoon = false;
 const lvlOf = xp => 1 + Math.floor(Math.sqrt((xp | 0) / 25));
@@ -1678,7 +1680,7 @@ const inWater = (x, z, y) => { const l = W.waterLevel(x, z); return l !== null &
 // падение в любую воду (даже мелкую, в пруд или затопленную яму) не ранит
 const splashSafe = (x, z, y) => [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]].some(([dx, dz]) => { const l = W.waterLevel(x + dx, z + dz), pd = W.pondAt(x + dx, z + dz); return (l !== null && l > y - .05) || (pd && pd.d > .05); });
 function groundAt(x, z, y) {
-  if (y !== undefined && y < -20) return W.CAVE_Y;
+  if (y !== undefined && y < -20) return y < -45 ? PLACE.floor(x, z, y) : W.CAVE_Y;
   let g = W.ground(x, z);
   const h = W.houseAtRoof(x, z);
   if (h) {
@@ -1687,6 +1689,7 @@ function groundAt(x, z, y) {
     else if (W.houseAt(x, z) && W.houseLevel(h, y)) g = Math.max(g, h.upper);
   }
   const L = blockObsNear(x, z); for (const o of L) if (x > o.x0 - .25 && x < o.x1 + .25 && z > o.z0 - .25 && z < o.z1 + .25 && o.top <= y + (o.blk ? .7 : .6) && o.top > g && (o.top <= y + .05 || headFree(x, z, o.top, L))) g = o.top;
+  if (y > 40) g = Math.max(g, PLACE.isle(x, z, y));
   return g;
 }
 // на ступеньку можно встать, только если над ней помещается рост: иначе голова оказывалась внутри потолка
@@ -1742,9 +1745,12 @@ function enterCave(mn) {
   net({ t: 'act', a: 'cave', id: mn.id }); banner(ice ? 'Ледяная пещера' : 'Шахта', 'руда и кристаллы — добывай киркой');
 }
 function leaveCave() {
+  if (me.cave && me.cave.pl) return leavePlace(1);
   const mn = me.mine; me.cave = null; me.mine = null; if (caveG) { scene.remove(caveG); caveG = null; }
   if (mn) { me.g.position.set(mn.x, W.ground(mn.x, mn.z + 3), mn.z + 3); me.vy = 0; }
 }
+// место под землёй закрылось: сами поднялись (at) или игрока перенесло
+function leavePlace(at) { const q = me.cave && me.cave.pl; me.cave = null; me.mine = null; if (caveG) { scene.remove(caveG); caveG = null; } PLACE.leave(); if (q && at) { me.g.position.set(q.x + 2.2, q.k === 'sea' ? 0 : W.ground(q.x + 2.2, q.z + 3), q.z + 3); me.vy = 0; } }
 function refreshOres() { if (!me || !me.cave) return; const now = performance.now(); for (const n of me.cave.nodes) { const m = me.cave.meshes[n.i]; if (m) m.visible = !((oreUntil.get(me.caveId + ':' + n.i) || 0) > now); } }
 function ceilingAt(x, z, y) {
   let c = Infinity;
@@ -3141,7 +3147,9 @@ function equipModel(a) {
     part(rg, new THREE.BoxGeometry(.012, .08, .012), GM.black, .13, .4, 0);
     const tip = new THREE.Object3D(); tip.position.set(0, 2.22, 0); rg.add(tip); a.rodTip = tip;
   }
-  if (h === 'lamp') gear(tg,h,(box,tube) => {
+  if (h === 'wings') { const w = new THREE.MeshLambertMaterial({ color: 0xf4faff, emissive: 0x2a4a66, side: THREE.DoubleSide }), z = -(a.fit?.back || .36) - .08; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const q = part(a.toolBody, new THREE.SphereGeometry(.34 - i * .05, 8, 6), w, s * (.34 + i * .32), 1.38 + i * .1, z - i * .04); q.scale.set(1.35, .62 - i * .06, .24); q.rotation.z = s * (.35 + i * .06); } }
+  if (h === 'divem') { part(tg, new THREE.TorusGeometry(.17, .045, 7, 18), lam(0x2a3a4a), 0, .1, .2); part(tg, new THREE.CircleGeometry(.16, 18), new THREE.MeshLambertMaterial({ color: 0x9ae8ff, side: THREE.DoubleSide }), 0, .1, .2); part(tg, new THREE.CylinderGeometry(.03, .03, .5, 6), lam(0xff7a4a), .22, .26, .18); }
+  if (h === 'lamp' || h === 'dlamp') gear(tg,h,(box,tube) => {
     tube(.052,.28,0,.085,0,0x243447); tube(.079,.086,0,.245,0,0xffbc41);
     tube(.065,.018,0,.296,0,0xfff6b3); box(.046,.065,.016,0,.09,.055,0xf66047);
     for(const y of [-.04,-.01,.18]) tube(.06,.018,0,y,0,0x596079);
@@ -3439,7 +3447,7 @@ function fpBody() {
   const put = (g, hide) => g.traverse(o => { if (o.isMesh || o.isSprite || o.isLine || o.isPoints) o.layers.set(on && (all || o.isSprite || (typeof hide === 'function' ? o.isMesh && hide(o) : hide)) ? 1 : 0); });
   put(me.g, false); put(me.hd, true); for (const g of [me.roleG, me.skinG, me.accG]) put(g, near);
 }
-const FP_BOTH = new Set(['skate', 'sled', 'boat', 'pogo', 'hotair', 'parachute', 'guitar', 'drum', 'flute', 'harp', 'chimes', 'pipes', 'xylo', 'kite']);
+const FP_BOTH = new Set(['skate', 'sled', 'boat', 'pogo', 'hotair', 'parachute', 'wings', 'guitar', 'drum', 'flute', 'harp', 'chimes', 'pipes', 'xylo', 'kite']);
 // Мимика: говорит, смеётся, пугается в прыжке, морщится от удара, грустит при малом здоровье.
 function stepFace(a, dt, now) {
   const hm = a.hd.children[0], on = a.faceOn && hm.visible; a.mouthG.visible = on; if (!on) return;
@@ -4079,10 +4087,10 @@ function playerHp(a) {
   a.hpBar.visible = true;
 }
 // босс рядом: большая полоска вверху экрана, она видна всегда, даже если босс за спиной
-const isBoss = o => o.hpM > 0 && (o.kind === 40 ? o.v < 20 || o.mega : HOSTILE.has(o.kind)), bossEl = document.createElement('div'); bossEl.id = 'bossHp'; bossEl.hidden = true;
+const isBoss = o => o.hpM > 0 && (o.kind === 40 ? o.v < 20 || o.v >= 46 || o.mega : HOSTILE.has(o.kind)), bossEl = document.createElement('div'); bossEl.id = 'bossHp'; bossEl.hidden = true;
 bossEl.innerHTML = '<p><b></b><span></span></p><div><i></i><i></i></div>'; document.body.append(bossEl); let bossKey = '';
 function bossHud() {
-  let b = null, bd = 60; if (me && !me.cave && !$('hud').hidden) for (const o of mobs.values()) if (isBoss(o)) { const d = o.g.position.distanceTo(me.g.position); if (d < bd) { bd = d; b = o; } }
+  let b = null, bd = me && me.cave ? 26 : 60; if (me && (!me.cave || me.cave.pl) && !$('hud').hidden) for (const o of mobs.values()) if (isBoss(o)) { const d = o.g.position.distanceTo(me.g.position); if (d < bd) { bd = d; b = o; } }
   const key = b ? b.id + '/' + b.hpN + '/' + b.hpM : ''; if (key === bossKey) return;
   const same = b && bossKey.startsWith(b.id + '/'); bossKey = key; bossEl.hidden = !b; if (!b) return;
   const f = clamp(b.hpN / b.hpM, 0, 1), [now, was] = [bossEl.querySelectorAll('i')[1], bossEl.querySelectorAll('i')[0]];
@@ -4473,9 +4481,10 @@ function updateWeather(dt, now) {
   if (flashT > 0) { flashT -= dt; if (flashT <= 0 && bolt) { scene.remove(bolt); bolt = null; } }
   const dark = 1 - lvl * .13;
   hemi.intensity = .55 * dark * (1 - .62 * nt) + (flashT > 0 ? 1.4 : 0); sun.intensity = .85 * (1 - lvl * .2) * (1 - .82 * nt) * sunFade;
+  if (me && me.cave && me.cave.pl) { const k = me.cave.k; hemi.intensity = k === 'sea' ? .62 : k === 'city' ? .5 : .46; sun.intensity = k === 'sea' ? .22 : .1; }
   hemi.color.setRGB(1, .9, .94).lerp(tc3.setRGB(.45, .5, 1), nt); sun.color.setRGB(1, .82, .66).lerp(tc3.setRGB(.55, .6, 1), nt);
   { const tw = skyUniforms.twilight.value * (1 - nt); skyUniforms.drift.value = now / 90000 % 1000; sun.color.lerp(tc3.setRGB(1, .5, .28), tw * .75); hemi.color.lerp(tc3.setRGB(1, .72, .82), tw * .6); cloudMat.color.setRGB(1, .945, .957).lerp(tc3.setRGB(1, .62, .56), tw * .85); }
-  scene.fog.near = FOG_F * .42 - lvl * 22 * FOG_F / 190; scene.fog.far = FOG_F - lvl * 45 * FOG_F / 190;
+  scene.fog.near = FOG_F * .42 - lvl * 22 * FOG_F / 190; scene.fog.far = FOG_F - lvl * 45 * FOG_F / 190; if (me && me.cave && me.cave.pl) { const s = me.cave.k === 'sea'; scene.fog.near = s ? 6 : 14; scene.fog.far = s ? 46 : 78; }
   const tint = $('tint');
   const tcol = ['rgba(40,40,70,', 'rgba(90,50,30,', 'rgba(240,245,255,', 'rgba(220,150,60,', 'rgba(255,150,210,', 'rgba(40,80,60,', 'rgba(60,40,40,', 'rgba(150,110,200,', 'rgba(230,245,255,', 'rgba(255,180,210,', 'rgba(150,220,255,', 'rgba(70,90,60,', 'rgba(200,100,60,', 'rgba(200,170,90,', 'rgba(180,150,230,'][wKind];
   tint.style.background = tcol + '1)'; tint.style.opacity = (clamp(lvl - .8, 0, 2.2) / 2.2 * (wKind === 3 || wKind === 6 ? .35 : wKind === 2 || wKind === 8 ? .3 : .15)).toFixed(3);
@@ -5222,7 +5231,7 @@ const handlers = {
     mapInit();
     if (m.nh) W.setNoHouse(new Set(m.nh));
     if (m.tag) setTimeout(() => handlers.tag({ it: m.tag[0] }), 800);
-    W.setExtra(blockObsNear);
+    W.setExtra(blockObsNear); W.setIsles(() => PLACE.near());
     for (const [i, j, v] of m.digs || []) W.setDig(i, j, v);
     digT.clear(); for (const [i, j, s] of m.digAge || []) digT.set(i + ',' + j, Date.now() - s * 1000);
     W.felled.clear(); for (const k of m.felled || []) W.felled.add(k);
@@ -5950,8 +5959,8 @@ function toolModel(k) {
 }
 const groupsUI = [
   ['Инструменты','shovel pickaxe bpick ipick gpick spick tpick xpick axe braxe iaxe staxe taxe xaxe hoe rod net bucket ibucket'],
-  ['Снаряжение','torch lamp compass binoc camera umbrella shield magnet'],
-  ['Транспорт','skate boat sled hotair pogo balloon kite parachute'],
+  ['Снаряжение','torch lamp dlamp divem compass binoc camera umbrella shield magnet'],
+  ['Транспорт','skate boat sled hotair pogo balloon kite parachute wings'],
   ['Оружие','knife wsword ssword brsword isword gsword stsword dsword tisword xsword club spear hammer dagg baxe fsword salmon bow crossbow sling slipper iwand lwand fwork'],
   ['Музыка',songs.join(' ')]
 ];
@@ -6266,7 +6275,7 @@ function drawMarkers(g, toPx, scale, o) { // d — плотность экран
   for (const c of crops.values()) if (at(c.x, c.z)) { const e = Math.max(2 * d, .8 * scale); g.fillStyle = c.st === 3 ? '#ffd166' : '#4f9a4a'; g.fillRect(x - e / 2, y - e / 2, e, e); }
   for (const c of chests.values()) if (at(c.x, c.z)) { g.fillStyle = '#ffd166'; g.fillRect(x - 3.5 * d, y - 2.5 * d, 7 * d, 5 * d); g.strokeRect(x - 3.5 * d, y - 2.5 * d, 7 * d, 5 * d); }
   for (const q of mobs.values()) {
-    const hz = HOSTILE.has(q.kind); if (!at(q.g.position.x, q.g.position.z)) continue;
+    const hz = HOSTILE.has(q.kind) || q.v > 39; if (me && Math.abs(q.g.position.y - me.g.position.y) > 40 || !at(q.g.position.x, q.g.position.z)) continue;
     const e = MOB_E[q.kind], car = q.kind >= 24 && !hz;
     if (e && car && scale > .25 * d) { if (hz) { g.globalAlpha = .55; dot(9, '#ff3a2a'); g.globalAlpha = 1; } emo(g, e, x, y, 12 * d); continue; }
     dot(q.kind === 10 ? 5 : q.kind === 2 || q.kind === 5 || q.kind === 23 ? 1.7 : 2.4, hz ? '#ff3a2a' : q.kind === 11 ? '#7bd389' : q.owner ? '#ff8fc8' : q.kind === 1 ? '#3a2418' : '#ffffff');
@@ -6362,6 +6371,7 @@ function mapPlaces() {
     add('portal', 'fun', W.portal.x, W.portal.z, tr('Портал'), '🌀', '#b57bff', { min: .12, pr: 6 });
     twL.forEach((q, i) => add('tw' + i, 'fun', q[0], q[1], tr('Башня') + (q[4] ? ' · ' + q[4] : ''), '🗼', q[4] ? WOOLC(q[5]) : '#cfe3e8', { min: .08 }));
     if (twV && twV.p) add('twp', 'fun', twV.p.x, twV.p.z, tr('Городская стройка'), '🏗', '#ffd166', { min: .1 }); if (twV && twV.h) add('twh', 'fun', twV.h.x, twV.h.z, tr('Ратуша'), '🏛', '#ff8a5a', { min: .1 });
+    for (const q of PLACE.all.values()) { const K = PLACE_D.KIND[q.k]; add('pl' + q.id, 'fun', q.x, q.z, tr(K.n) + (q.v ? '' : ' · ' + tr('новое')), K.ic, K.c, { min: .05, pr: 6, done: !!q.v }); }
     xIsl.forEach(([x, z, c], i) => add('isl' + i, 'fun', x, z, tr(c ? 'Остров с сундуком' : 'Остров'), c ? '🏝' : '⚓', c ? '#ffd166' : '#9fc4d0', { min: .05, pr: 4 }));
   }
   return L;
@@ -7058,7 +7068,7 @@ function findContext() {
   if (o && me.role === 2 && o.role !== 2 && o.gems > 0 && !o.jailed) c.steal = o;
   let mb = null, md = 4.4;
   for (const m of mobs.values()) {
-    if (m.id === me.riding || m.car || (m.veh ? carFast(m) : m.rider && m.rider !== myId)) continue;
+    if (m.id === me.riding || m.car || Math.abs(m.g.position.y - p.y) > 20 || (m.veh ? carFast(m) : m.rider && m.rider !== myId)) continue;
     let d = Math.hypot(m.g.position.x - p.x, m.g.position.z - p.z) - (m.kind === 1 ? .4 : 0); if (d >= 3.2) continue;
     if (m.veh) d = Math.max(.5, d - IslandWorld.mobBody(m.kind).r); // до борта, а не до середины: трава под ногами машину не перебивает
     if (m.owner === myId && !m.veh && Math.abs(wrap(Math.atan2(m.g.position.x - p.x, m.g.position.z - p.z) - (fp ? camYaw + Math.PI : me.g.rotation.y))) > .9) d = Math.max(d, 1) + 1.3; // свой зверь сбоку или сзади не перебивает дело, повернись к нему — станет целью
@@ -7082,7 +7092,7 @@ function findContext() {
     ch.rocks.forEach((r, ri) => { if (W.felled.has(r.key)) { if (!cleared.has(r.key)) { const d = Math.hypot(r.x - p.x, r.z - p.z) - r.s * .5; if (d < 2 && (!c.stump || d < c.stump.d)) c.stump = { key: r.key, d, r: 1 }; } return; } const d = Math.hypot(r.x - p.x, r.z - p.z) - r.s; if (d < 2 && d < rd) { rd = d; c.rock = { cx: cx + i, cz: cz + j, i: ri, r }; } });
   }
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) (W.chunk(cx + i, cz + j).bushes || []).forEach(bu => { if (W.felled.has(bu.key)) return; const d = Math.hypot(bu.x - p.x, bu.z - p.z) - .45 * bu.s; if (d < 1.4 && (!c.bush || d < c.bush.d)) c.bush = { o: bu, cx: cx + i, cz: cz + j, d }; });
-  if (!me.cave && !me.riding) LAND.cands(c.cands, p);
+  if (!me.cave && !me.riding) { LAND.cands(c.cands, p); PLACE.cands(c.cands, p); }
   if (c.grass) c.cands.push({ ...c.grass, d: c.grass.d + .85 });
   if (c.bush) c.cands.push({ k: 'bush', o: c.bush.o, b: c.bush, d: c.bush.d + .2 });
   for (const dr of drops.values()) { const d = Math.hypot(dr.x - p.x, dr.z - p.z); if (d < 2 && Math.abs(dr.y - p.y) < 2.5) c.cands.push({ k: 'drop', o: dr, d: d - .6 }); }
@@ -7095,7 +7105,7 @@ function findContext() {
   if (c.rock) c.cands.push({ k: 'rock', d: rd + .8 });
   if (nearFire(p.x, p.z)) { c.fire = 1; c.cands.push({ k: 'fire', d: 1.6 }); }
   if (me.cave) {
-    const cv = me.cave; c.cands = [];
+    const cv = me.cave; c.cands = []; if (cv.pl) PLACE.cands(c.cands, p); else
     if (Math.hypot(cv.x - p.x, cv.z - p.z) < 2.2) c.cands.push({ k: 'caveExit', d: 1 });
     const now = performance.now();
     for (const n of cv.nodes) { const d = Math.hypot(n.x - p.x, n.z - p.z); if (d < 2.2 && !((oreUntil.get(me.caveId + ':' + n.i) || 0) > now)) c.cands.push({ k: 'ore', o: n, d }); }
@@ -7128,7 +7138,7 @@ function findContext() {
       c.cands.push({ k: 'roof', o: h, down, d: .15 });
   }
   c.ball = Math.hypot(ballMesh.position.x - p.x, ballMesh.position.z - p.z) < 2.4;
-  c.zombieNear = [...mobs.values()].some(m => HOSTILE.has(m.kind) && Math.hypot(m.g.position.x - p.x, m.g.position.z - p.z) < 3);
+  c.zombieNear = [...mobs.values()].some(m => HOSTILE.has(m.kind) && Math.abs(m.g.position.y - p.y) < 6 && Math.hypot(m.g.position.x - p.x, m.g.position.z - p.z) < 3);
   if (NYS.g) { const q = NYS.g.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < 4.2) c.cands.push({ k: 'nytree', o: { key: 'ny' }, d: Math.max(.6, d - 2) }); }
   storyCands(c, p);
   c.cands.sort((a, b) => a.d - b.d); c.target = c.cands[0] || null;
@@ -7207,6 +7217,7 @@ function menuFor(t) {
   if (t.k === 'cart') return { title: 'Вагонетка', opts: [A('Обыскать вагонетку', () => { net({ t: 'act', a: 'cart', id: me.caveId }); emote(me, 9); }, '⛏')] };
   if (t.k === 'drop') { const d = t.o, L = d.tl ? '' : ' ×' + d.n; return { title: 'На земле', opts: [A('Поднять: ' + (d.nm || 'вещь') + L, () => { net({ t: 'act', a: 'pickup', id: d.id }); emote(me, 17); }, '✋')] }; }
   if (t.k === 'node') return { title: LAND.title(t.o), opts: [A('Добыть', () => LAND.take(t.o))] };
+  if (t.k === 'pl') return PLACE.menu(t.o, A);
   if (t.k === 'forge') return { title: 'Кузница', opts: [A('Открыть кузницу', openForge, '🔥')] };
   if (t.k === 'loom') return { title: 'Ткацкий станок', opts: [A('Открыть станок', () => openArmor('make'), '🧵')] };
   if (t.k === 'stall') return { title: 'Рыночный прилавок', opts: [
@@ -7538,7 +7549,7 @@ function showPrompt(now) {
     if (me.hand === 'shovel') L.push((PAD.on ? pg(7) : touch ? 'Тап' : 'ЛКМ') + ' — копать · ' + (PAD.on ? pg(6) + ' — насыпать землю' : touch ? '' : 'ПКМ — насыпать землю'));
     else if (me.hand === 'pickaxe') L.push((PAD.on ? pg(7) : touch ? 'Тап' : 'ЛКМ') + ' по блоку — сломать');
     else if (me.hand === 'guitar') L.push(K('F') + 'сыграть на гитаре');
-    if (ctx.zombieNear) L.push(K('F') + ((q => !q.length ? 'ударить зомби' : q.some(o => o.v < 20) ? 'ударить хранителя' : 'ударить зеваку')([...mobs.values()].filter(o => o.kind === 40 && me && o.g.position.distanceTo(me.g.position) < 7))));
+    if (ctx.zombieNear) L.push(K('F') + ((q => !q.length ? 'ударить зомби' : q.some(o => o.v < 20) ? 'ударить хранителя' : q.some(o => o.v >= 40) ? 'ударить врага' : 'ударить зеваку')([...mobs.values()].filter(o => o.kind === 40 && me && o.g.position.distanceTo(me.g.position) < 7))));
     else if (ctx.ball) L.push(K('F') + 'сильный удар по мячу');
     if (food < 20) L.push('Голод! ' + K('Y') + 'съешь что-нибудь');
     else if (hp < 30) L.push('Мало здоровья: поешь или погрейся у костра');
@@ -8728,13 +8739,13 @@ function xMsg(m) {
 const X_TASKS = { wood: ['🪵', 'Добудь дерево'], stone: ['🪨', 'Добудь камень'], kill: ['⚔️', 'Победи чудищ'], fish: ['🐟', 'Поймай рыбу'], gem: ['✦', 'Собери кристаллы'], harvest: ['🥕', 'Собери урожай'], place: ['🧱', 'Поставь блоки'], drive: ['🚗', 'Проедь на машине, м'], quest: ['📜', 'Выполни задания жителей'], game: ['🎮', 'Сыграй в быстрые игры'], drift: ['💨', 'Набери очки заноса'], raid: ['🏰', 'Отбей набег на свой дом'], cook: ['🍲', 'Приготовь еду'], pet: ['🐄', 'Позаботься о животных'] };
 const X_ACH = { wood: ['🪵', 'Дровосек'], stone: ['🪨', 'Каменотёс'], kill: ['⚔️', 'Гроза чудищ'], boss: ['👹', 'Победитель великанов'], fish: ['🐟', 'Рыболов'], gem: ['✦', 'Охотник за кристаллами'], harvest: ['🥕', 'Огородник'], place: ['🧱', 'Строитель'], drive: ['🚗', 'Гонщик, м'], quest: ['📜', 'Друг жителей'], cook: ['🍲', 'Шеф-повар'], pet: ['🐄', 'Друг животных'], sale: ['🛒', 'Торговец'], day: ['📅', 'Каждый день'], gift: ['🎁', 'Любимчик Деда Мороза'], sea: ['⚓', 'Гроза морей'], fly: ['✈️', 'Лётчик, м'] };
 Object.assign(X_ACH, { walk: ['🥾', 'Путешественник, м'], swim: ['🏊', 'Пловец, м'], horse: ['🐎', 'Наездник, м'], taxi: ['🚕', 'Таксист, м'], chute: ['🪂', 'Парашютист'], sky: ['☁️', 'Выше облаков, м'], world: ['🧭', 'Первооткрыватель'],
-  chest: ['🧰', 'Искатель сундуков'], isle: ['🏝', 'Островитянин'], tmap: ['🗺', 'Кладоискатель'], night: ['🌙', 'Ночной страж'], faint: ['🐱', 'Девять жизней'], win: ['🏆', 'Чемпион мини-игр'], goal: ['⚽', 'Бомбардир'],
+  chest: ['🧰', 'Искатель сундуков'], isle: ['🏝', 'Островитянин'], spot: ['🕳️', 'Первооткрыватель'], tmap: ['🗺', 'Кладоискатель'], night: ['🌙', 'Ночной страж'], faint: ['🐱', 'Девять жизней'], win: ['🏆', 'Чемпион мини-игр'], goal: ['⚽', 'Бомбардир'],
   bug: ['🦋', 'Ловец бабочек'], plant: ['🌳', 'Лесовод'], tame: ['🐕', 'Укротитель'], breed: ['🐣', 'Заводчик'], build: ['🏭', 'Конструктор'], tune: ['🏁', 'Мастер тюнинга'], repair: ['🔧', 'Механик'], el: ['⚡', 'Электрик'],
   buy: ['🛍', 'Покупатель'], emote: ['💃', 'Душа компании'], time: ['⏳', 'Старожил, мин'], level: ['📈', 'Уровень'], star: ['🌟', 'Коллекционер звёзд'] });
 const X_TIER = IslandWorld.ACH;
 // что делать, чтобы получить достижение
-const X_HOW = { wood: 'Руби деревья', stone: 'Добывай камень', kill: 'Побеждай ночных чудищ', boss: 'Побеждай великанов, пиратов и кракена', fish: 'Лови рыбу удочкой', gem: 'Откалывай кристаллы киркой и подбирай выпавшие', harvest: 'Собирай урожай с грядок', place: 'Ставь блоки', drive: 'Езди за рулём и плавай на лодках', quest: 'Выполняй просьбы жителей', cook: 'Готовь еду', pet: 'Гладь, корми и дои животных', sale: 'Продавай товары в своём магазине', day: 'Выполняй все три задания за день', gift: 'Открывай новогодние подарки', sea: 'Топи пиратов и побеждай кракена', fly: 'Летай на самолёте, шаре или санях', walk: 'Ходи пешком', swim: 'Плавай сам, без лодки', horse: 'Катайся верхом на животных', taxi: 'Вози пассажиров на машине', chute: 'Выпрыгивай из самолёта, шара или саней', sky: 'Поднимись как можно выше', world: 'Открывай новые края и поселения', chest: 'Открывай сундуки, которые находишь', isle: 'Забирай клады с островов 🏝', tmap: 'Выкапывай клады по карте сокровищ', night: 'Продержись всю ночь и не упади', faint: 'Теряй силы и возвращайся', win: 'Побеждай в мини-играх', goal: 'Забивай мячи в ворота', bug: 'Лови бабочек сачком', plant: 'Сажай саженцы', tame: 'Приручай животных', breed: 'Разводи животных', build: 'Собирай машины, корабли и самолёты', tune: 'Ставь на машину новые детали', repair: 'Чини машины и корабли', el: 'Ставь провода, рычаги и датчики', buy: 'Покупай в магазинах игроков', emote: 'Показывай эмоции', time: 'Проводи время в игре', level: 'Набирай опыт', star: 'Собирай звёзды достижений' };
-const X_GROUPS = [['Добыча и хозяйство', 'wood stone fish harvest cook pet tame breed bug plant'], ['Бой и отвага', 'kill boss sea night faint'], ['Путешествия', 'walk swim horse drive taxi fly sky chute world'], ['Сокровища', 'gem chest isle tmap gift'], ['Мастерство', 'place build tune repair el'], ['Друзья и игры', 'quest sale buy goal win emote'], ['Упорство', 'day time level star']];
+const X_HOW = { wood: 'Руби деревья', stone: 'Добывай камень', kill: 'Побеждай ночных чудищ', boss: 'Побеждай великанов, пиратов и кракена', fish: 'Лови рыбу удочкой', gem: 'Откалывай кристаллы киркой и подбирай выпавшие', harvest: 'Собирай урожай с грядок', place: 'Ставь блоки', drive: 'Езди за рулём и плавай на лодках', quest: 'Выполняй просьбы жителей', cook: 'Готовь еду', pet: 'Гладь, корми и дои животных', sale: 'Продавай товары в своём магазине', day: 'Выполняй все три задания за день', gift: 'Открывай новогодние подарки', sea: 'Топи пиратов и побеждай кракена', fly: 'Летай на самолёте, шаре или санях', walk: 'Ходи пешком', swim: 'Плавай сам, без лодки', horse: 'Катайся верхом на животных', taxi: 'Вози пассажиров на машине', chute: 'Выпрыгивай из самолёта, шара или саней', sky: 'Поднимись как можно выше', world: 'Открывай новые края и поселения', chest: 'Открывай сундуки, которые находишь', isle: 'Забирай клады с островов 🏝', tmap: 'Выкапывай клады по карте сокровищ', spot: 'Находи пещеры, древние города, затонувшие корабли и небесные острова', night: 'Продержись всю ночь и не упади', faint: 'Теряй силы и возвращайся', win: 'Побеждай в мини-играх', goal: 'Забивай мячи в ворота', bug: 'Лови бабочек сачком', plant: 'Сажай саженцы', tame: 'Приручай животных', breed: 'Разводи животных', build: 'Собирай машины, корабли и самолёты', tune: 'Ставь на машину новые детали', repair: 'Чини машины и корабли', el: 'Ставь провода, рычаги и датчики', buy: 'Покупай в магазинах игроков', emote: 'Показывай эмоции', time: 'Проводи время в игре', level: 'Набирай опыт', star: 'Собирай звёзды достижений' };
+const X_GROUPS = [['Добыча и хозяйство', 'wood stone fish harvest cook pet tame breed bug plant'], ['Бой и отвага', 'kill boss sea night faint'], ['Путешествия', 'walk swim horse drive taxi fly sky chute world'], ['Сокровища', 'gem chest isle spot tmap gift'], ['Мастерство', 'place build tune repair el'], ['Друзья и игры', 'quest sale buy goal win emote'], ['Упорство', 'day time level star']];
 const xnet = (a, o = {}) => net({ t: 'x', a, ...o });
 function openX() { if (document.pointerLockElement) document.exitPointerLock(); closeMenu(); $('xModal').hidden = false; drawJournal(); }
 function openJournal() { if (!me) return; if (!$('xModal').hidden) { $('xModal').hidden = true; return; } if (xTab === 'shop' || xTab === 'tune' || xTab === 'forge' || xTab === 'arm') xTab = 'day'; xnet(xTab); if (xTab === 'day') xnet('games'); openX(); }
@@ -9261,6 +9272,9 @@ const SKILL = Skills({ tr, E, xRow, toast, banner, sfx, xnet, burst, floatAt, to
   roll: (x, z) => act(me, 'dodge.f', .4), above: () => me.g.position.y - (me.groundY ?? me.g.position.y), swim: () => !me.cave && inWater(me.g.position.x, me.g.position.z, me.g.position.y), shake: v => { shake = Math.max(shake, v); rumble(180, .6); }, wave: () => doEmote(1), hop: () => { jump(); setTimeout(() => SKILL.slam(), 330); } });
 // ---------- питомцы: настроение, воспитание и окно — в pets.js ----------
 const PETM = Pets({ tr, E, xRow, toast, banner, sfx, burst, xnet, mobs, land: LD.LAND_N, kind: k => MOB_NAMES[k], open: () => xTab === 'pt' && !$('xModal').hidden, redraw: () => drawJournal(), hud: () => { petK = ''; petHud(); }, call: id => { $('xModal').hidden = true; callPet(id); } });
+// ---------- пещеры, древние города, затонувшие корабли и небесные острова — в places.js ----------
+const PLACE = Places({ THREE, scene, tr, E, xnet, toast, banner, sfx, burst, floatAt, lam, part, textSprite, glowSprite, LD, rng: IslandWorld.rng, me: () => me, W: () => W, id: () => myId, now: () => sNow(), model: k => LAND.model(k), itemName, itemIc, emote: e => emote(me, e), leave: () => leavePlace(1),
+  enter: (cv, g) => { if (me.cave) leavePlace(); me.cave = cv; me.caveId = ''; me.mine = null; if (caveG) scene.remove(caveG); caveG = g; scene.add(g); closeMenu(); } });
 // цвет по вершинам, свечение редких пород и общий с миром снег, дождь и сумрак
 function landGlow() { const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); envTint(m); const old = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { old.call(m, sh, r); sh.uniforms.uTime = flameU.uTime; sh.fragmentShader = 'uniform float uTime;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
   if (vColor.r >= 1.99) { vec3 gc = vColor - 2.0; diffuseColor.rgb = gc * .5; totalEmissiveRadiance += gc * (.5 + .3 * sin(uTime * 2.2 + dot(gc, vec3(3.0, 7.0, 11.0)))); }
@@ -9331,6 +9345,7 @@ function storyRuns() {
 }
 const guardName = v => FOE_N[v] ? FOE_N[v] : v === 20 ? 'Зевака' : v === 21 ? 'Зевала' : v === 19 ? 'Скукотень' : v >= 16 && v <= 18 ? GENS[v - 15].n : (STORY_L[S_ALL.find(k => siteOf(k)?.b === v)] || { g: 'Хранитель края' }).g;
 function makeGuard(v) {
+  if (v >= 40) return PLACE.foe(v);
   if (v >= 22) return makeFoe(v); // хранители краёв, Скукотень и его зеваки
   const g = new THREE.Group(), b = new THREE.Group(); g.add(b); const o = { g, body: b, arms: [], legs: [], mats: [], bubbleY: 4 }, limb = (l, x, y, geo, m, dy, z = 0) => { const pv = new THREE.Group(); pv.position.set(x, y, z); part(pv, geo, m, 0, dy, 0); b.add(pv); l.push(pv); return pv; }, head = (y, z = 0) => { const h = new THREE.Group(); h.position.set(0, y, z); b.add(h); return o.head = h; };
   const brows = (h, x, y, z, m = GM.black, s = 1) => { for (const u of [-1, 1]) { const q = part(h, new THREE.BoxGeometry(.3 * s, .08 * s, .08 * s), m, u * x, y, z); q.rotation.z = u * .45; } }, eyes = (h, x, y, z, r, c = 0xffffff) => { for (const u of [-1, 1]) { part(h, new THREE.SphereGeometry(r, 10, 8), sGlow(c), u * x, y, z); part(h, new THREE.SphereGeometry(r * .5, 8, 6), GM.black, u * x, y, z + r * .65); } };
@@ -9397,7 +9412,7 @@ function animGuard(o, dt, now) {
 }
 
 // ---------- новые враги, большие боссы, набеги и особое оружие ----------
-const FOE_N = { 22: 'Плевака', 23: 'Хлопушка', 24: 'Щитоносец', 25: 'Нянька', 26: 'Прыгун', 27: 'Комар Дрёма', 30: 'Будильник-великан', 31: 'Король Диван', 32: 'Мегагусь', 33: 'Гусь-воришка' };
+const FOE_N = { 22: 'Плевака', 23: 'Хлопушка', 24: 'Щитоносец', 25: 'Нянька', 26: 'Прыгун', 27: 'Комар Дрёма', 30: 'Будильник-великан', 31: 'Король Диван', 32: 'Мегагусь', 33: 'Гусь-воришка', ...Object.fromEntries(Object.entries(PLACE_D.FOE).map(([v, f]) => [v, f[3]])) };
 function makeFoe(v) {
   if (v === 33) { const o = makeGuard(0); o.g.scale.setScalar(.62); o.bubbleY = 3; part(o.body, new THREE.SphereGeometry(.62, 8, 7), lam(0x9a7040), 0, 1.9, -.75); part(o.body, new THREE.OctahedronGeometry(.3, 0), new THREE.MeshBasicMaterial({ color: 0x7af0ff }), 0, 2.5, -.75); return o; }
   if (v === 32) { const o = makeGuard(0); o.g.scale.setScalar(2.1); o.bubbleY = 4.6; const c = part(o.head, new THREE.CylinderGeometry(.34, .28, .3, 8, 1, true), lam(0xffc93c), 0, .5, 0); c.material.side = THREE.DoubleSide; o.mega = 1; return o; }
@@ -9623,7 +9638,7 @@ function drawLog(box) { // сундук за вход: семь дней по к
 
 // ---------- сообщения сервера ----------
 function storyMsg(m) {
-  if (EPIC.msg(m) || TALE.msg(m) || LAND.msg(m) || ARM.msg(m) || SKILL.msg(m) || PETM.msg(m)) return; if (['sget', 'shard', 'sagain', 'sfin'].includes(m.k) && !m.lt && EPIC.left()) { m.lt = 1; return void setTimeout(() => storyMsg(m), EPIC.left() + 250); } // награда — после сцены
+  if (EPIC.msg(m) || TALE.msg(m) || LAND.msg(m) || ARM.msg(m) || SKILL.msg(m) || PETM.msg(m) || PLACE.msg(m)) return; if (['sget', 'shard', 'sagain', 'sfin'].includes(m.k) && !m.lt && EPIC.left()) { m.lt = 1; return void setTimeout(() => storyMsg(m), EPIC.left() + 250); } // награда — после сцены
   if (m.k === 'sw') { sW = m; sEv = m.ev || []; sSea = m.sea; sOff = m.now - Date.now(); sRuns = {}; for (const r of m.runs) if (r) { sRuns[r.b] = r; r.endAt = performance.now() + r.end; } storyBuild(); return; }
   if (m.k === 'st') { const was = sSt; sSt = m; storyShards(); if (!$('bookModal').hidden) drawBook(); if (!was && !m.in) setTimeout(() => { if (!modalOpen()) openBook(true); }, 2600); return; }
   if (m.k === 'bags') { sBagL = m.l; storyBags(); return; }
@@ -9655,7 +9670,7 @@ function storyMsg(m) {
   if (m.k === 'swhop') { sfx('gem'); return toast(tr('Огонёк ведёт дальше') + ': ' + m.i + ' / ' + m.n); }
   if (m.k === 'slit') { sfx('sn' + m.i % 5); const q = sG[m.b]; if (q) q.caps.forEach((c, i) => c.lit = m.l[i]); if (sRuns[m.b]) sRuns[m.b].lit = m.l; return; }
   if (m.k === 'sans') { sfx(m.ok ? 'gem' : 'dull'); return toast(m.p + ': ' + tr(m.ok ? ['Верно! Профессор разочарован', 'Правильно. Грива одобряет', 'В точку!'][m.i % 3] : 'Мимо! Один ответ сгорел')); }
-  if (m.k === 'smini') { sfx('fanfare'); return toast('😴 ' + tr('Зевала повержен! Добыча') + ': ' + lootTxt(m.l)); }
+  if (m.k === 'smini') { sfx('fanfare'); return toast('😴 ' + (m.v >= 40 ? tr('Победа') + ': ' + tr(guardName(m.v)) + '. ' + tr('Добыча') : tr('Зевала повержен! Добыча')) + ': ' + lootTxt(m.l)); }
   if (m.k === 'sev') { sEv = m.l; storyEvs(); return; }
   if (m.k === 'smeet') { if (m.e === 'ambush') { sfx('dull'); return banner('Засада!', 'Серые зеваки решили тебя усыпить'); } return toast({ way: '🧳 Впереди кто-то идёт. Кажется, машет', camp: '⛺ Впереди чей-то лагерь', ruin: '🏛 Впереди старые руины. Их кто-то сторожит' }[m.e]); }
   if (m.k === 'smet') return storyMet(m);
@@ -10231,7 +10246,7 @@ function frame(now) {
       const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
       const mx = fx * iy + rx * ix, mz = fz * iy + rz * ix, ml = Math.hypot(mx, mz);
       me.mv = ml > .05 ? 1 : 0;
-      const swim = !ridingMob && !me.cave && inWater(p.x, p.z, p.y);
+      const swim = !ridingMob && (me.cave ? PLACE.sea() : inWater(p.x, p.z, p.y));
       let sx = 0, sz = 0;
       const car = ridingMob && ridingMob.veh ? ridingMob : null;
       if (car && VEH[car.kind].air) flyCraft(car, ix, iy, dt, now);
@@ -10239,7 +10254,7 @@ function frame(now) {
       if (me.mv && !car) {
         const base = ridingMob ? ({ 1: 7.5, 6: 6, 7: 13, 14: 12, 15: 8, 18: 9.5 }[ridingMob.kind] || 8.5) : (keys.ShiftLeft || keys.ShiftRight ? 10 : 6.5);
         const snow = me.hand === 'sled' && !ridingMob && !swim && [2, 8].includes(W.biomeAt(p.x, p.z));
-        const sp = base * (swim ? (me.hand === 'boat' ? 1.5 : ARM.set === 11 ? .92 : .5) * (SKILL.has(31) ? 1.4 : 1) : 1) * (SKILL.has(11) && !ridingMob ? 1.1 : 1) * (food <= 0 ? .7 : 1) * (me.hand === 'skate' && !ridingMob && !swim ? 1.45 : 1) * (buffs.speed > now && !ridingMob ? 1.35 : 1) * (!ridingMob && ARM.set === 9 ? 1.15 : !ridingMob && ARM.set === 15 ? 1.1 : 1) * (snow ? 1.5 : 1) * (me.role === 14 && !ridingMob ? 1.2 : 1) * (FT.blk ? .5 : FT.chg ? .6 : 1); sx = mx * sp * dt; sz = mz * sp * dt;
+        const sp = base * (swim ? (me.cave ? .85 : me.hand === 'boat' ? 1.5 : ARM.set === 11 ? .92 : .5) * (SKILL.has(31) ? 1.4 : 1) : 1) * (SKILL.has(11) && !ridingMob ? 1.1 : 1) * (food <= 0 ? .7 : 1) * (me.hand === 'skate' && !ridingMob && !swim ? 1.45 : 1) * (buffs.speed > now && !ridingMob ? 1.35 : 1) * (!ridingMob && ARM.set === 9 ? 1.15 : !ridingMob && ARM.set === 15 ? 1.1 : 1) * (snow ? 1.5 : 1) * (me.role === 14 && !ridingMob ? 1.2 : 1) * (FT.blk ? .5 : FT.chg ? .6 : 1); sx = mx * sp * dt; sz = mz * sp * dt;
         if (!fp && !(me.actT > now) && !(FT.blk && FT.near && fFace(dt))) { const want = Math.atan2(mx, mz); me.g.rotation.y += wrap(want - me.g.rotation.y) * Math.min(1, dt * 12); }
       }
       if (fp && !car) me.g.rotation.y = camYaw + Math.PI;
@@ -10286,11 +10301,11 @@ function frame(now) {
         const low = me.cave ? [] : L.filter(o => o.blk && o.top > p.y + .05 && o.top <= p.y + .7 && !headFree(Math.max(o.x0, Math.min(o.x1, p.x)), Math.max(o.z0, Math.min(o.z1, p.z)), o.top, L)); // ступенька под низким потолком — стена
         if (low.length) { const w = W.collide(p.x, p.z, .42, p.y + .01, low, 0); p.x = w.x; p.z = w.z; } }
       }
-      if (me.cave) { const cv = me.cave, dx = p.x - cv.x, dz = p.z - cv.z, d = Math.hypot(dx, dz), R = cv.R - 1; if (d > R) { p.x = cv.x + dx / d * R; p.z = cv.z + dz / d * R; } }
+      if (me.cave && me.cave.pl) PLACE.hold(p); else if (me.cave) { const cv = me.cave, dx = p.x - cv.x, dz = p.z - cv.z, d = Math.hypot(dx, dz), R = cv.R - 1; if (d > R) { p.x = cv.x + dx / d * R; p.z = cv.z + dz / d * R; } }
       if (c && c.climb && keys.Space && me.mv && !W.houseAt(p.x, p.z)) me.vy = Math.max(me.vy, 4.2); // лазаем только по деревьям и скалам, не по стенам
       if (jailEnd > now) { const cl = W.station.cell; p.x = clamp(p.x, cl.x0, cl.x1); p.z = clamp(p.z, cl.z0, cl.z1); }
       if (!ridingMob) for (const a of others.values()) { const dx = p.x - a.g.position.x, dz = p.z - a.g.position.z, d = Math.hypot(dx, dz); if (d < .84 && d > 1e-4 && Math.abs(a.g.position.y - p.y) < 1.6) { const push = (.84 - d) * .5; p.x += dx / d * push; p.z += dz / d * push; } }
-      if (!ridingMob) for (const o of mobs.values()) { if (o.rider || o.car) continue; if (o.kind === 8 || o.owner && !o.veh) continue; const R = { 40: 1.5, 3: .8, 2: .8, 5: .5, 9: .8, 10: 1.9, 11: .8, 6: .9 }[o.kind] || (o.veh ? IslandWorld.mobBody(o.kind).r + .45 : 1.15), dx = p.x - o.g.position.x, dz = p.z - o.g.position.z, d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x += dx / d * (R - d) * .6; p.z += dz / d * (R - d) * .6; } }
+      if (!ridingMob) for (const o of mobs.values()) { if (o.rider || o.car) continue; if (o.kind === 8 || o.owner && !o.veh || o.kind === 40 && (o.v === 40 || o.v === 43 || o.v === 45 || o.v > 39 && Math.abs(o.g.position.y - p.y) > 3)) continue; const R = { 40: 1.5, 3: .8, 2: .8, 5: .5, 9: .8, 10: 1.9, 11: .8, 6: .9 }[o.kind] || (o.veh ? IslandWorld.mobBody(o.kind).r + .45 : 1.15), dx = p.x - o.g.position.x, dz = p.z - o.g.position.z, d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x += dx / d * (R - d) * .6; p.z += dz / d * (R - d) * .6; } }
       if (ridingMob) {
         const floor = me.rideY ?? W.ground(p.x, p.z);
         // водитель и камера держатся за кузов: ни рывка вверх на ступеньке, ни провала с края пола
@@ -10301,11 +10316,12 @@ function frame(now) {
         if (buckUntil > now) { p.y += Math.abs(Math.sin(now / 60)) * .3; }
       } else {
         me.groundY = groundAt(p.x, p.z, p.y);
-        if (swim && W.height(p.x, p.z) < -1 && (keys.ShiftLeft || keys.ShiftRight) && me.hand !== 'boat') { me.groundY = W.height(p.x, p.z) + .2; me.vy = Math.max(me.vy, -2.5); me.diveT = (me.diveT || 0) + dt; if (me.diveT > 3 && p.y < -.8) { me.diveT = 0; net({ t: 'shell' }); } } else me.diveT = 0;
+        if (swim && !me.cave && W.height(p.x, p.z) < -1 && (keys.ShiftLeft || keys.ShiftRight) && me.hand !== 'boat') { me.groundY = W.height(p.x, p.z) + .2; me.vy = Math.max(me.vy, -2.5); me.diveT = (me.diveT || 0) + dt; if (me.diveT > 3 && p.y < -.8) { me.diveT = 0; net({ t: 'shell' }); } } else me.diveT = 0;
         const balloon = me.hand === 'balloon', hot = me.hand === 'hotair';
         if (hot && keys.Space && !typing()) me.vy = Math.min(5, me.vy + 26 * dt);
         if (hot && p.y > W.ground(p.x, p.z) + 45) me.vy = Math.min(me.vy, 0);
-        me.vy -= (hot ? 5 : balloon ? (me.vy > 0 ? 11 : 7) : gOn('moon') && !gMe ? 7.5 : 22) * dt; if ((balloon || hot) && me.vy < -3) me.vy = -3; if (me.chute) { if (me.vy < -2.6) me.vy = -2.6; me.chute.visible = me.vy < 0; } if (me.hand === 'parachute' && me.vy < -2.4) me.vy = -2.4; p.y += me.vy * dt;
+        if (!me.cave && p.y > -20) PLACE.lift(p, dt, keys.Space && !typing());
+        if (PLACE.sea()) PLACE.swimV(dt, keys.Space && !typing(), keys.ShiftLeft || keys.ShiftRight, p); else me.vy -= (hot ? 5 : balloon ? (me.vy > 0 ? 11 : 7) : gOn('moon') && !gMe ? 7.5 : 22) * dt; if ((balloon || hot) && me.vy < -3) me.vy = -3; if (me.chute) { if (me.vy < -2.6) me.vy = -2.6; me.chute.visible = me.vy < 0; } if (me.hand === 'parachute' && me.vy < -2.4) me.vy = -2.4; p.y += me.vy * dt;
         for (const o of blockObsNear(p.x, p.z)) if (p.x > o.x0 - .3 && p.x < o.x1 + .3 && p.z > o.z0 - .3 && p.z < o.z1 + .3 && p.y + 1.8 > o.bot && p.y + .8 < o.bot && me.vy > 0) { p.y = Math.max(me.groundY, Math.min(p.y, o.bot - 1.81)); me.vy = 0; }
         const house = !me.cave && W.houseAt(p.x, p.z);
         if (house && me.vy > 0) {
@@ -10317,14 +10333,15 @@ function frame(now) {
           const bo = me.vy < -2.5 ? blockUnder(p.x, p.z, me.groundY) : null;
           p.y = me.groundY;
           // удар о землю: с 4–5 м уже больно (батут, вода, парашют и шары спасают)
-          if (me.vy < -15 && !swim && !(bo && bo.k === 8) && !['pogo', 'parachute', 'balloon', 'hotair'].includes(me.hand) && !splashSafe(p.x, p.z, p.y) && !SKILL.land(-me.vy)) { net({ t: 'fall', v: -me.vy }); shake = Math.max(shake, .35); sfx('thud'); rumble(200, .7); }
+          if (me.vy < -15 && !swim && !(bo && bo.k === 8) && !['pogo', 'parachute', 'balloon', 'hotair', 'wings'].includes(me.hand) && !splashSafe(p.x, p.z, p.y) && !SKILL.land(-me.vy)) { net({ t: 'fall', v: -me.vy }); shake = Math.max(shake, .35); sfx('thud'); rumble(200, .7); }
           if (bo && bo.k === 8) { me.vy = padOn(p) ? 24 : Math.min(20, -me.vy * .85 + 7); burst(p.x, p.y + .2, p.z, { kind: 'g', ch: '✦', colors: ['#ff5d8f', '#ffd166'], n: 6, sp: 2, up: 1, g: 4, life: .6, size: .35 }); }
           else if (me.hand === 'pogo' && !swim) { me.vy = 8; sfx('boing'); }
           else me.vy = 0;
         }
       }
     }
-    stepPad();
+    if (me.cave && p.y > -20) me.cave.pl ? leavePlace() : (me.cave = null, me.mine = null, caveG && scene.remove(caveG), caveG = null);
+    PLACE.step(dt, now, p); stepPad();
     if (!me.lpx) { me.lpx = p.x; me.lpz = p.z; }
     { const R = IslandWorld.WORLD_R - 5; if (Math.abs(p.x) > R || Math.abs(p.z) > R) { p.x = clamp(p.x, -R, R); p.z = clamp(p.z, -R, R); if (now - (me.edgeT || 0) > 6000) { me.edgeT = now; toast('Край мира! Дальше дороги нет'); } } }
     me.velx = (p.x - me.lpx) / Math.max(dt, 1e-3); me.velz = (p.z - me.lpz) / Math.max(dt, 1e-3); me.lpx = p.x; me.lpz = p.z;
@@ -10346,14 +10363,14 @@ function frame(now) {
       tmp.set(p.x, p.y + 1.3, p.z); camDir.subVectors(camPos, tmp); const cl = camDir.length(); camDir.normalize();
       ray.set(tmp, camDir); ray.far = cl;
       const blk = blkMeshes.filter(m => m && m.count && !SEE_THROUGH(m.userData.k));
-      const hit = ray.intersectObjects(me.cave && caveG ? caveG.children.filter(o => o.isMesh) : [...chunksNear(p.x, p.z, 'props'), ...staticBlockers, ...blk], false)[0];
-      const ceil = ceilingAt(p.x, p.z, p.y);
+      const plc = me.cave && me.cave.pl, hit = plc ? null : ray.intersectObjects(me.cave && caveG ? caveG.children.filter(o => o.isMesh) : [...chunksNear(p.x, p.z, 'props'), ...staticBlockers, ...blk], false)[0];
+      const ceil = plc ? Infinity : ceilingAt(p.x, p.z, p.y);
       if (hit) camPos.copy(tmp).addScaledVector(camDir, Math.max(.3, hit.distance - .35));
       if (ceil < Infinity) { // под крышей: камера ниже потолка и ближе
         const d = Math.min(hit ? hit.distance - .35 : cl, 3.4); camPos.copy(tmp).addScaledVector(camDir, Math.max(.3, d));
         if (camPos.y > ceil - .3) camPos.y = ceil - .3;
       }
-      if (me.cave) { const cv = me.cave, dx = camPos.x - cv.x, dz = camPos.z - cv.z, d = Math.hypot(dx, dz), R = cv.R - 1.5; if (d > R) { camPos.x = cv.x + dx / d * R; camPos.z = cv.z + dz / d * R; } camPos.y = clamp(camPos.y, cv.y + .7, cv.y + 7); }
+      if (plc) PLACE.camera(camPos, p); else if (me.cave) { const cv = me.cave, dx = camPos.x - cv.x, dz = camPos.z - cv.z, d = Math.hypot(dx, dz), R = cv.R - 1.5; if (d > R) { camPos.x = cv.x + dx / d * R; camPos.z = cv.z + dz / d * R; } camPos.y = clamp(camPos.y, cv.y + .7, cv.y + 7); }
       const cg = me.cave ? -1e9 : W.ground(camPos.x, camPos.z) + .7; if (camPos.y < cg) camPos.y = cg;
       camera.position.lerp(camPos, hit || ceil < Infinity ? Math.min(1, dt * 25) : Math.min(1, dt * 10));
       // Оставляем машину над панелью. На спуске камера смотрит немного ниже.
@@ -10381,7 +10398,7 @@ function frame(now) {
     for (let i = meteorFx.length - 1; i >= 0; i--) { const f = meteorFx[i]; f.t += dt / 3.6; const u = Math.min(1, f.t); f.m.position.set(f.x + 40 * (1 - u), f.gy + 140 * (1 - u), f.z + 25 * (1 - u)); if (Math.random() < .5) burst(f.m.position.x, f.m.position.y, f.m.position.z, { kind: 'g', ch: '•', colors: ['#ffb040', '#ff5d2a'], n: 1, sp: .3, up: 0, g: 0, life: .5, size: .6 });
       if (u >= 1) { scene.remove(f.m); meteorFx.splice(i, 1); burst(f.x, f.gy + .5, f.z, { n: 30, sp: 5, up: 6, g: 10, life: 1.2, colors: ['#ffb040', '#ff5d2a', '#7af0ff'] }); const d = Math.hypot(f.x - p.x, f.z - p.z); if (d < 40) shake = Math.max(shake, .5 * (1 - d / 40)); } }
     updateCritters(dt, now, p); updateEvUI(now); updateCtf();
-    { const ph = dayPh(), air = p.y - (me.groundY ?? p.y) > .3, sw = !me.cave && p.y > -20 && inWater(p.x, p.z, p.y); stepSounds(dt, p, me.spd > .8, me.spd, sw, air); ambient(dt, now, p, ph > .6 && ph < .95, !!me.cave, me.spd); }
+    { const ph = dayPh(), air = p.y - (me.groundY ?? p.y) > .3, sw = PLACE.sea() || !me.cave && p.y > -20 && inWater(p.x, p.z, p.y); stepSounds(dt, p, me.spd > .8, me.spd, sw, air); ambient(dt, now, p, ph > .6 && ph < .95, !!me.cave, me.spd); }
     { const fl = W.water(); floodPlane.visible = fl > .02 && !me.cave; if (floodPlane.visible) floodPlane.position.set(p.x, fl, p.z); }
     lavaTex.offset.set((now / 9000) % 1, (now / 13000) % 1); lavaU.uT.value = now / 1000;
     { const ph = dayPh(), nt = ph > .58 && ph < .97; winMat.color.setHex(nt ? 0xffc870 : 0x7a98b8); }
@@ -10401,11 +10418,11 @@ function frame(now) {
     for (const d of drops.values()) { d.s.rotation.y=now*.00087+d.id; { const wl = W.waterLevel(d.x, d.z), fl = wl !== null && d.y < wl; d.s.position.y = (fl ? Math.max(d.y, wl - .4) : d.y) + .45 + (fl ? swell(d.x, d.z, now) : Math.sin(now / 380 + d.id) * .08); } }
     // фонарик
     flash.intensity = 0;
-    if (me.hand === 'lamp') { // фонарик светит туда, куда смотрит персонаж (от первого лица — куда смотришь)
+    if (me.hand === 'lamp' || me.hand === 'dlamp') { // фонарик светит туда, куда смотрит персонаж (от первого лица — куда смотришь)
       const ry = me.g.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry);
       if (fp) camera.getWorldDirection(camDirV); else camDirV.set(fx, -.28, fz).normalize();
       flash.position.set(p.x + fx * .21 - fz * .16, p.y + 1.34, p.z + fz * .21 + fx * .16);
-      flash.target.position.set(flash.position.x + camDirV.x * 10, flash.position.y + camDirV.y * 10, flash.position.z + camDirV.z * 10); flash.intensity = 2.15 * (.22 + nt); }
+      flash.target.position.set(flash.position.x + camDirV.x * 10, flash.position.y + camDirV.y * 10, flash.position.z + camDirV.z * 10); flash.intensity = 2.15 * (.22 + (me.cave && me.cave.pl ? .6 : nt)); }
     updateChunks(p.x, p.z, 2);
     ctxT -= dt; if (ctxT <= 0) { ctxT = .12; ctx = findContext(); if (menu && !menuAlive()) closeMenu(); petCome(now); }
     showPrompt(now);
@@ -10421,7 +10438,7 @@ function frame(now) {
       for (let i = 0; i < 5; i++) { tc.setRGB(0, 0, 0); for (let b = 0; b < NBI; b++) { const s = PALS[b].skyC[i]; tc.r += s.r * bw[b]; tc.g += s.g * bw[b]; tc.b += s.b * bw[b]; } tc.lerp(STORM_FOG[bi], clamp(wCur / 3, 0, 1) * .55); tc.lerp(DAY_SKY[i], noon * .8); tc.lerp(NIGHT_SKY[i], nt * .92); if (bloodMoon) tc.lerp(BLOOD_SKY, nt * .55); skyCols[i].lerp(tc, .25); }
       skyUniforms.palette.value = skyCols;
       tc.setRGB(0, 0, 0); for (let b = 0; b < NBI; b++) { const f = PALS[b].fogC; tc.r += f.r * bw[b]; tc.g += f.g * bw[b]; tc.b += f.b * bw[b]; }
-      tc.lerp(STORM_FOG[bi], clamp(wCur / 3, 0, 1) * .7); tc.lerp(DAY_FOG, noon * .4); tc.lerp(NIGHT_FOG, nt * .9); if (bloodMoon) tc.lerp(BLOOD_SKY, nt * .4); if (me.cave) tc.set(0x140a1c);
+      tc.lerp(STORM_FOG[bi], clamp(wCur / 3, 0, 1) * .7); tc.lerp(DAY_FOG, noon * .4); tc.lerp(NIGHT_FOG, nt * .9); if (bloodMoon) tc.lerp(BLOOD_SKY, nt * .4); if (me.cave) tc.set(me.cave.pl ? me.cave.fog : 0x140a1c);
       fogCol.lerp(tc, .25); scene.fog.color.copy(fogCol); postMood(bw);
       $('clock').textContent = DAY_NAME(ph);
       // огни: костры, фонари, светокристаллы, фонарики других игроков
@@ -10443,7 +10460,8 @@ function frame(now) {
         if (d < 14) { const s = [d, l.x, l.y - .22, l.z, 0xffce93, 1.4, 6.6]; s.enc = true; src.push(s); } // лампа в комнате — только огонь с тенью
       }
       if (!me.cave && nt > .05) for (const c of chunks.values()) for (const [x, y, z] of c.lamps || []) { const d = Math.hypot(x - p.x, z - p.z); farLight(d, x, y, z, 0xffcf87, 1, .5); if (d < 100) (d < 45 ? src : farPool).push([d, x, y, z, 0xffcf87, 1.1 * sm(.05, .4, nt), 10]); }
-      if (me.cave) { for (const n of me.cave.nodes) if (n.k === 1) src.push([Math.hypot(n.x - p.x, n.z - p.z), n.x, me.cave.y + 1.2, n.z, me.cave.ice ? 0xc8f0ff : 0x7af0ff, 1.4]); src.push([0, p.x, p.y + 2, p.z, 0xffd8a0, .9]); }
+      if (me.cave && me.cave.pl) PLACE.lights(src, p);
+      else if (me.cave) { for (const n of me.cave.nodes) if (n.k === 1) src.push([Math.hypot(n.x - p.x, n.z - p.z), n.x, me.cave.y + 1.2, n.z, me.cave.ice ? 0xc8f0ff : 0x7af0ff, 1.4]); src.push([0, p.x, p.y + 2, p.z, 0xffd8a0, .9]); }
       addFixtures(src,p,nt); xLights(src, p);
       for (const b of blockData.values()) if (b.k === 6 || b.k === 5) {
         const x=(b.x+.5)*BS,z=(b.z+.5)*BS,d=Math.hypot(x-p.x,z-p.z);
@@ -10460,7 +10478,7 @@ function frame(now) {
       if (me.hand === 'torch') src.push([0, p.x, p.y + 1.7, p.z, 0xffaa55, 1.3, 0, me.g, 1.7]);
       for (const a of others.values()) if (a.hand === 'torch') { const q = a.g.position, d = Math.hypot(q.x - p.x, q.z - p.z); farLight(d, q.x, q.y + 1.6, q.z, 0xffaa55, 1.1, .5); if (d < 45) src.push([d, q.x, q.y + 1.6, q.z, 0xffaa55, 1.18, 0, a.g, 1.6]); }
       if (buffs.glow > now) src.push([0, p.x, p.y + 1.4, p.z, 0xffe0a0, 1.2, 0, me.g, 1.4]);
-      for (const a of others.values()) if (a.hand === 'lamp') { const q = a.g.position, d = Math.hypot(q.x - p.x, q.z - p.z); farLight(d, q.x, q.y + 1.3, q.z, 0xffebce, .8, .5); if (d < 45) src.push([d, q.x, q.y + 1.3, q.z, 0xffebce, .9, 0, a.g, 1.3]); }
+      for (const a of others.values()) if (a.hand === 'lamp' || a.hand === 'dlamp') { const q = a.g.position, d = Math.hypot(q.x - p.x, q.z - p.z); farLight(d, q.x, q.y + 1.3, q.z, 0xffebce, .8, .5); if (d < 45) src.push([d, q.x, q.y + 1.3, q.z, 0xffebce, .9, 0, a.g, 1.3]); }
       assignLights(src, nt); farFlush(me.cave ? 0 : nt);
       const wn = $('wname'); wn.children[1].textContent = W.BIOMES[bi].name + ' · мир №' + W.seed; const ev = Object.keys(gS).filter(gOn), sw = STORM_WORD[bi][Math.round(clamp(wCur, 0, 3))]; wn.children[2].textContent = ev.length ? ev.map(k => S_INFO[k][0] + ' ' + tr(S_INFO[k][1]) + ' · ' + gLeft(k)).join(', ') : sw;
     }

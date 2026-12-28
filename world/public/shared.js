@@ -603,11 +603,13 @@
       return { x: m.x, z: m.z, y: CAVE_Y, R, nodes, pillars, ice: m.ice };
     }
     let extra = null; // постройки игроков подключает сервер/клиент
+    let xisl = null; // небесные острова
     let memo = null; // на время одного обхода зверей список препятствий куска собирается один раз
     function obsNear(x, z) {
       const cx = Math.floor(x / CH), cz = Math.floor(z / CH), mk = memo ? cx * 1e6 + cz : 0; if (memo) { const q = memo.get(mk); if (q) return q; }
       const out = fixed.slice();
       if (extra) { const e = extra(x, z); for (let k = 0; k < e.length; k++) out.push(e[k]); }
+      if (xisl) { const e = xisl(x, z); for (let k = 0; k < e.length; k++) out.push(e[k]); }
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const o = chunk(cx + i, cz + j).obs; for (let k = 0; k < o.length; k++) if (!(o[k].tr && felled.has(o[k].tr))) out.push(o[k]); }
       if (memo) memo.set(mk, out); return out;
     }
@@ -630,7 +632,7 @@
     // опора под точкой: земля или верх блока не выше y + .6
     function support(x, z, y, obstacles) {
       let g = ground(x, z);
-      for (const o of obstacles || obsNear(x, z)) if (o.blk && o.top > g && o.top <= y + .6 && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) g = o.top;
+      for (const o of obstacles || obsNear(x, z)) if (o.blk && o.top > g && o.top <= y + .6 && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 || o.isle && o.top > g && o.top <= y + .6 && Math.hypot(o.x - x, o.z - z) < o.r) g = o.top;
       return g;
     }
     function mobTrace(from, tx, tz, body, all, ty, forbidden, step, vehicle, hop) {
@@ -694,7 +696,7 @@
       return '';
     }
     const biome = BIOMES[biomeAt(0, 0)];
-    return { support, hopOn, setMemo: v => { memo = v ? new Map() : null; }, rockY, rocksNear, fishable, townAt, townOf, townsNear, houseAt, houseRaw, houseAtRoof, roofHeight, houseLevel, houseInterior, facilityAt, grassHeight, digNode, digBlockReason, onPath, townNet, roadIn, setNoHouse: s => { noHouse = s; nhRev++; cache.clear(); }, noHouse: () => noHouse, REG, setFlood: v => { flood = v; }, water: () => flood, wet, baseHeight, digAt, felled, fluids, fluidNode, pondVertex, pondAt, crackLava, crackAt, waterLevel, waterDepth, isFelled: (cx, cz, i) => felled.has(cx + ',' + cz + ',' + i), lavaAt, mineById, cave, CAVE_Y, NBASE, setExtra: f => { extra = f; }, DG, digs, meshHeight, fireBase, fitFire, fitBed, setDig: (i, j, v) => { digRevision++; if (v) digs.set(i + ',' + j, v); else digs.delete(i + ',' + j); }, seed, name: worldName(seed), biome, F, portal, station, inZone, fixed, CH, WATER, G0, height, ground, biomeW, biomeAt, chunk, obsNear, mobTrace, collide, inField, fbm, rng, BIOMES };
+    return { support, hopOn, setIsles: f => { xisl = f; }, setMemo: v => { memo = v ? new Map() : null; }, rockY, rocksNear, fishable, townAt, townOf, townsNear, houseAt, houseRaw, houseAtRoof, roofHeight, houseLevel, houseInterior, facilityAt, grassHeight, digNode, digBlockReason, onPath, townNet, roadIn, setNoHouse: s => { noHouse = s; nhRev++; cache.clear(); }, noHouse: () => noHouse, REG, setFlood: v => { flood = v; }, water: () => flood, wet, baseHeight, digAt, felled, fluids, fluidNode, pondVertex, pondAt, crackLava, crackAt, waterLevel, waterDepth, isFelled: (cx, cz, i) => felled.has(cx + ',' + cz + ',' + i), lavaAt, mineById, cave, CAVE_Y, NBASE, setExtra: f => { extra = f; }, DG, digs, meshHeight, fireBase, fitFire, fitBed, setDig: (i, j, v) => { digRevision++; if (v) digs.set(i + ',' + j, v); else digs.delete(i + ',' + j); }, seed, name: worldName(seed), biome, F, portal, station, inZone, fixed, CH, WATER, G0, height, ground, biomeW, biomeAt, chunk, obsNear, mobTrace, collide, inField, fbm, rng, BIOMES };
   }
   // строительство: кубики BS×BS×BS на сетке
   const BS = 1.25;
@@ -874,7 +876,7 @@
   const ACH = { wood: [100, 1000, 5000], stone: [100, 1000, 5000], kill: [20, 200, 1000], boss: [1, 5, 25], fish: [20, 150, 600], gem: [50, 400, 2000], harvest: [30, 300, 1500], place: [200, 2000, 10000],
     drive: [2000, 20000, 100000], quest: [5, 40, 200], cook: [10, 80, 400], pet: [20, 150, 600], sale: [5, 50, 300], day: [3, 20, 100], gift: [3, 20, 80], sea: [1, 5, 20], fly: [1000, 10000, 50000],
     walk: [3000, 30000, 150000], swim: [200, 2000, 10000], horse: [1000, 10000, 50000], taxi: [1000, 10000, 50000], chute: [1, 10, 50], sky: [30, 55, 80], world: [4, 12, 30],
-    chest: [5, 50, 300], isle: [1, 10, 50], tmap: [1, 10, 40], night: [3, 25, 100], faint: [3, 25, 100], win: [1, 10, 50], goal: [3, 30, 150],
+    chest: [5, 50, 300], spot: [1, 8, 30], isle: [1, 10, 50], tmap: [1, 10, 40], night: [3, 25, 100], faint: [3, 25, 100], win: [1, 10, 50], goal: [3, 30, 150],
     bug: [3, 30, 150], plant: [5, 50, 300], tame: [1, 5, 20], breed: [2, 20, 100], build: [1, 5, 20], tune: [3, 15, 60], repair: [3, 25, 100], el: [10, 100, 500],
     buy: [5, 50, 300], emote: [10, 100, 500], time: [60, 600, 3000], level: [5, 15, 30], star: [15, 50, 100] };
   const api = { LD, WORLD_R: 5e4, ACH, VEH, PARTS, TUNE, tuneCost, priceUp, costUp, ACC, outfit, extraSkins, instruments, songs, makeWorld, mobBody, mobHits, seatHeight, worldInfo, rng, BIOMES, collide, BS, BLOCKS, EL, STAIRS, blockBox };
