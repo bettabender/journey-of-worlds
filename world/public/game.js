@@ -3412,7 +3412,8 @@ function sleepPose(a, dt) {
 // Вид от первого лица: своё тело, руки, ноги и предмет видны, голова и всё, что у самых глаз, — на слое 1 (только в тени).
 const fpV = new THREE.Vector3(), fpC = new THREE.Vector3(), fpS = {};
 function fpBody() {
-  const on = fp && !me.sleep, car = me.inVehiclePose, b = me.body, tool = on && !car && !me.riding && !!me.hand && !FP_BOTH.has(me.hand) && (me.emoteT <= 0 || !!me.mo?.m?.act);
+  const on = fp && !me.sleep && !(EPIC.on() && camera.position.distanceToSquared(fpV.set(me.g.position.x, me.g.position.y + 1.5, me.g.position.z)) > .8), car = me.inVehiclePose, // в сцене камера смотрит со стороны — герой виден целиком
+    b = me.body, tool = on && !car && !me.riding && !!me.hand && !FP_BOTH.has(me.hand) && (me.emoteT <= 0 || !!me.mo?.m?.act);
   const all = on && (me.propK >= 0 || (!car && ((me.emoteT > 0 && !!me.mo?.m && !me.mo.m.up && !me.mo.m.act) || Math.abs(b.rotation.x) > .5 || Math.abs(b.rotation.y) > .5 )) && !(me.emoteT > 0 && me.mo?.m?.act && !me.mo.m.flat && !me.mo.m.air)); // плывём, лежим, крутимся — тело закрыло бы обзор
   if (!me.sleep) {
     if (!car) b.position.z = on ? .07 - Math.sin(b.rotation.x) * 1.15 : me.bz || 0;
@@ -3516,10 +3517,12 @@ const lerpN = (a, b, t) => a + (b - a) * t;
 // верхом: сидим на спине, ноги по бокам, руки у шеи
 const MOUNT = { 1: [.95, .3, .5], 6: [.6, .22, .4], 7: [1.15, .26, .5], 14: [.95, .24, .45], 15: [1.05, .28, .45], 18: [1.5, .3, .5] };
 function rigMount(a, o, dt, now) {
-  const b = a.body, w = o.g.scale.x, R = o.back || (o.back = mountBack(o)), sy = Rig.seatY(a), y0 = o.g.position.y - a.g.position.y + R.y * w + o.body.position.y * w; b.position.y += (y0 - sy + .02 - b.position.y); b.position.z = R.z * w; b.rotation.x = o.body.rotation.x + o.g.rotation.x + (a.mo?.m ? 0 : o.kind === 7 || o.kind === 18 ? .06 : .24);
-  if (a.fit?.blob) return; const hw = R.w * w; for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; rigLeg(a, i, s * (hw + .07), y0 - .2, R.z * w + .14); if (!(a.mo?.m && a.mo.w > 0) && !(a.hand && i === (a.hs > 0 ? 1 : 0))) rigArm(a, i, s * .1, y0 + .3, R.z * w + .42); }
+  const b = a.body, w = o.g.scale.x, R = o.back || (o.back = mountBack(o)), sy = Rig.seatY(a); const rx = o.g.rotation.x, rz = o.g.rotation.z, oy = o.g.position.y - a.g.position.y, tilt = a.mo?.m ? 0 : o.kind === 7 || o.kind === 18 ? .06 : .24;
+  const at = (x, y, z) => { const v = mbV.set(x, y, z).applyEuler(o.body.rotation).add(o.body.position).applyEuler(mbE.set(rx, 0, rz, 'YXZ')).multiplyScalar(w); v.y += oy; return v; }, s0 = at(0, R.y, R.z); // точки на спине едут вместе с туловищем зверя
+  b.rotation.set(o.body.rotation.x + rx + tilt, 0, rz, 'YXZ'); mbU.set(0, sy - .02, 0).applyEuler(b.rotation); b.position.copy(s0).sub(mbU);
+  if (a.fit?.blob) return; const hw = R.w * w; for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; { const q = at(s * (hw + .07) / w, R.y - .2 / w, R.z + .14 / w); rigLeg(a, i, q.x, q.y, q.z); } if (!(a.mo?.m && a.mo.w > 0) && !(a.hand && i === (a.hs > 0 ? 1 : 0))) { const q = at(s * .1 / w, R.y + .3 / w, R.z + .42 / w); rigArm(a, i, q.x, q.y, q.z); } }
 }
-const mbB = new THREE.Box3(), mbV = new THREE.Vector3(), mbR = new THREE.Raycaster();
+const mbE = new THREE.Euler(), mbU = new THREE.Vector3(), mbB = new THREE.Box3(), mbV = new THREE.Vector3(), mbR = new THREE.Raycaster();
 function mountBack(o) { // где у зверя спина: высота и ширина посередине туловища
   const q = o.g.position.clone(), r = o.g.rotation.clone(), s = o.g.scale.clone(), bp = o.body.position.clone(), br = o.body.rotation.clone(); o.g.position.set(0, 0, 0); o.g.rotation.set(0, 0, 0); o.g.scale.setScalar(1); o.body.position.set(0, 0, 0); o.body.rotation.set(0, 0, 0); o.g.updateMatrixWorld(true);
   const f = (px, py, pz, dx, dy) => { mbR.set(mbV.set(px, py, pz), new THREE.Vector3(dx, dy, 0)); return mbR.intersectObject(o.body, true)[0]?.point; }; mbR.far = 9; const z = -.08, t = f(0, 4, z, 0, -1), y = t ? t.y : IslandWorld.seatHeight(o.kind), e = f(3, y - .22, z, -1, 0);
@@ -4077,6 +4080,21 @@ function petHp(o) { const k = o.g.scale.x || 1, full = o.hpN >= o.hpM; if (full 
 function animMob(o, dt, now) { if (o.hold > now && !o.veh) return; const G = o.gr; if (G && G.on) { G.on = 0; o.body.position.y -= G.y; for (let i = 0; i < G.L.length; i++) o.legs[i].position.y -= G.L[i].d; } animMob0(o, dt, now); if (!o.veh) { mobGround(o, dt, now); mobFx(o, dt, now); } }
 // звери наклоняются по склону, у двуногих каждая ступня ищет свою землю
 const CABIN = new Set([26, 28, 29, 30, 31, 37, 38]);
+// верхом: зверь разгоняется, тормозит и поворачивает дугой, а не рывком; free — всадник целится, тогда зверь идёт боком
+function rideStep(o, mx, mz, ml, sp, dt, free) {
+  const p = me.g.position; if (me.rideId !== o.id) { me.rideId = o.id; me.rideV = me.rideW = me.rideX = me.rideZ = me.rideD = 0; }
+  const go = ml > .05, was = me.rideV; if (me.rideD > .01) { const d = Math.hypot(p.x - me.ridePx, p.z - me.ridePz); if (d < me.rideD * .6) me.rideV *= Math.max(0, d / me.rideD); } // упёрлись — скорость пропала
+  const step = (v, to) => to > v ? Math.min(to, v + sp * 1.7 * dt) : Math.max(to, v - sp * 2.1 * dt); let ry = me.g.rotation.y;
+  if (free) { const k = Math.min(1, dt * 5), to = go ? sp : 0; me.rideX += (mx * to - me.rideX) * k; me.rideZ += (mz * to - me.rideZ) * k; me.rideV = Math.hypot(me.rideX, me.rideZ); me.rideW = 0; }
+  else {
+    const df = go ? wrap(Math.atan2(mx, mz) - ry) : 0, top = 7 - 2.8 * Math.min(1, me.rideV / 12); me.rideW += (clamp(df * 9, -top, top) - me.rideW) * Math.min(1, dt * 13); ry = me.g.rotation.y = wrap(ry + me.rideW * dt);
+    me.rideV = step(me.rideV, go ? sp * ml * clamp(1.5 - Math.abs(df) * .5, .25, 1) : 0); me.rideX = Math.sin(ry) * me.rideV; me.rideZ = Math.cos(ry) * me.rideV;
+  }
+  if (!go && me.rideV < .25) me.rideV = me.rideX = me.rideZ = 0; me.mv = go || me.rideV > .4 ? 1 : 0; me.ridePx = p.x; me.ridePz = p.z; me.rideD = me.rideV * dt; return [me.rideX * dt, me.rideZ * dt];
+}
+// зверь без всадника: снимки с сервера сглаживаются пружиной, скорость не обрывается; голова смотрит туда, куда он бежит
+const damp = (o, k, c, to, T, dt, lim = 1e9) => { const w = 2 / T, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), d = clamp(c - to, -lim * T, lim * T), q = ((o[k] || 0) + w * d) * dt; o[k] = ((o[k] || 0) - w * q) * e; return c - d + (d + q) * e; };
+function beastYaw(o, ry, dt) { const v = Math.hypot(o.dvx || 0, o.dvz || 0), h = o.legs[0].position.y * o.g.scale.x; if (v > 1.1) { const a = Math.atan2(o.dvx, o.dvz); if (Math.abs(wrap(a - ry)) < 1.3) ry = a; } const c = o.g.rotation.y; o.g.rotation.y = wrap(damp(o, 'dvr', c, c + wrap(ry - c), .15 + h * .05, dt, clamp(9.5 - h * 3.6, 4.5, 9))); }
 const PAWE = { wall: (x, z, y) => { if (y > -20) for (const o of blockObsNear(x, z)) if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && o.bot < y + .25 && o.top > y + .1) return true; return false; }, h: (x, z, y, m) => groundAt(x, z, y, m), wet: p => { const l = p.y > -20 ? W.waterLevel(p.x, p.z) : null; return l !== null && p.y < l - .1 && l - p.y < W.waterDepth(p.x, p.z) - .15 ? l - p.y : 0; } };
 function mobGround(o, dt, now) {
   if (o.kind === 8 || o.kind === 23 || o.kind === 33 || o.kind === 34 || !o.legs || o.legs.length < 2) return; const p = o.g.position, r = o.g.rotation; if (r.order !== 'YXZ') r.reorder('YXZ');
@@ -10205,11 +10223,11 @@ function frame(now) {
       const car = ridingMob && ridingMob.veh ? ridingMob : null;
       if (car && VEH[car.kind].air) flyCraft(car, ix, iy, dt, now);
       else if (car) { driveCar(car, ix, iy, dt, now); sx = me.carDx; sz = me.carDz; me.mv = Math.abs(me.carV) > .3 ? 1 : 0; }
-      if (me.mv && !car) {
+      if ((me.mv || ridingMob && me.rideV > .05) && !car) {
         const base = ridingMob ? ({ 1: 7.5, 6: 6, 7: 13, 14: 12, 15: 8, 18: 9.5 }[ridingMob.kind] || 8.5) : (keys.ShiftLeft || keys.ShiftRight ? 10 : 6.5);
         const snow = me.hand === 'sled' && !ridingMob && !swim && [2, 8].includes(W.biomeAt(p.x, p.z));
-        const sp = base * (swim ? (me.cave ? .85 : me.hand === 'boat' ? 1.5 : ARM.set === 11 ? .92 : .5) * (SKILL.has(31) ? 1.4 : 1) : 1) * (SKILL.has(11) && !ridingMob ? 1.1 : 1) * (food <= 0 ? .7 : 1) * (me.hand === 'skate' && !ridingMob && !swim ? 1.45 : 1) * (buffs.speed > now && !ridingMob ? 1.35 : 1) * (!ridingMob && ARM.set === 9 ? 1.15 : !ridingMob && ARM.set === 15 ? 1.1 : 1) * (snow ? 1.5 : 1) * (me.role === 14 && !ridingMob ? 1.2 : 1) * (FT.blk ? .5 : FT.chg ? .6 : 1); sx = mx * sp * dt; sz = mz * sp * dt;
-        if (!fp && !(me.actT > now) && !(FT.blk && FT.near && fFace(dt))) { const want = Math.atan2(mx, mz); me.g.rotation.y += wrap(want - me.g.rotation.y) * Math.min(1, dt * 12); }
+        const sp = base * (swim ? (me.cave ? .85 : me.hand === 'boat' ? 1.5 : ARM.set === 11 ? .92 : .5) * (SKILL.has(31) ? 1.4 : 1) : 1) * (SKILL.has(11) && !ridingMob ? 1.1 : 1) * (food <= 0 ? .7 : 1) * (me.hand === 'skate' && !ridingMob && !swim ? 1.45 : 1) * (buffs.speed > now && !ridingMob ? 1.35 : 1) * (!ridingMob && ARM.set === 9 ? 1.15 : !ridingMob && ARM.set === 15 ? 1.1 : 1) * (snow ? 1.5 : 1) * (me.role === 14 && !ridingMob ? 1.2 : 1) * (FT.blk ? .5 : FT.chg ? .6 : 1); const act = fp || me.actT > now || FT.blk && FT.near; if (ridingMob) [sx, sz] = rideStep(ridingMob, mx, mz, ml, sp, dt, act); else { sx = mx * sp * dt; sz = mz * sp * dt; }
+        if (!fp && !(ridingMob && !act) && !(me.actT > now) && !(FT.blk && FT.near && fFace(dt))) { const want = Math.atan2(mx, mz); me.g.rotation.y += wrap(want - me.g.rotation.y) * Math.min(1, dt * 12); }
       }
       if (fp && !car) me.g.rotation.y = camYaw + Math.PI;
       me.g.rotation.y = wrap(me.g.rotation.y);
@@ -10487,10 +10505,10 @@ function frame(now) {
       const t = o.target; if (o.veh && t && stepVehInterp(o, now, dt)) { /* машина: плавно по снимкам */ }
       else if (t) {
         const p = o.g.position, k = Math.min(1, dt * 8);
-        const x = p.x + (t.x - p.x) * k, y = p.y + (t.y - p.y) * k, z = p.z + (t.z - p.z) * k;
-        if (Math.hypot(t.x - p.x, t.z - p.z) > 3 || (o.kind !== 8 && blockData.size && Math.abs(t.x - p.x) + Math.abs(t.z - p.z) > .015 && cutsBlock(o, x, y, z))) p.set(t.x, t.y, t.z);
+        const paw = o.paw && !o.fly, x = paw ? damp(o, 'dvx', p.x, t.x, .17, dt) : p.x + (t.x - p.x) * k, y = p.y + (t.y - p.y) * k, z = paw ? damp(o, 'dvz', p.z, t.z, .17, dt) : p.z + (t.z - p.z) * k;
+        if (Math.hypot(t.x - p.x, t.z - p.z) > 3 || (o.kind !== 8 && blockData.size && Math.abs(t.x - p.x) + Math.abs(t.z - p.z) > .015 && cutsBlock(o, x, y, z))) { p.set(t.x, t.y, t.z); o.dvx = o.dvz = 0; }
         else p.set(x, y, z);
-        o.g.rotation.y = wrap(o.g.rotation.y + wrap(t.ry - o.g.rotation.y) * Math.min(1, dt * 6));
+        if (paw) beastYaw(o, t.ry, dt); else o.g.rotation.y = wrap(o.g.rotation.y + wrap(t.ry - o.g.rotation.y) * Math.min(1, dt * 6));
       }
       if (o.spinT > 0) { o.spinT -= dt; o.g.position.y += Math.sin(Math.max(0, o.spinT) / .8 * Math.PI) * .9; o.g.rotation.y += dt * 9; }
       const mfar = camera.position.distanceToSquared(o.g.position) > SET.cdist * SET.cdist * (o.kind === 10 ? 2.5 : 1); o.g.visible = !mfar;
