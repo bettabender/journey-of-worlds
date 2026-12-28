@@ -88,12 +88,12 @@ const PDMG = { 22: 14, 15: 24, 12: 9, 1: 20, 7: 10, 21: 7, 0: 8, 6: 8, 14: 12 };
 const ROT = new Set([12, 14, 15, 16, 17, 21, 23, 26, 27, 36, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 56, 58, 59, 60, 66, 70, 74, 77, 78, 79, 80, 81, 87, 88, 91, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102]); // блоки, которые ставятся по направлению взгляда
 const RIDE = new Set([0, 1, 6, 7, 14, 15, 18, 24, 25, 26, 27, 28, 29, 30, 31, 35, 36, 37, 38, 39, 41]);
 const isVeh = k => !!VEH[k];
-const CARGO_RES = ['wood', 'stone', 'dirt', 'sand', 'clay', 'coal', 'iron', 'gold', 'copper', 'rubber', 'oil', 'wool', 'wheat', 'grass', 'snow', 'hide', ...Object.keys(LD.RES)];
+const TRD = require('./public/trade.js'), CARGO_RES = TRD.HAUL;
 const VNAMES = ['Фрося', 'Гоша', 'Луша', 'Митя', 'Зина', 'Кузя', 'Тоня', 'Савва', 'Нюра', 'Федя'];
 const PLOT = 9, PLOT_MIN = 4, PLOT_MAX = 24, PLOT_N = 10; // радиус участка по умолчанию, пределы, сколько замков на игрока
 const plotS = b => (b.s || (b.s = { r: PLOT, b: 1, d: 0 })); // b — кто строит: 0 только я, 1 я и друзья, 2 все; d — двери: 0 как стройка, 1 открыты всем
 // сколько кристаллов в час можно получить за обычные занятия: [предел, «за что», считать случаи]
-const GCAP = { fish: [1, 'за рыбалку', 1], trade: [5, 'за торговлю', 0], quest: [12, 'за поручения жителей', 0], dig: [5, 'за раскопки', 0], ore: [10, 'в шахтах', 0], mob: [8, 'за врагов', 0], pet: [3, 'за уход за животными', 0], frog: [3, 'от лягушек', 0], job: [6, 'за работу', 0], cop: [10, 'за аресты', 0],
+const GCAP = { cargo: [12, 'за перевозку груза', 0], fish: [1, 'за рыбалку', 1], trade: [5, 'за торговлю', 0], quest: [12, 'за поручения жителей', 0], dig: [5, 'за раскопки', 0], ore: [10, 'в шахтах', 0], mob: [8, 'за врагов', 0], pet: [3, 'за уход за животными', 0], frog: [3, 'от лягушек', 0], job: [6, 'за работу', 0], cop: [10, 'за аресты', 0],
   toro: [6, 'за корриду и родео', 0], small: [4, 'за мелкие находки', 0], chest: [8, 'из сундуков', 0], cure: [6, 'за лечение зомби', 0], party: [4, 'за танцы и фото', 0], look: [10, 'за открытия', 0], craft: [21, 'в мастерской', 0], hide: [12, 'за прятки', 0], mini: [24, 'за мини-игры', 0] };
 const QUESTS = [['milk', 3, 4], ['egg', 3, 4], ['wool', 3, 4], ['honey', 1, 3], ['carrot', 3, 4], ['wheat', 4, 4], ['bread', 1, 4], ['apple', 4, 3], ['pumpkin', 1, 4], ['stone', 6, 3], ['wood', 6, 3]];                    // во что превращаются в прятках
 const DANCES = new Set([2, 32, 33, 41, 42, 43, 44, 45, 56]); // эмоции-танцы
@@ -150,7 +150,7 @@ const FILES = {
   '/rig.js': 'public/rig.js',
   '/epic.js': 'public/epic.js',
   '/tale.js': 'public/tale.js',
-  '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js', '/skills.js': 'public/skills.js', '/pets.js': 'public/pets.js', '/places.js': 'public/places.js',
+  '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js', '/skills.js': 'public/skills.js', '/pets.js': 'public/pets.js', '/places.js': 'public/places.js', '/trade.js': 'public/trade.js',
   '/studio.js': 'public/studio.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
@@ -1143,6 +1143,7 @@ class Room {
               const d = Math.hypot(mob.x - ox, mob.z - oz);
               mob.driveBudget -= d;
               if (d > 0 || Math.abs(wrap(ry - mob.ry)) > .005) this.blocksDirty = true;
+              if (d > 0) this.trDrive(mob, me, d);
               if (V.fuel && mob.fuel > 0 && d > 0) {
                 const before = this.fuelPercent(mob);
                 // За реально пройденное расстояние. 100 единиц на 20 км, нитро расходует в 2,5 раза больше.
@@ -2012,7 +2013,7 @@ class Room {
         if (!mob || !isVeh(mob.kind) || !VEH[mob.kind].cargo || !cool('vcargo', 500)) return;
         if (mob.lock && mob.cown !== me.uid) return toast('Машина заперта хозяином');
         if (m.op === 'put') { let room = VEH[mob.kind].cargo - this.cargoN(mob), n = 0; for (const r of CARGO_RES) { const k = Math.min(inv[r] | 0, room); if (k > 0) { this.addItem(me, r, -k); mob.cargo[r] = (mob.cargo[r] | 0) + k; room -= k; n += k; } } toast(n ? `В кузов: ${n} шт. (свободно ${room})` : room ? 'Нечего грузить: кузов берёт сырьё' : 'Кузов полон'); }
-        else { let n = 0; for (const [r, v] of Object.entries(mob.cargo)) { this.addItem(me, r, v); n += v; } mob.cargo = {}; toast(n ? `Из кузова: ${n} шт.` : 'Кузов пуст'); }
+        else { let n = 0; const left = {}; for (const [r, v] of Object.entries(mob.cargo)) if (r[0] === '#') left[r] = v; else { this.addItem(me, r, v); n += v; } mob.cargo = left; toast(n ? `Из кузова: ${n} шт.` : 'Кузов пуст'); }
         this.blocksDirty = true; anim(79); break;
       }
       case 'vfuel': { // канистра или бензоколонка
@@ -2030,7 +2031,7 @@ class Room {
       case 'vpaint': { if (!mob || !isVeh(mob.kind) || (mob.cown !== me.uid) || !cool('vpaint', 500)) return; this.blocksDirty = true; mob.v = (mob.v + 1) & 7; fx('hearts', mob.x, mob.y + 1.2, mob.z); break; }
       case 'vlock': { if (!mob || !isVeh(mob.kind) || mob.cown !== me.uid) return; this.blocksDirty = true; mob.lock = !mob.lock; toast(mob.lock ? 'Заперто: рулить можешь только ты' : 'Открыто: рулить может любой'); break; }
       case 'vtake': { // разобрать — вернуть детали и груз
-        if (!mob || !isVeh(mob.kind) || mob.cown !== me.uid || mob.rider || !cool('vtake', 1500)) return;
+        if (!mob || !isVeh(mob.kind) || mob.cown !== me.uid || mob.rider || !cool('vtake', 1500)) return; if (Object.keys(mob.cargo).some(k => k[0] === '#')) return toast('Сначала сдай или выбрось ящики из кузова');
         carAudio.release(mob);
         for (const id of [...mob.pass]) this.unseat(this.byId(id));
         for (const [r, v] of Object.entries(VEH[mob.kind].cost)) r === 'gems' ? this.setGems(me, me.gems + v) : this.addItem(me, r, v);
@@ -3197,6 +3198,7 @@ require('./armor')(Room, { LD, AR: require('./public/armor.js'), BS, BLOCKS, VEH
 require('./skills')(Room, { SK: require('./public/skills.js'), LD, WEAPON, HOST, BOSS, isVeh, r2, int, lvlOf, markProf: () => { profDirty = true; } });
 require('./pets')(Room, { PT: require('./public/pets.js'), LD, FOOD, r2, int, markProf: () => { profDirty = true; } });
 require('./places')(Room, { PL: PLD, LD, BS, ITEMS, collide, rng, r2, int, lvlOf, markProf: () => { profDirty = true; } });
+require('./trade')(Room, { TD: TRD, LD, VEH, isVeh, ITEMS, int, markProf: () => { profDirty = true; } });
 require('./tale')(Room, { S: storyD, BS, r2, int, rng, mobHits, markProf: () => { profDirty = true; } });
 const atelier = require('./atelier')(Room, { ACC, SKIN_PRICE, accounts, profiles, outfit, lvlOf, rooms: () => rooms, int, clean, hasBad, readJSON, writeJSON, markProf: () => { profDirty = true; }, dataPath: f => path.join(DATA, f) });
 function getRoom(seed) {

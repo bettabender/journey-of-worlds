@@ -81,23 +81,23 @@
   const seatHeight = k => ({ 1: 1.25, 6: .85, 7: 1.5, 14: 1.3, 15: 1.45, 18: 1.95, 24: .75, 25: .8, 26: .45, 27: 1.15, 28: .25, 29: 1.75, 30: .6, 31: .6, 35: .3, 36: 1.35, 37: .75, 38: .35, 39: .6, 41: .4 }[k] || 1.1);
   // Транспорт (виды мобов 24–31): скорость, бак, места для пассажиров, кузов, особенности
   const VEH = {
-    24: { n: 'Тележка', cost: { wheel: 2, wood: 6 }, spd: 6.5, fuel: 0, seats: 3, cargo: 80, desc: 'Без мотора. Возит троих и полный кузов добра' },
+    24: { n: 'Тележка', cost: { wheel: 2, wood: 6 }, spd: 6.5, fuel: 0, seats: 3, cargo: 150, desc: 'Без мотора. Возит троих и полный кузов добра' },
     25: { n: 'Велосипед', cost: { wheel: 2, iron: 2 }, spd: 11, fuel: 0, seats: 0, cargo: 0, desc: 'Без бензина. Звонок — H' },
-    26: { n: 'Машина «Жук»', cost: { wheel: 4, engine: 1, iron: 4, sand: 2 }, spd: 17, fuel: 100, seats: 1, cargo: 20, desc: 'Фары — L, клаксон — H' },
-    27: { n: 'Грузовик', cost: { wheel: 6, engine: 2, iron: 8, wood: 4 }, spd: 13, fuel: 140, seats: 4, cargo: 250, desc: 'Четверо в кузове и гора ресурсов' },
+    26: { n: 'Машина «Жук»', cost: { wheel: 4, engine: 1, iron: 4, sand: 2 }, spd: 17, fuel: 100, seats: 1, cargo: 60, desc: 'Фары — L, клаксон — H' },
+    27: { n: 'Грузовик', cost: { wheel: 6, engine: 2, iron: 8, wood: 4 }, spd: 13, fuel: 140, seats: 4, cargo: 600, desc: 'Четверо в кузове и гора ресурсов' },
     28: { n: 'Гоночный болид', cost: { wheel: 4, engine: 2, iron: 3, gold: 3 }, spd: 23, fuel: 80, seats: 0, cargo: 0, desc: 'Shift — нитро! Вне дороги вязнет' },
-    29: { n: 'Монстр-трак', cost: { wheel: 4, engine: 2, iron: 6, rubber: 6 }, spd: 14, fuel: 120, seats: 1, cargo: 30, step: 2.4, climb: 1, desc: 'Огромные колёса, пробел — прыжок, едет по камням и склонам' },
-    30: { n: 'Амфибия', cost: { wheel: 4, engine: 1, iron: 4, wood: 6 }, spd: 12, fuel: 100, seats: 2, cargo: 40, water: 1, desc: 'Едет по суше и плывёт по воде' },
+    29: { n: 'Монстр-трак', cost: { wheel: 4, engine: 2, iron: 6, rubber: 6 }, spd: 14, fuel: 120, seats: 1, cargo: 100, step: 2.4, climb: 1, desc: 'Огромные колёса, пробел — прыжок, едет по камням и склонам' },
+    30: { n: 'Амфибия', cost: { wheel: 4, engine: 1, iron: 4, wood: 6 }, spd: 12, fuel: 100, seats: 2, cargo: 120, water: 1, desc: 'Едет по суше и плывёт по воде' },
     31: { n: 'Диско-кар', cost: { wheel: 4, engine: 1, iron: 4, gems: 5 }, spd: 12, fuel: 100, seats: 3, cargo: 0, desc: 'Цветомузыка — L, клаксон играет мелодию, пассажиры танцуют' },
   };
   // boat — нужная глубина под днищем; air — летает; hp — ломается и чинится без мотора
   Object.assign(VEH, {
-    35: { n: 'Лодка', cost: { wood: 10 }, spd: 8.5, fuel: 0, seats: 2, cargo: 40, water: 1, boat: .45, hp: 1, desc: 'Собирай у воды. На островах спрятаны клады' },
-    41: { n: 'Плот', cost: { wood: 14 }, spd: 6.5, fuel: 0, seats: 5, cargo: 120, water: 1, boat: .3, hp: 1, desc: 'Простой и вместительный: шестеро и гора груза. Проходит по мелководью' },
-    36: { n: 'Парусный корабль', cost: { wood: 30, wool: 8, iron: 8 }, spd: 10.5, fuel: 0, seats: 5, cargo: 200, water: 1, boat: 1, hp: 1, desc: 'Пушка — F (стреляет туда, куда смотришь). Берегись пиратов и кракена' },
-    37: { n: 'Самолёт', cost: { wheel: 3, engine: 2, iron: 8, wood: 8, wool: 4 }, spd: 27, fuel: 160, seats: 1, cargo: 10, air: 1, hp: 1, desc: 'Разгонись (W) и жми пробел — вверх, Shift — вниз. Садится и на воду' },
-    38: { n: 'Воздушный шар', cost: { wool: 14, wood: 6, coal: 6 }, spd: 6.5, fuel: 100, seats: 3, cargo: 20, air: 1, hp: 1, desc: 'Пробел — вверх, Shift — вниз. Летит тихо и высоко' },
-    39: { n: 'Сани Деда Мороза', cost: { wood: 10, wool: 4, gold: 4, gems: 10 }, spd: 18, fuel: 0, seats: 2, cargo: 60, air: 1, ny: 1, hp: 1, desc: 'Летят на волшебстве, без бензина! Пробел — вверх, Shift — вниз' },
+    35: { n: 'Лодка', cost: { wood: 10 }, spd: 8.5, fuel: 0, seats: 2, cargo: 100, water: 1, boat: .45, hp: 1, desc: 'Собирай у воды. На островах спрятаны клады' },
+    41: { n: 'Плот', cost: { wood: 14 }, spd: 6.5, fuel: 0, seats: 5, cargo: 300, water: 1, boat: .3, hp: 1, desc: 'Простой и вместительный: шестеро и гора груза. Проходит по мелководью' },
+    36: { n: 'Парусный корабль', cost: { wood: 30, wool: 8, iron: 8 }, spd: 10.5, fuel: 0, seats: 5, cargo: 500, water: 1, boat: 1, hp: 1, desc: 'Пушка — F (стреляет туда, куда смотришь). Берегись пиратов и кракена' },
+    37: { n: 'Самолёт', cost: { wheel: 3, engine: 2, iron: 8, wood: 8, wool: 4 }, spd: 27, fuel: 160, seats: 1, cargo: 60, air: 1, hp: 1, desc: 'Разгонись (W) и жми пробел — вверх, Shift — вниз. Садится и на воду' },
+    38: { n: 'Воздушный шар', cost: { wool: 14, wood: 6, coal: 6 }, spd: 6.5, fuel: 100, seats: 3, cargo: 60, air: 1, hp: 1, desc: 'Пробел — вверх, Shift — вниз. Летит тихо и высоко' },
+    39: { n: 'Сани Деда Мороза', cost: { wood: 10, wool: 4, gold: 4, gems: 10 }, spd: 18, fuel: 0, seats: 2, cargo: 150, air: 1, ny: 1, hp: 1, desc: 'Летят на волшебстве, без бензина! Пробел — вверх, Shift — вниз' },
   });
   for (const k of [26, 27, 28, 29, 30, 31]) VEH[k].tune = 1;
   // тюнинг: цена полного набора деталей машины t = { e мотор, t шины, s спойлер, n неон }
@@ -876,7 +876,7 @@
   const ACH = { wood: [100, 1000, 5000], stone: [100, 1000, 5000], kill: [20, 200, 1000], boss: [1, 5, 25], fish: [20, 150, 600], gem: [50, 400, 2000], harvest: [30, 300, 1500], place: [200, 2000, 10000],
     drive: [2000, 20000, 100000], quest: [5, 40, 200], cook: [10, 80, 400], pet: [20, 150, 600], sale: [5, 50, 300], day: [3, 20, 100], gift: [3, 20, 80], sea: [1, 5, 20], fly: [1000, 10000, 50000],
     walk: [3000, 30000, 150000], swim: [200, 2000, 10000], horse: [1000, 10000, 50000], taxi: [1000, 10000, 50000], chute: [1, 10, 50], sky: [30, 55, 80], world: [4, 12, 30],
-    chest: [5, 50, 300], spot: [1, 8, 30], isle: [1, 10, 50], tmap: [1, 10, 40], night: [3, 25, 100], faint: [3, 25, 100], win: [1, 10, 50], goal: [3, 30, 150],
+    chest: [5, 50, 300], spot: [1, 8, 30], haul: [5, 50, 300], isle: [1, 10, 50], tmap: [1, 10, 40], night: [3, 25, 100], faint: [3, 25, 100], win: [1, 10, 50], goal: [3, 30, 150],
     bug: [3, 30, 150], plant: [5, 50, 300], tame: [1, 5, 20], breed: [2, 20, 100], build: [1, 5, 20], tune: [3, 15, 60], repair: [3, 25, 100], el: [10, 100, 500],
     buy: [5, 50, 300], emote: [10, 100, 500], time: [60, 600, 3000], level: [5, 15, 30], star: [15, 50, 100] };
   const api = { LD, WORLD_R: 5e4, ACH, VEH, PARTS, TUNE, tuneCost, priceUp, costUp, ACC, outfit, extraSkins, instruments, songs, makeWorld, mobBody, mobHits, seatHeight, worldInfo, rng, BIOMES, collide, BS, BLOCKS, EL, STAIRS, blockBox };
