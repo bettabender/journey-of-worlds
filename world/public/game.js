@@ -1677,7 +1677,7 @@ function rebuildBlocks(k, anim) {
 const inWater = (x, z, y) => { const l = W.waterLevel(x, z); return l !== null && y < l - .3; };
 // падение в любую воду (даже мелкую, в пруд или затопленную яму) не ранит
 const splashSafe = (x, z, y) => [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]].some(([dx, dz]) => { const l = W.waterLevel(x + dx, z + dz), pd = W.pondAt(x + dx, z + dz); return (l !== null && l > y - .05) || (pd && pd.d > .05); });
-function groundAt(x, z, y) {
+function groundAt(x, z, y, m = .25) { // m — запас по краю блока: ступня ищет настоящий край
   if (y !== undefined && y < -20) return y < -45 ? PLACE.floor(x, z, y) : W.CAVE_Y;
   let g = W.ground(x, z);
   const h = W.houseAtRoof(x, z);
@@ -1686,7 +1686,7 @@ function groundAt(x, z, y) {
     if (y >= roof - .78 && y > h.roof.eave - .35) g = Math.max(g, roof);
     else if (W.houseAt(x, z) && W.houseLevel(h, y)) g = Math.max(g, h.upper);
   }
-  const L = blockObsNear(x, z); for (const o of L) if (x > o.x0 - .25 && x < o.x1 + .25 && z > o.z0 - .25 && z < o.z1 + .25 && o.top <= y + (o.blk ? .7 : .6) && o.top > g && (o.top <= y + .05 || headFree(x, z, o.top, L))) g = o.top;
+  const L = blockObsNear(x, z); for (const o of L) if (x > o.x0 - m && x < o.x1 + m && z > o.z0 - m && z < o.z1 + m && o.top <= y + (o.blk ? .7 : .6) && o.top > g && (o.top <= y + .05 || headFree(x, z, o.top, L))) g = o.top;
   if (y > 40) g = Math.max(g, PLACE.isle(x, z, y));
   return g;
 }
@@ -2479,7 +2479,7 @@ const ballPred = new THREE.Vector3(), spinAxis = new THREE.Vector3();
 // ================= аватары =================
 const AG = { torso: new THREE.CapsuleGeometry(.36, .5, 4, 10), belly: new THREE.SphereGeometry(.26, 10, 8), head: new THREE.SphereGeometry(.34, 14, 10), eye: new THREE.SphereGeometry(.055, 8, 6),
   cheek: new THREE.CircleGeometry(.05, 10), arm: new THREE.CapsuleGeometry(.1, .32, 3, 6), leg: new THREE.CapsuleGeometry(.12, .2, 3, 6) };
-const GM = { gold: lam(0xffc93c), pink: lam(0xff8fa3), yel: lam(0xffe08a), navy: lam(0x23336b), black: lam(0x1a1424), sack: lam(0x9a7a4a), white: lam(0xffffff), red: lam(0xe8343a),
+const GM = { hoof: lam(0x2e2220), gold: lam(0xffc93c), pink: lam(0xff8fa3), yel: lam(0xffe08a), navy: lam(0x23336b), black: lam(0x1a1424), sack: lam(0x9a7a4a), white: lam(0xffffff), red: lam(0xe8343a),
   orange: lam(0xff8a2a), straw: lam(0xe8c46a), brown: lam(0x7a4a2a), gray: lam(0x8a8a9a), green: lam(0x4f9a4a), purple: lam(0x6a3aa8), carrot: lam(0xff8a2a), glass: new THREE.MeshPhongMaterial({ color: 0xc8f0ff, transparent: true, opacity: .25, shininess: 100 }) };
 function addHat(h, hat, col) {
   if (hat === 1) { part(h, new THREE.SphereGeometry(.35, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), lam(col.clone().multiplyScalar(.6)), 0, -.06, 0); part(h, new THREE.BoxGeometry(.4, .04, .3), lam(col.clone().multiplyScalar(.5)), 0, -.05, .38); }
@@ -3792,10 +3792,10 @@ function makeCow(kind, v) {
   if (kind === 1) { const ring = part(head, new THREE.TorusGeometry(.08, .02, 6, 12), GM.gold, 0, -.2, .78); }
   if (kind === 0) part(b, new THREE.SphereGeometry(.2, 8, 6), lam(0xffb0b8), 0, .62, -.3).scale.y = .7;
   const legs = [];
-  for (const [x, z] of [[-.3, .55], [.3, .55], [-.3, -.55], [.3, -.55]]) { const pv = new THREE.Group(); pv.position.set(x, .7, z); part(pv, new THREE.BoxGeometry(.2, .6, .2), mBody, 0, -.32, 0); part(pv, new THREE.BoxGeometry(.21, .1, .21), mHoof, 0, -.65, 0); b.add(pv); legs.push(pv); }
+  for (const [x, z] of [[-.3, .55], [.3, .55], [-.3, -.55], [.3, -.55]]) legs.push(Paws.leg(b, { x, z, hip: .86, w: .19, fh: .11, th: z > 0 ? 1.7 : 2.1, sgn: z > 0 ? 1 : -1, split: z > 0 ? .5 : .54, m: mBody, mf: mHoof }));
   const tail = new THREE.Group(); tail.position.set(0, 1.4, -.8); b.add(tail); part(tail, new THREE.CylinderGeometry(.03, .03, .7, 5), mBody, 0, -.35, 0); part(tail, new THREE.SphereGeometry(.08, 6, 5), mSpot, 0, -.72, 0);
   g.scale.setScalar(kind === 1 ? 1.15 : kind === 2 ? .6 : 1);
-  return { g, body: b, head, legs, tail, mats: [mBody, mSpot], bubbleY: 2.3 };
+  return { g, body: b, head, legs: legs.map(l => l.pv), paw: legs, tail, mats: [mBody, mSpot], bubbleY: 2.3 };
 }
 function quad(cfg) { // общий скелет четвероногого
   const g = new THREE.Group(), b = new THREE.Group(); g.add(b);
@@ -3804,14 +3804,10 @@ function quad(cfg) { // общий скелет четвероногого
   const head = new THREE.Group(); head.position.set(0, cfg.hy, cfg.l / 2); b.add(head);
   const legs = [];
   for (const [x,z] of [[-1,1],[1,1],[1,-1],[-1,-1]]) {
-    const pv = new THREE.Group(), w = cfg.lw, length = cfg.y - cfg.h/2 + .05;
-    pv.position.set(x*cfg.w*.32,length,z*cfg.l*.36);
-    part(pv,softBox(w,length,w),mLeg,0,-length/2,0);
-    part(pv,softBox(w*1.16,w*.62,w*1.42),mLeg,0,-length+w*.3,w*.16);
-    b.add(pv); legs.push(pv);
+    const w = cfg.lw; legs.push(Paws.leg(b, { x: x * cfg.w * .34, z: z * cfg.l * .36, hip: cfg.y - cfg.h * .2, w, fh: w * (cfg.paw ? .5 : .66), th: z > 0 ? 1.7 : 2.2, sgn: z > 0 ? 1 : -1, split: z > 0 ? .5 : .54, k: cfg.lk, m: mLeg, mf: cfg.paw ? mLeg : GM.hoof, foot: z < 0 && cfg.hind || cfg.paw }));
   }
   const tail = new THREE.Group(); tail.position.set(0, cfg.y + cfg.h * .3, -cfg.l / 2); b.add(tail);
-  return { g, b, head, legs, tail, mBody, mHead, mLeg };
+  return { g, b, head, legs: legs.map(l => l.pv), paw: legs, tail, mBody, mHead, mLeg };
 }
 function makeBeast(kind, v) {
   let q;
@@ -3836,14 +3832,14 @@ function makeBeast(kind, v) {
     part(q.tail, new THREE.BoxGeometry(.12, .8, .12), mane, 0, -.35, -.1);
     part(q.b, new THREE.BoxGeometry(.72, .08, .6), lam(0x7a3a2a), 0, 1.74, 0);
   }
-  return { g: q.g, body: q.b, head: q.head, legs: q.legs, tail: q.tail, mats: [q.mBody, q.mHead], bubbleY: kind === 7 ? 2.8 : 1.9 };
+  return { g: q.g, body: q.b, head: q.head, legs: q.legs, paw: q.paw, tail: q.tail, mats: [q.mBody, q.mHead], bubbleY: kind === 7 ? 2.8 : 1.9 };
 }
 function eyes2(head, x, y, z, s = .05) { petEyes(head,x,y,z,s); }
 function makeAnimal(kind, v) {
   let q;
   if (kind === 22) { // собака
     const c = [0xc89a5a, 0x3a3236, 0xf4efe8, 0x8a5a3a][v & 3];
-    q = quad({ body: c, leg: c, w: .42, h: .4, l: .85, y: .58, hy: .72, lw: .11, ll: .38 });
+    q = quad({ body: c, leg: c, w: .42, h: .4, l: .85, y: .58, hy: .72, lw: .11, paw: 'paw', lk: 1.07 });
     part(q.head, softBox(.36, .34, .34), q.mBody, 0, 0, .08); part(q.head, softBox(.2, .16, .22), lam(v === 1 ? 0x5a5056 : 0xe8d8c0), 0, -.08, .3);
     part(q.head, new THREE.SphereGeometry(.05, 6, 5), GM.black, 0, -.02, .42); eyes2(q.head, .09, .07, .25, .035);
     for (const x of [-.2, .2]) { const e = part(q.head, softBox(.08, .24, .16), lam(v === 2 ? 0xc89a5a : 0x5a3a2a), x, .02, 0); e.rotation.z = x > 0 ? -.3 : .3; }
@@ -3853,7 +3849,7 @@ function makeAnimal(kind, v) {
     for (const s of [-1,1]) part(q.head,softBox(.074,.022,.035),GM.straw,s*.09,.134,.235).rotation.z = s*.14;
     const col = part(q.head, new THREE.TorusGeometry(.19, .035, 5, 12), GM.red, 0, -.2, -.05); col.rotation.x = Math.PI / 2;
   } else if (kind === 12) { // лиса
-    q = quad({ body: v === 3 ? 0xe8e8f0 : 0xe8742a, leg: 0x2a2228, w: .42, h: .38, l: .9, y: .55, hy: .65, lw: .1, ll: .36 });
+    q = quad({ body: v === 3 ? 0xe8e8f0 : 0xe8742a, leg: 0x2a2228, w: .42, h: .38, l: .9, y: .55, hy: .65, lw: .1, paw: 'paw', lk: 1.07 });
     part(q.head, softBox(.36, .32, .3), q.mBody, 0, 0, .1); part(q.head, new THREE.ConeGeometry(.1, .3, 4), lam(0xffffff), 0, -.06, .35).rotation.x = Math.PI / 2;
     part(q.head, new THREE.SphereGeometry(.035, 5, 4), GM.black, 0, -.05, .5); eyes2(q.head, .09, .06, .25, .035);
     for (const s of [-1,1]) {
@@ -3864,7 +3860,7 @@ function makeAnimal(kind, v) {
     const t = part(q.tail, new THREE.SphereGeometry(.17, 8, 6), q.mBody, 0, -.05, -.3); t.scale.set(1, 1, 2.2); part(q.tail, new THREE.SphereGeometry(.1, 6, 5), lam(0xffffff), 0, -.08, -.6);
   } else if (kind === 13) { // заяц
     const c = [0xb8a890, 0x8a7a6a, 0xf4f0ea, 0xa89070][v & 3];
-    q = quad({ body: c, w: .34, h: .32, l: .5, y: .32, hy: .5, lw: .09, ll: .18 });
+    q = quad({ body: c, w: .34, h: .32, l: .5, y: .32, hy: .5, lw: .085, paw: 'paw', hind: 'long', lk: 1.2 });
     part(q.head, new THREE.SphereGeometry(.17, 8, 6), q.mBody, 0, 0, .05); eyes2(q.head, .08, .05, .17, .03);
     for (const s of [-1,1]) {
       part(q.head,new THREE.CapsuleGeometry(.02,.245,3,5),GM.pink,s*.06,.302,.008).rotation.x = -.2;
@@ -3882,7 +3878,7 @@ function makeAnimal(kind, v) {
     part(q.tail, new THREE.SphereGeometry(.09, 6, 5), lam(0xffffff), 0, 0, 0);
   } else if (kind === 15) { // медведь
     const c = v === 3 ? 0xf4f0ea : v === 2 ? 0x2a2228 : 0x7a4a2a;
-    q = quad({ body: c, w: 1, h: .85, l: 1.5, y: 1.0, hy: 1.15, lw: .32, ll: .6 });
+    q = quad({ body: c, w: 1, h: .85, l: 1.5, y: 1.0, hy: 1.15, lw: .29, paw: 'paw', lk: 1.05 });
     part(q.head, new THREE.SphereGeometry(.38, 10, 8), q.mBody, 0, 0, .15); part(q.head, softBox(.24, .18, .2), lam(v === 3 ? 0xe8e0d0 : 0xc8a07a), 0, -.08, .45);
     part(q.head, new THREE.SphereGeometry(.05, 5, 4), GM.black, 0, -.02, .56); eyes2(q.head, .14, .1, .45, .04);
     for (const x of [-.25, .25]) part(q.head, new THREE.SphereGeometry(.1, 6, 5), q.mBody, x, .32, .05);
@@ -3894,7 +3890,7 @@ function makeAnimal(kind, v) {
     part(q.head, softBox(.28, .26, .55), q.mBody, 0, .05, .25); eyes2(q.head, .15, .12, .25, .035);
     part(q.tail, new THREE.BoxGeometry(.06, .5, .06), q.mBody, 0, -.25, 0);
   }
-  if (q) return { g: q.g, body: q.b, head: q.head, legs: q.legs, tail: q.tail, mats: [q.mBody, q.mHead], bubbleY: { 12: 1.2, 13: 1, 14: 2.4, 15: 2.1, 18: 3 }[kind] };
+  if (q) return { g: q.g, body: q.b, head: q.head, legs: q.legs, paw: q.paw, tail: q.tail, mats: [q.mBody, q.mHead], bubbleY: { 12: 1.2, 13: 1, 14: 2.4, 15: 2.1, 18: 3 }[kind] };
   const g = new THREE.Group(), b = new THREE.Group(); g.add(b);
   if (kind === 16) { // пингвин
     const mB = lam(0x23232e), mW = lam(0xffffff), mO = lam(0xffa030);
@@ -3902,27 +3898,27 @@ function makeAnimal(kind, v) {
     const head = new THREE.Group(); head.position.set(0, 1.0, 0); b.add(head); part(head, new THREE.SphereGeometry(.22, 10, 8), mB, 0, 0, 0);
     part(head, new THREE.ConeGeometry(.06, .18, 5), mO, 0, -.03, .25).rotation.x = Math.PI / 2; for (const x of [-.08, .08]) { part(head, new THREE.SphereGeometry(.05, 6, 5), mW, x, .05, .17); part(head, new THREE.SphereGeometry(.025, 5, 4), GM.black, x, .05, .21); }
     const arms = []; for (const x of [-.3, .3]) { const pv = new THREE.Group(); pv.position.set(x, .75, 0); part(pv, new THREE.BoxGeometry(.06, .4, .2), mB, 0, -.2, 0); b.add(pv); arms.push(pv); }
-    const L = new THREE.Group(), Rr = new THREE.Group(); L.position.set(-.12, .15, 0); Rr.position.set(.12, .15, 0); for (const l of [L, Rr]) { part(l, new THREE.BoxGeometry(.14, .06, .22), mO, 0, -.12, .06); b.add(l); }
+    const L = Paws.leg(b, { x: -.13, z: .02, hip: .24, w: .075, fh: .04, k: 1.1, m: mB, mf: mO, foot: 'web' }), Rr = Paws.leg(b, { x: .13, z: .02, hip: .24, w: .075, fh: .04, k: 1.1, m: mB, mf: mO, foot: 'web' });
     const tail = new THREE.Group(); b.add(tail);
-    return { g, body: b, head, legs: [L, Rr, Rr, L], tail, waddle: arms, mats: [mB], bubbleY: 1.5 };
+    return { g, body: b, head, legs: [L.pv, Rr.pv, Rr.pv, L.pv], paw: [L, Rr], tail, waddle: arms, mats: [mB], bubbleY: 1.5 };
   }
   if (kind === 17) { // лягушка
     const mG = lam([0x5fbf4a, 0x4a9a3a, 0x9acf4a, 0x3a8a8a][v & 3]);
     part(b, new THREE.SphereGeometry(.24, 10, 8), mG, 0, .2, 0).scale.set(1.1, .7, 1.2);
     const head = new THREE.Group(); head.position.set(0, .3, .15); b.add(head);
     for (const x of [-.1, .1]) { part(head, new THREE.SphereGeometry(.07, 8, 6), mG, x, .06, 0); part(head, new THREE.SphereGeometry(.04, 6, 5), GM.black, x, .08, .05); }
-    const legs = []; for (const [x, z] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) { const pv = new THREE.Group(); pv.position.set(x * .2, .12, z * .15); part(pv, new THREE.BoxGeometry(.1, .08, .18), mG, 0, -.06, 0); b.add(pv); legs.push(pv); }
+    const legs = []; for (const [x, z] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) legs.push(Paws.leg(b, { x: x * (z > 0 ? .17 : .24), z: z > 0 ? .17 : -.1, hip: z > 0 ? .16 : .17, w: z > 0 ? .065 : .08, fh: .035, k: z > 0 ? 1.2 : 1.75, sgn: z > 0 ? -1 : 1, m: mG, foot: 'web' }));
     const tail = new THREE.Group(); b.add(tail);
-    return { g, body: b, head, legs, tail, mats: [mG], bubbleY: .8, hop: 1 };
+    return { g, body: b, head, legs: legs.map(l => l.pv), paw: legs, tail, mats: [mG], bubbleY: .8, hop: 1 };
   }
   if (kind === 20) { // утка
     const mB = lam([0xffffff, 0x8a6a4a, 0xf4f0e0, 0x6a5a4a][v & 3]), mO = lam(0xffa030);
     part(b, new THREE.SphereGeometry(.26, 10, 8), mB, 0, .35, 0).scale.set(1, .8, 1.35);
     const head = new THREE.Group(); head.position.set(0, .68, .22); b.add(head); part(head, new THREE.SphereGeometry(.14, 8, 6), v & 1 ? lam(0x2a7a4a) : mB, 0, 0, 0);
     part(head, new THREE.BoxGeometry(.12, .04, .16), mO, 0, -.03, .16); eyes2(head, .08, .04, .1, .025);
-    const L = new THREE.Group(), Rr = new THREE.Group(); L.position.set(-.1, .15, 0); Rr.position.set(.1, .15, 0); for (const l of [L, Rr]) { part(l, new THREE.BoxGeometry(.1, .14, .12), mO, 0, -.08, .03); b.add(l); }
+    const [L, Rr] = [-.11, .11].map(x => Paws.leg(b, { x, z: 0, hip: .24, w: .05, fh: .03, k: 1.08, sgn: -1, m: mO, foot: 'web' }));
     const tail = new THREE.Group(); tail.position.set(0, .45, -.32); b.add(tail); part(tail, new THREE.ConeGeometry(.08, .18, 4), mB, 0, 0, 0).rotation.x = -1;
-    return { g, body: b, head, legs: [L, Rr, Rr, L], tail, mats: [mB], bubbleY: 1.1 };
+    return { g, body: b, head, legs: [L.pv, Rr.pv, Rr.pv, L.pv], paw: [L, Rr], tail, mats: [mB], bubbleY: 1.1 };
   }
   // кот
   const mC = lam([0xff9a40, 0x3a3a44, 0xf4f0ea, 0x9a9aa8][v & 3]);
@@ -3939,9 +3935,9 @@ function makeAnimal(kind, v) {
   head.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(whiskers,3)),
     new THREE.LineBasicMaterial({color:0x68423b})));
   part(head, new THREE.SphereGeometry(.025, 5, 4), GM.pink, 0, -.03, .17);
-  const legs = []; for (const [x, z] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) { const pv = new THREE.Group(); pv.position.set(x * .1, .25, z * .22); part(pv, new THREE.CylinderGeometry(.04, .04, .25, 5), mC, 0, -.12, 0); b.add(pv); legs.push(pv); }
+  const legs = []; for (const [x, z] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) legs.push(Paws.leg(b, { x: x * .1, z: z * .22, hip: .36, w: .072, fh: .035, k: 1.07, th: z > 0 ? 1.7 : 2.3, sgn: z > 0 ? 1 : -1, m: mC, foot: 'paw' }));
   const tail = new THREE.Group(); tail.position.set(0, .45, -.35); b.add(tail); part(tail, new THREE.CylinderGeometry(.03, .035, .5, 5), mC, 0, .22, -.05).rotation.x = -.3;
-  return { g, body: b, head, legs, tail, mats: [mC], bubbleY: 1 };
+  return { g, body: b, head, legs: legs.map(l => l.pv), paw: legs, tail, mats: [mC], bubbleY: 1 };
 }
 function makeChicken(v) {
   const g = new THREE.Group(), b = new THREE.Group(); g.add(b);
@@ -3950,10 +3946,9 @@ function makeChicken(v) {
   const head = new THREE.Group(); head.position.set(0, .75, .22); b.add(head);
   part(head, new THREE.SphereGeometry(.15, 8, 6), mB, 0, 0, 0); part(head, new THREE.ConeGeometry(.05, .14, 5), mY, 0, -.02, .18).rotation.x = Math.PI / 2;
   part(head, new THREE.BoxGeometry(.04, .1, .14), GM.red, 0, .15, 0); for (const x of [-.08, .08]) part(head, new THREE.SphereGeometry(.025, 5, 4), GM.black, x, .04, .12);
-  const L = new THREE.Group(), Rr = new THREE.Group(); L.position.set(-.1, .22, 0); Rr.position.set(.1, .22, 0);
-  for (const l of [L, Rr]) { part(l, new THREE.CylinderGeometry(.025, .025, .22, 4), mY, 0, -.1, 0); b.add(l); }
+  const [L, Rr] = [-.11, .11].map(x => Paws.leg(b, { x, z: .02, hip: .32, w: .045, fh: .025, k: 1.09, sgn: -1, m: mY, foot: 'bird' }));
   const tail = new THREE.Group(); tail.position.set(0, .55, -.3); b.add(tail); part(tail, new THREE.ConeGeometry(.12, .25, 5), mB, 0, .05, 0).rotation.x = -.6;
-  return { g, body: b, head, legs: [L, Rr, Rr, L], tail, mats: [mB], bubbleY: 1.2 };
+  return { g, body: b, head, legs: [L.pv, Rr.pv, Rr.pv, L.pv], paw: [L, Rr], tail, mats: [mB], bubbleY: 1.2 };
 }
 function makeGhost() {
   const g = new THREE.Group(), b = new THREE.Group(); g.add(b);
@@ -4018,7 +4013,7 @@ function addMob(id, kind, v) {
   const o = kind === 3 ? makeZombie(v) : kind <= 2 ? makeCow(kind, v) : kind === 5 ? makeChicken(v) : kind === 8 ? makeGhost()
     : kind === 9 ? makeHuman(0xf0ece0, 0xe8e4d8, 0xd8d4c8, 0x1a1a1a, (h, b) => { part(h, new THREE.BoxGeometry(.24, .05, .05), GM.black, 0, -.14, .31); for (let i = 0; i < 3; i++) part(b, new THREE.BoxGeometry(.5, .04, .05), GM.gray, 0, .65 + i * .14, .33); })
     : kind === 10 ? makeHuman(0x6a9a5a, 0x5a3a5a, 0x2a2a3a, 0xff2a00, (h, b) => { for (const x of [-.2, .2]) part(h, new THREE.ConeGeometry(.07, .3, 5), GM.gray, x, .3, 0); part(h, new THREE.BoxGeometry(.3, .06, .05), GM.black, 0, -.15, .31); })
-    : kind === 19 ? (() => { const o = makeHuman(0x8a5a3a, 0x8a5a3a, 0x7a4a2a, 0x2a1240, (h, b) => { part(h, new THREE.SphereGeometry(.22, 8, 6), lam(0xe8c8a0), 0, -.05, .2).scale.z = .6; for (const x of [-.36, .36]) part(h, new THREE.SphereGeometry(.12, 6, 5), lam(0xe8c8a0), x, .05, 0); const t = part(b, new THREE.TorusGeometry(.3, .04, 5, 12, Math.PI * 1.3), lam(0x7a4a2a), 0, .6, -.4); t.rotation.y = Math.PI / 2; }); o.g.scale.setScalar(.65); o.bubbleY = 1.8; return o; })()
+    : kind === 19 ? (() => { const o = makeHuman(0x8a5a3a, 0x8a5a3a, 0x7a4a2a, 0x2a1240, (h, b) => { part(h, new THREE.SphereGeometry(.22, 8, 6), lam(0xe8c8a0), 0, -.05, .2).scale.z = .6; for (const x of [-.36, .36]) part(h, new THREE.SphereGeometry(.12, 6, 5), lam(0xe8c8a0), x, .05, 0); const t = part(b, new THREE.TorusGeometry(.3, .04, 5, 12, Math.PI * 1.3), lam(0x7a4a2a), 0, .6, -.4); t.rotation.y = Math.PI / 2; }); o.legs.forEach(l => o.body.remove(l)); for (const q of o.body.children) q.position.y += .16; o.paw = [-.17, .17].map(x => Paws.leg(o.body, { x, z: 0, hip: .62, w: .15, fh: .07, tw: 1.25, th: 1.3, m: lam(0x7a4a2a), foot: 'paw' })); o.legs = o.paw.map(l => l.pv); o.g.scale.setScalar(.65); o.bubbleY = 1.8; return o; })()
     : kind === 23 ? makeBird(v)
     : kind === 33 || kind === 34 ? makeSeaMob(kind)
     : VEH[kind] ? (kind >= 35 ? makeCraft(kind, v) : makeVehicle(kind, v))
@@ -4029,6 +4024,7 @@ function addMob(id, kind, v) {
     : makeBeast(kind, v);
   if (kind === 10) o.g.scale.setScalar(2.6); if (kind === 32) o.g.scale.setScalar(2.4);
   if (baby) { o.g.scale.multiplyScalar(.55); o.bubbleY = (o.bubbleY || 2) * .7; }
+  Paws.finish(o, 'p' + kind + ':' + v);
   if (!VEH[kind] && kind !== 40 && kind !== 8) squash(o, 'm' + kind + ':' + v + ':' + (baby ? 1 : 0));
   Object.assign(o, { baby, id, kind, v, st: 0, rider: 0, target: null, phase: Math.random() * 6, flash: 0, rear: 0, atkT: 0, hpBar: null, bubble: null, bubbleT: 0 });
   o.g.traverse(q => { if (q.isMesh) q.receiveShadow = true; });
@@ -4078,14 +4074,19 @@ function bossHud() {
 function mobHp(o) { const k = o.g.scale.x || 1; if (o.owner && !o.veh) return petHp(o); if (isBoss(o)) setHpBar(o, o.hpN / o.hpM, o.hpN + ' / ' + o.hpM, 2.6 / k, .4 / k, (o.bubbleY || 2) + .35 / k); else if (o.hpN < o.hpM) setHpBar(o, o.hpN / o.hpM); }
 // питомец: полоска над именем; у чужого — только когда ему досталось
 function petHp(o) { const k = o.g.scale.x || 1, full = o.hpN >= o.hpM; if (full && o.owner !== myId) { if (o.hpBar) { o.g.remove(o.hpBar); dropSprite(o.hpBar); o.hpBar = null; } return; } setHpBar(o, o.hpN / o.hpM, o.hpN > 0 ? '♥ ' + o.hpN : '💫', 1.05 / k, .185 / k, o.tag ? o.tag.position.y + (o.tag.userData.b[1] / 2 + .14) / 1 : (o.bubbleY || 2) + .3); petHud(); }
-function animMob(o, dt, now) { if (o.hold > now && !o.veh) return; const G = o.gr; if (G && G.on) { G.on = 0; o.body.position.y -= G.y; for (let i = 0; i < G.L.length; i++) o.legs[i].position.y -= G.L[i].d; } animMob0(o, dt, now); if (!o.veh) { mobGround(o, dt); mobFx(o, dt, now); } }
+function animMob(o, dt, now) { if (o.hold > now && !o.veh) return; const G = o.gr; if (G && G.on) { G.on = 0; o.body.position.y -= G.y; for (let i = 0; i < G.L.length; i++) o.legs[i].position.y -= G.L[i].d; } animMob0(o, dt, now); if (!o.veh) { mobGround(o, dt, now); mobFx(o, dt, now); } }
 // звери наклоняются по склону, у двуногих каждая ступня ищет свою землю
 const CABIN = new Set([26, 28, 29, 30, 31, 37, 38]);
-function mobGround(o, dt) {
+const PAWE = { wall: (x, z, y) => { if (y > -20) for (const o of blockObsNear(x, z)) if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && o.bot < y + .25 && o.top > y + .1) return true; return false; }, h: (x, z, y, m) => groundAt(x, z, y, m), wet: p => { const l = p.y > -20 ? W.waterLevel(p.x, p.z) : null; return l !== null && p.y < l - .1 && l - p.y < W.waterDepth(p.x, p.z) - .15 ? l - p.y : 0; } };
+function mobGround(o, dt, now) {
   if (o.kind === 8 || o.kind === 23 || o.kind === 33 || o.kind === 34 || !o.legs || o.legs.length < 2) return; const p = o.g.position, r = o.g.rotation; if (r.order !== 'YXZ') r.reorder('YXZ');
   const four = o.legs.length > 3 && o.legs[2] !== o.legs[0], G = o.gr || (o.gr = { on: 0, n: 0, y: 0, a: 0, b: 0, ta: 0, tb: 0, L: four ? [] : [{ d: 0, t: 0 }, { d: 0, t: 0 }] }), d = camera.position.distanceToSquared(p);
+  if (o.paw) { // звери с коленями: каждая лапа стоит на своей земле
+    if (!o.inCar && W && !o.fly && d < (o.pawNear ? 1024 : 784)) { G.on = 0; G.a = G.b = 0; if (o.danceT > 0 || o.lieP > .01 || o.spinT > 0) { Paws.loose(o); r.x = r.z = 0; } else Paws.step(o, dt, now, PAWE); return; }
+    Paws.far(o);
+  }
   if (o.inCar && !o.waddle && !o.hop) { // в машине звери ложатся, подобрав лапы, а двуногие садятся
-    const h = Math.max(0, o.legs[0].position.y); o.legs.forEach((l, i) => { l.rotation.x = four ? -1.38 : -1.45; }); if (!four && o.arms) o.arms.forEach(q => { q.rotation.x = -.5; }); G.y = -h * (four ? .74 : .72);
+    const h = Math.max(0, o.legs[0].position.y) * (o.paw ? .83 : 1); o.legs.forEach((l, i) => { l.rotation.x = four ? -1.38 : -1.45; }); if (!four && o.arms) o.arms.forEach(q => { q.rotation.x = -.5; }); G.y = -h * (four ? .74 : .72);
     if (four && CABIN.has(mobs.get(o.inCar)?.kind ?? o.testCar)) { const zb = Math.abs(o.legs[0].position.z) || .3, th = Math.asin(clamp(.35 * h / zb, .2, .7)); o.body.rotation.x = -th; o.legs.forEach(l => { l.rotation.x = l.position.z > 0 ? th : -1.25; }); o.head.rotation.x += (th * .8 - o.head.rotation.x) * .3; G.y = .3 * h - (h * Math.cos(th) - zb * Math.sin(th)); } // в кабине сидят, как собаки: голова выше дверей
     o.body.position.y = G.y; for (const l of G.L) l.d = l.h = l.t = 0; G.on = 1; return;
   }

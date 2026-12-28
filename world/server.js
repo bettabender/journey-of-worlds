@@ -148,6 +148,7 @@ const FILES = {
   '/looks.js': 'public/looks.js',
   '/craft.js': 'public/craft.js',
   '/rig.js': 'public/rig.js',
+  '/paws.js': 'public/paws.js',
   '/epic.js': 'public/epic.js',
   '/tale.js': 'public/tale.js',
   '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js', '/skills.js': 'public/skills.js', '/pets.js': 'public/pets.js', '/places.js': 'public/places.js', '/trade.js': 'public/trade.js', '/lore.js': 'public/lore.js',
