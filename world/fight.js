@@ -102,7 +102,7 @@ module.exports = (Room, D) => {
     m.hp -= Math.max(1, Math.round(dmg * (m.low ? .55 : .8))); m.hurtT = now; const p = this.byId(m.owner);
     this.broadcast({ t: 'mhit', id: m.id, hp: Math.max(0, m.hp) / m.hp0 });
     if (m.hp <= 0) {
-      m.hp = 0; m.ko = now + 60000; m.gtg = 0; this.broadcast({ t: 'x', k: 'pko', id: m.id, s: 60 }); if (p) this.toast(p, `${m.name} без сил! Подойди и покорми — сразу встанет. Иначе отлежится за минуту`); return;
+      const S = this.sk(p, 27) ? 20 : 60; m.hp = 0; m.ko = now + S * 1000; m.gtg = 0; this.broadcast({ t: 'x', k: 'pko', id: m.id, s: S }); if (p) this.toast(p, `${m.name} без сил! Подойди и покорми — сразу встанет. Иначе отлежится за ${S === 20 ? '20 секунд' : 'минуту'}`); return;
     }
     if (!m.low && m.hp < m.hp0 * .3) { m.low = 1; m.gtg = 0; if (p && now - (m.lowT || 0) > 15000) { m.lowT = now; this.toast(p, `${m.name} ранен и прячется за тебя. Покорми его`); } }
   };

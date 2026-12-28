@@ -12,7 +12,7 @@ module.exports = (Room, D) => {
   R.add = function (ws, me) { const a = A(me); for (const n of Object.keys(a.own)) if (!(+n >= 0 && +n < N)) delete a.own[n]; a.on = a.on.filter(n => a.own[n] !== undefined); calc(me); o.add.call(this, ws, me); this.armSend(me, 1); };
 
   // ---------- урон и износ ----------
-  const wearOne = (room, p, n, v) => { const a = A(p), was = a.own[n]; if (!(was > 0)) return; a.own[n] = Math.max(0, was - v); markProf(); p.armDirty = 1; if (!a.own[n]) { calc(p); room.sendTo(p, { t: 'x', k: 'abrk', n }); show(room, p); } };
+  const wearOne = (room, p, n, v) => { const a = A(p), was = a.own[n]; if (!(was > 0)) return; if (room.sk(p, 19) && Math.random() < .3) return; a.own[n] = Math.max(0, was - v); markProf(); p.armDirty = 1; if (!a.own[n]) { calc(p); room.sendTo(p, { t: 'x', k: 'abrk', n }); show(room, p); } };
   const RAWD = new Set(['hunger', 'climate', 'lava', 'storm']);
   R.armCut = function (p, dmg, why, dx, dz) {
     if (!p.prof || p.game) return dmg; const s = p.armSet; if (why === 'lava' && s === 6) return 0; if (RAWD.has(why)) return dmg;
@@ -77,6 +77,6 @@ module.exports = (Room, D) => {
     if (a === 'ae') { if (P.own[n] === undefined || !cool('e', 250)) return; if (P.on.includes(n)) P.on = P.on.filter(q => q !== n); else on(n); markProf(); this.armSend(me); show(this, me); return; }
     if (busy || me.sleep || me.riding) return; const s = S[n / 6 | 0], near = s.st ? this.nearForge(me) : this.nearLoom(me);
     if (a === 'ac') { if (P.own[n] !== undefined || !cool('c', 500)) return; if (lvlOf(me.prof.xp) < s.lv) return; if (!near) return this.sendTo(me, { t: 'x', k: 'anear', st: s.st }); if (this.lack(me, COST[n])) return; this.pay(me, COST[n]); P.own[n] = AR.durOf(n); on(n); markProf(); this.addXp(me, 10 + s.t * 10); this.broadcast({ t: 'anim', id: me.id, e: s.st ? 68 : 69 }); this.sendTo(me, { t: 'x', k: 'amk', n }); this.armSend(me); show(this, me); return; }
-    if (a === 'ar') { const d = P.own[n]; if (d === undefined || !cool('r', 350)) return; if (d >= AR.durOf(n) * .98) return; if (!near) return this.sendTo(me, { t: 'x', k: 'anear', st: s.st }); const c = AR.fixCost(n, d); if (this.lack(me, c)) return; this.pay(me, c); P.own[n] = AR.durOf(n); markProf(); this.broadcast({ t: 'anim', id: me.id, e: s.st ? 68 : 69 }); if (this.xTrack) this.xTrack(me, 'repair'); this.sendTo(me, { t: 'x', k: 'afix', n }); this.armSend(me); show(this, me); }
+    if (a === 'ar') { const d = P.own[n]; if (d === undefined || !cool('r', 350)) return; if (d >= AR.durOf(n) * .98) return; if (!near) return this.sendTo(me, { t: 'x', k: 'anear', st: s.st }); const c = AR.fixCost(n, d, this.skFix(me)); if (this.lack(me, c)) return; this.pay(me, c); P.own[n] = AR.durOf(n); markProf(); this.broadcast({ t: 'anim', id: me.id, e: s.st ? 68 : 69 }); if (this.xTrack) this.xTrack(me, 'repair'); this.sendTo(me, { t: 'x', k: 'afix', n }); this.armSend(me); show(this, me); }
   };
 };

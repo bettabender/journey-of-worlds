@@ -149,7 +149,7 @@ const FILES = {
   '/rig.js': 'public/rig.js',
   '/epic.js': 'public/epic.js',
   '/tale.js': 'public/tale.js',
-  '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js',
+  '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js', '/skills.js': 'public/skills.js',
   '/studio.js': 'public/studio.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
@@ -731,7 +731,7 @@ class Room {
           if (d < 1.7 && now > (m.bite || 0)) {
             m.bite = now + 900; this.broadcast({ t: 'matk', id: m.id });
             if (Math.random() < .35) this.broadcast({ t: 'say', m: m.id, text: m.kind === 22 ? 'Р-р-гав!' : m.kind === 21 ? 'Ш-ш-ш!' : voice(m.kind) });
-            this.damageMob(foe, Math.round((PDMG[m.kind] || 6) * (1 + .07 * ((m.lvl || 1) - 1))), own, dx / d, dz / d); if (!this.mobs.has(foe.id)) m.gtg = 0; else this.petBit(m, foe, now);
+            this.damageMob(foe, Math.round((PDMG[m.kind] || 6) * (1 + .07 * ((m.lvl || 1) - 1)) * this.petMul(m)), own, dx / d, dz / d); if (!this.mobs.has(foe.id)) m.gtg = 0; else this.petBit(m, foe, now);
           }
         } else if (m.stay) {
           const dx = m.stay.x - m.x, dz = m.stay.z - m.z, d = Math.hypot(dx, dz);
@@ -1145,7 +1145,7 @@ class Room {
               if (V.fuel && mob.fuel > 0 && d > 0) {
                 const before = this.fuelPercent(mob);
                 // За реально пройденное расстояние. 100 единиц на 20 км, нитро расходует в 2,5 раза больше.
-                mob.fuel = Math.max(0, mob.fuel - d * (boost ? .0125 : .005));
+                mob.fuel = Math.max(0, mob.fuel - d * (boost ? .0125 : .005) * (me.skF || 1));
                 const f = this.fuelPercent(mob);
                 if (f !== before) this.sendTo(me, { t: 'fuel', id: mob.id, f });
                 if (!mob.fuel) this.toast(me, 'Бензин кончился! Заправь канистрой или на бензоколонке');
@@ -1371,7 +1371,7 @@ class Room {
         for (const d of [1, 1.6, 2.6, 3.6, 4.6]) {
           const x = me.x + fx * d, z = me.z + fz * d;
           if (W.fishable(x, z)) {
-            const fast = (me.hand === 'rod' ? .55 : 1) * (me.role === 9 ? .6 : 1);
+            const fast = (me.hand === 'rod' ? .55 : 1) * (me.role === 9 ? .6 : 1) * (1 - this.skLv(me, 7) * .015);
             me.fish = { until: now + (2500 + Math.random() * 4500) * fast, x, z, sx: me.x, sz: me.z, good: me.hand === 'rod' || me.role === 9 };
             this.broadcast({ t: 'fishing', id: me.id, on: 1, x, z });
             return;
@@ -1401,7 +1401,7 @@ class Room {
         const gx = int(m.x, -40000, 40000), gy = int(m.y, -10, 100), gz = int(m.z, -40000, 40000), k = int(m.k, 0, BLOCKS.length - 1);
         if (gx === null || gy === null || gz === null || k === null || locked || !cool('place', 110)) return;
         const cx = (gx + .5) * BS, cz = (gz + .5) * BS, cy = gy * BS;
-        if (Math.hypot(cx - me.x, cz - me.z) > 9 || Math.abs(cy - me.y) > 9) return;
+        if (Math.hypot(cx - me.x, cz - me.z) > (me.skR || 9) || Math.abs(cy - me.y) > (me.skR || 9)) return;
         const old = this.blocks.get(this.bkey(gx, gy, gz)); if (old && !(k === 55 && old.k === 55)) return;
         if (!this.canEdit(me, cx, cz)) return this.toast(me, 'Это чужой участок с замком — строить нельзя');
         // приборы вешаются на стены, гирлянда — сразу на несколько стен одной клетки
@@ -1445,6 +1445,7 @@ class Room {
         for (const [r, v] of Object.entries(BLOCKS[k].cost)) cost[r] = me.role === 6 ? Math.ceil(v / 2) : v;
         for (const [r, v] of Object.entries(cost)) if ((r === 'gems' ? me.gems : me.inv[r] | 0) < v)
           return this.toast(me, `Не хватает: ${r === 'gems' ? 'кристаллы' : ITEM_NAMES[r]} (нужно ${v}). Руби деревья и копай камни`);
+        if (!cost.gems && k !== 19 && this.skFree(me)) for (const r in cost) delete cost[r]; // бережливый строитель: блок даром, но и при разборке ничего не вернёт
         for (const [r, v] of Object.entries(cost)) r === 'gems' ? this.setGems(me, me.gems - v) : this.addItem(me, r, -v);
         const b = { k, o: me.uid, paid: cost, c: k === 10 ? (int(m.c, 0, 7) || 0) : k === 55 || EL.ATT.has(k) ? ac : ROT.has(k) ? (int(m.c, 0, 3) || 0) : 0, txt: k === 19 ? me.name : '', fr: [] }; if (k === 19) { let r = PLOT; while (r > PLOT_MIN && !this.plotRoom({ ...b, x: gx, z: gz }, r)) r--; b.s = { r, b: 1, d: 0, on: me.name }; } this.setBlock(gx, gy, gz, b);
         if (foot) { const fb = { k: 36, o: me.uid, paid: {}, c: b.c, txt: '', fr: [] }; this.setBlock(foot[0], gy, foot[1], fb); this.broadcast({ t: 'blk', b: this.bpub(fb) }); }
@@ -1456,7 +1457,7 @@ class Room {
         const gx = int(m.x, -40000, 40000), gy = int(m.y, -10, 100), gz = int(m.z, -40000, 40000);
         if (gx === null || gy === null || gz === null || !cool('place', 110)) return;
         const b = this.blocks.get(this.bkey(gx, gy, gz));
-        if (!b || Math.hypot((gx + .5) * BS - me.x, (gz + .5) * BS - me.z) > 9) return;
+        if (!b || Math.hypot((gx + .5) * BS - me.x, (gz + .5) * BS - me.z) > (me.skR || 9)) return;
         if (Math.hypot((gx + .5) * BS, (gz + .5) * BS) < 7.5 && b.o !== me.uid) return;
         if (b.o !== me.uid && (b.k === 19 || !this.canEdit(me, (gx + .5) * BS, (gz + .5) * BS))) return this.toast(me, 'Это чужой участок с замком');
         this.setBlock(gx, gy, gz, null); this.elDump(me, b); if (cool('bldA', 400)) this.broadcast({ t: 'anim', id: me.id, e: 70 });
@@ -2121,7 +2122,7 @@ class Room {
           break;
         }
         if (c.g < 1) return toast(`Ещё не созрело: ${Math.round(c.g * 100)}%`);
-        const it = ['carrot', 'wheat', 'pumpkin'][c.k], n = (c.k === 2 ? 1 : 2) * (me.role === 4 || me.role === 13 ? 2 : 1);
+        const it = ['carrot', 'wheat', 'pumpkin'][c.k], n = (c.k === 2 ? 1 : 2) * (me.role === 4 || me.role === 13 ? 2 : 1) + (this.sk(me, 12) ? 1 : 0) + this.skMore(me, 3);
         this.crops.delete(c.id); this.blocksDirty = true; this.broadcast({ t: 'crop-', id: c.id });
         this.addItem(me, it, n); this.addItem(me, 'seeds', 1 + (Math.random() < .5 ? 1 : 0)); anim(66); toast(`+${n} ${ITEM_NAMES[it]}, +семена`);
         break;
@@ -2201,17 +2202,17 @@ class Room {
         const PK = (LD.PICK[me.hand] || [0])[0], AX = isAxe(me.hand);
         const key = a + cx + ',' + cz + ',' + (m.i | 0); let u = this.uses.get(key);
         if (!u || now - u.t > 180000) u = { n: 0, t: now };
-        if (a === 'chop' && o.k !== 5 && u.n + 1 >= (AX ? LD.AXE[me.hand] : me.role === 6 ? 4 : 5)) { // дерево падает
+        if (a === 'chop' && o.k !== 5 && u.n + 1 >= Math.max(1, (AX ? LD.AXE[me.hand] : me.role === 6 ? 4 : 5) - (this.sk(me, 2) ? 1 : 0))) { // дерево падает
           this.uses.delete(key); const tk = cx + ',' + cz + ',' + (m.i | 0); this.felled.set(tk, now + 300000); W.felled.add(tk);
-          const dx = o.x - me.x, dz = o.z - me.z, d = Math.hypot(dx, dz) || 1, n = (3 + Math.floor(Math.random() * 3) + (AX ? 2 : 0) + (me.hand === 'staxe' || me.hand === 'taxe' ? 2 : 0)) * (me.hand === 'xaxe' ? 2 : 1) + (me.armSet === 1 ? 3 : 0);
+          const dx = o.x - me.x, dz = o.z - me.z, d = Math.hypot(dx, dz) || 1, n = (3 + Math.floor(Math.random() * 3) + (AX ? 2 : 0) + (me.hand === 'staxe' || me.hand === 'taxe' ? 2 : 0)) * (me.hand === 'xaxe' ? 2 : 1) + (me.armSet === 1 ? 3 : 0) + (this.sk(me, 2) ? 2 : 0) + this.skMore(me, 0);
           this.addItem(me, 'wood', n); anim(60); toast(`Дерево падает! +${n} дерева`); if (AX) this.wear(me);
           this.broadcast({ t: 'fell', cx, cz, i: m.i | 0, dx: dx / d, dz: dz / d, by: me.id }); this.blocksDirty = true;
           if (Math.random() < .3) { this.addItem(me, 'seeds', 1); }
           break;
         }
-        if (a === 'mine' && u.n + 1 >= (PK >= 5 ? 1 : PK >= 3 ? 2 : PK || me.role === 10 ? 3 : 5)) { // камень рассыпается
+        if (a === 'mine' && u.n + 1 >= Math.max(1, (PK >= 5 ? 1 : PK >= 3 ? 2 : PK || me.role === 10 ? 3 : 5) - (this.sk(me, 3) ? 1 : 0))) { // камень рассыпается
           this.uses.delete(key); this.felled.set(o.key, now + 360000); W.felled.add(o.key);
-          const n = 3 + Math.floor(Math.random() * 3) + (PK ? 2 : 0); this.addItem(me, 'stone', n); anim(61); toast(`Камень раскололся! +${n} камня`); if (PK) this.wear(me);
+          const n = 3 + Math.floor(Math.random() * 3) + (PK ? 2 : 0) + this.skMore(me, 0); this.addItem(me, 'stone', n); anim(61); toast(`Камень раскололся! +${n} камня`); if (PK) this.wear(me);
           const hi = o.y > 6, x = Math.random() < (hi ? .8 : .5) && this.landOre(o.x, o.z, Math.max(1, PK)); if (x) { this.addItem(me, x, hi ? 2 : 1); toast(`+${hi ? 2 : 1} ${ITEM_NAMES[x]}`); }
           this.broadcast({ t: 'crumble', cx, cz, i: o.i, by: me.id }); this.blocksDirty = true;
           break;
@@ -2436,7 +2437,7 @@ class Room {
         if (!cool('gemhit', 550)) return;
         anim(61); if (pw) this.wear(me);
         if (rich) { // кристаллы и золотая жила — за несколько ударов
-          const h = (this.oreHp.get(key) ?? VEIN_HP) - pw - (me.role === 10 ? 1 : 0);
+          const h = (this.oreHp.get(key) ?? VEIN_HP) - pw - (me.role === 10 ? 1 : 0) - (this.sk(me, 3) ? 1 : 0);
           if (h > 0) { this.oreHp.set(key, h); return this.broadcast({ t: 'orehit', id: m.id, i: n.i, x: r2(n.x), y: r2(me.y), z: r2(n.z) }); }
           this.oreHp.delete(key);
         }
@@ -2804,7 +2805,7 @@ class Room {
     for (const p of this.players.values()) {
       let changed = false;
       p.foodAcc++;
-      if (p.foodAcc >= (p.armSet === 3 ? 54 : 27)) { p.foodAcc = 0; if (p.food > 0) { p.food--; changed = true; } }
+      if (p.foodAcc >= (p.armSet === 3 ? 54 : 27) * (p.skH || 1)) { p.foodAcc = 0; if (p.food > 0) { p.food--; changed = true; } }
       if (p.food <= 0 && now % 2000 < 1000) { this.hurt(p, 1, 0, 0, 'hunger', 0); continue; }
       if (p.food > 60 && p.hp < 100 && now - (p.hurtT || 0) > 4000) { p.hp = Math.min(100, p.hp + 1); changed = true; }
       const lv = W.lavaAt(p.x, p.z);
@@ -2899,7 +2900,7 @@ class Room {
       }
       if (p.jailUntil && p.jailUntil <= now) this.unjail(p, 'time');
       if (p.fish && !p.fish.bite && now > p.fish.until) { // клюёт! есть секунда-полторы, чтобы подсечь
-        p.fish.bite = 1; p.fish.biteEnd = now + (p.fish.good ? 1900 : 1300);
+        p.fish.bite = 1; p.fish.biteEnd = now + (p.fish.good ? 1900 : 1300) * (this.sk(p, 28) ? 1.5 : 1);
         this.broadcast({ t: 'bite', id: p.id });
       } else if (p.fish && p.fish.bite && now > p.fish.biteEnd + 150) {
         p.fish = null; this.broadcast({ t: 'fishing', id: p.id, on: 0 }); this.broadcast({ t: 'catch', id: p.id, kind: -1 });
@@ -3191,6 +3192,7 @@ require('./fight')(Room, { HOST, BOSS, AHP, r2, isVeh, wrap, markProf: () => { p
 require('./epic')(Room, { r2, markProf: () => { profDirty = true; } });
 require('./lands')(Room, { LD, BS, TOOLS, DUR, ITEMS, ITEM_NAMES, rng, int, markProf: () => { profDirty = true; } });
 require('./armor')(Room, { LD, AR: require('./public/armor.js'), BS, BLOCKS, VEH, HOST, r2, int, lvlOf, markProf: () => { profDirty = true; } });
+require('./skills')(Room, { SK: require('./public/skills.js'), LD, WEAPON, HOST, BOSS, isVeh, r2, int, lvlOf, markProf: () => { profDirty = true; } });
 require('./tale')(Room, { S: storyD, BS, r2, int, rng, mobHits, markProf: () => { profDirty = true; } });
 const atelier = require('./atelier')(Room, { ACC, SKIN_PRICE, accounts, profiles, outfit, lvlOf, rooms: () => rooms, int, clean, hasBad, readJSON, writeJSON, markProf: () => { profDirty = true; }, dataPath: f => path.join(DATA, f) });
 function getRoom(seed) {

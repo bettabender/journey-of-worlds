@@ -36,7 +36,7 @@
   // надетое: on — номера частей, own — {номер: прочность}. Сломанная часть не защищает
   const live = (on, own) => on.filter(n => own[n] > 0), defAll = (on, own) => live(on, own).reduce((s, n) => s + defOf(n), 0), ptsAll = (on, own, h) => live(on, own).reduce((s, n) => s + ptsOf(n, h), 0);
   const setOf = (on, own) => { const l = live(on, own); if (l.length < 6) return -1; const s = l[0] / 6 | 0; return l.every(n => (n / 6 | 0) === s) ? s : -1; };
-  const fixCost = (n, d) => LD.repairCost(COST[n], 1 - d / durOf(n));
+  const fixCost = (n, d, k = 1) => LD.repairCost(COST[n], (1 - d / durOf(n)) * k);
 
   // ---------- то, что видит игрок ----------
   function Armor(env) {
@@ -154,7 +154,7 @@
       const t = E('button', 'ghost', hide ? 'Показать доспехи на герое' : 'Спрятать доспехи под обликом', () => xnet('ah')); box.append(t);
       const L = Object.keys(own).map(Number).filter(n => slot < 0 || n % 6 === slot).sort((a, b) => on.includes(b) - on.includes(a) || defOf(b) - defOf(a) || a - b);
       if (!L.length) box.append(E('p', 'xhint', 'Пока пусто. Открой «Сделать»: первые комплекты шьют изо льна или смолы на ткацком станке в любом городе'));
-      for (const n of L) { const w = on.includes(n), d = own[n], mx = durOf(n), st = S[n / 6 | 0].st, c = fixCost(n, d), bad = d < mx * .98, r = xRow('', nm(n), '🛡️ ' + (defOf(n) * 100).toFixed(1).replace('.0', '') + '%  ' + Object.keys(S[n / 6 | 0].cl).map(h => HAZ_IC[h] + ' ' + pt(ptsOf(n, h))).join('  ') + ' · ' + tr('Прочность') + ' ' + Math.round(d / mx * 100) + '%', E('button', w ? 'ghost' : 'primary', w ? 'Снять' : 'Надеть', () => xnet('ae', { n }))); pic(r.children[0], 'arm:' + n); r.classList.toggle('done', w); if (bad) { r.children[1].append(env.costEl(c)); const f = E('button', enough(c) && F[st] ? 'primary' : 'ghost', 'Починить', () => xnet('ar', { n })); f.disabled = !F[st]; f.title = F[st] ? '' : tr(st ? 'Чинят в кузнице' : 'Чинят на ткацком станке'); r.append(f); } box.append(r); }
+      for (const n of L) { const w = on.includes(n), d = own[n], mx = durOf(n), st = S[n / 6 | 0].st, c = fixCost(n, d, env.fixMul()), bad = d < mx * .98, r = xRow('', nm(n), '🛡️ ' + (defOf(n) * 100).toFixed(1).replace('.0', '') + '%  ' + Object.keys(S[n / 6 | 0].cl).map(h => HAZ_IC[h] + ' ' + pt(ptsOf(n, h))).join('  ') + ' · ' + tr('Прочность') + ' ' + Math.round(d / mx * 100) + '%', E('button', w ? 'ghost' : 'primary', w ? 'Снять' : 'Надеть', () => xnet('ae', { n }))); pic(r.children[0], 'arm:' + n); r.classList.toggle('done', w); if (bad) { r.children[1].append(env.costEl(c)); const f = E('button', enough(c) && F[st] ? 'primary' : 'ghost', 'Починить', () => xnet('ar', { n })); f.disabled = !F[st]; f.title = F[st] ? '' : tr(st ? 'Чинят в кузнице' : 'Чинят на ткацком станке'); r.append(f); } box.append(r); }
       if (L.some(n => own[n] < durOf(n) * .98) && !(F[0] && F[1])) box.append(E('p', 'xhint', 'Тканевое и кожаное чинят на ткацком станке, металлическое — в кузнице'));
     }
     function make(box, F) {

@@ -683,6 +683,11 @@ body.tch #gHud{top:8px;font-size:14px;white-space:nowrap}@media (max-width:560px
 .modal .xhint.aok{color:#a8f0d0}
 #climHud{position:absolute;left:0;bottom:calc(100% + 8px);pointer-events:auto;display:flex;align-items:center;gap:7px;width:auto;height:auto;padding:5px 10px;border:0;border-radius:16px;background:rgba(16,34,42,.84);color:#fff;font-size:13px}#climHud[hidden]{display:none}#climHud i{font-style:normal;font-size:16px}#climHud b{font-weight:600;white-space:nowrap}#climHud span{width:84px;height:7px;border-radius:5px;background:#0b1a20;overflow:hidden}#climHud u{display:block;height:100%;background:#ff9a3a;transition:width .9s linear}#climHud.h1 u{background:#7ad4ff}#climHud.h2 u{background:#a6d838}#climHud.h3 u{background:#a07aff}#climHud.bad{animation:climBad 1.2s infinite}@keyframes climBad{50%{background:rgba(130,30,26,.92)}}
 #climFx{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity 1s;box-shadow:inset 0 0 130px 30px #ff7a2a}#climFx.h1{box-shadow:inset 0 0 130px 34px #bfeaff}#climFx.h2{box-shadow:inset 0 0 130px 30px #86b81e}#climFx.h3{box-shadow:inset 0 0 170px 60px #0a0418}
+.modal .skpts{display:flex;align-items:center;gap:10px;color:#cfe6ea;font-size:13px;line-height:1.3}.modal .skpts b{flex:none;font-size:22px;color:#ffe6a0;white-space:nowrap}.modal .skpts span{flex:1;text-align:left}
+.modal .skgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.modal .skgrid button{min-width:0;height:auto;padding:7px 8px;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:3px;text-align:left;background:#21414e;color:#e1f8fb;border:1px solid #47646f;border-left:5px solid;border-radius:8px}.modal .skgrid b{font-size:13px;line-height:1.15;overflow-wrap:anywhere}.modal .skgrid small{font-size:11px;color:#bfdbe0}.modal .skgrid button[aria-pressed=true]{background:#35606f;box-shadow:0 0 0 1px var(--sun)}.skbar{display:block;height:4px;border-radius:4px;background:#0d2229;overflow:hidden}.skbar u{display:block;height:100%}.modal .skh{margin:4px 0 0;font-size:17px;color:#ffe6a0}.xrow.sklow{opacity:.62}
+#skHud{position:absolute;right:0;bottom:calc(100% + 8px);display:flex;gap:7px;pointer-events:auto}#skHud[hidden],#skHud button[hidden]{display:none!important}#skHud button{position:relative;width:42px;height:42px;padding:0;border:2px solid #7fd8e6;border-radius:50%;background:#143340e6;color:#fff;overflow:hidden;box-shadow:none}#skHud i{font-style:normal;font-size:19px;line-height:38px}#skHud u{position:absolute;left:0;right:0;bottom:0;height:0;background:#0009}#skHud b{position:absolute;right:0;left:0;bottom:0;font-size:9px;line-height:11px;background:#0008;text-align:center}#skHud .wait{border-color:#4a6a74}
+body.tch #touchBtns #skHud{right:calc(100% + 10px);bottom:40px;flex-direction:column}body.tch #touchBtns #skHud button{width:46px;height:46px;font-size:18px;display:block}body.tch #skHud b{display:none}
+@media(max-width:560px){.modal .skgrid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:480px){.modal .aslots{grid-template-columns:repeat(3,1fr)}.modal .asets{grid-template-columns:repeat(2,1fr)}}
 .xrow>i[data-icon]{width:44px;height:44px;flex:none}.xrow>i canvas{width:44px;height:44px}
 .xrow.done{border-color:#4fae8f}.xrow.done small{color:#7be0b8}
@@ -1191,7 +1196,7 @@ body.tch #emoList kbd{display:none}
 <div id="talkModal" class="modal" hidden><div class="card"><i id="talkIc" aria-hidden="true"></i><div><h2 id="talkWho"></h2><div id="talkText"></div><div id="talkBtns"></div></div></div></div>
 <div id="xModal" class="modal" hidden><div class="card wide">
   <div class="caseHead"><h2 id="xTitle">Задания и клан</h2><button class="ghost close" type="button" aria-label="Закрыть">×</button></div>
-  <div class="caseFilters"><div class="caseTabs" id="xTabs"><button type="button" value="day">Сегодня</button><button type="button" value="games">Игры</button><button type="button" value="ach">Достижения</button><button type="button" value="top">Лучшие</button><button type="button" value="tw">Город</button><button type="button" value="clan">Клан</button></div></div>
+  <div class="caseFilters"><div class="caseTabs" id="xTabs"><button type="button" value="day">Сегодня</button><button type="button" value="sk">Умения</button><button type="button" value="games">Игры</button><button type="button" value="ach">Достижения</button><button type="button" value="top">Лучшие</button><button type="button" value="tw">Город</button><button type="button" value="clan">Клан</button></div></div>
   <div id="xBody"></div>
 </div></div>
 <div id="shopModal" class="modal" hidden><div class="card wide">
@@ -1302,6 +1307,7 @@ body.tch #emoList kbd{display:none}
 <script src="/three.min.js"></script>
 <script src="/lands.js"></script>
 <script src="/armor.js"></script>
+<script src="/skills.js"></script>
 <script src="/shared.js"></script>
 <script src="/map.js"></script>
 <script src="/trees.js"></script>
