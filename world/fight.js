@@ -128,7 +128,7 @@ module.exports = (Room, D) => {
     }
     if (m && m.t === 'act' && (m.a === 'phelp' || m.a === 'pfree')) {
       const q = this.mobs.get(m.id | 0); if (!q || !q.owner || isVeh(q.kind) || hyp(q.x - me.x, q.z - me.z) > 4) return;
-      if (m.a === 'pfree') { if (q.owner !== me.id) return; this.toast(me, `${q.name} теперь на воле. Спасибо за дружбу!`); q.owner = 0; q.name = ''; q.fed = {}; q.stay = null; q.hp0 = 0; q.ko = 0; q.hunt = 0; q.follow = 0; this.broadcast({ t: 'say', m: q.id, text: '♥' }); this.tKeep(me); return; }
+      if (m.a === 'pfree') { if (q.owner !== me.id) return; this.toast(me, `${q.name} теперь на воле. Спасибо за дружбу!`); q.owner = 0; q.md = null; q.name = ''; q.fed = {}; q.stay = null; q.hp0 = 0; q.ko = 0; q.hunt = 0; q.follow = 0; this.broadcast({ t: 'say', m: q.id, text: '♥' }); this.tKeep(me); return; }
       if (now - (me.cd.phelp || 0) < 700) return; me.cd.phelp = now; const it = ['apple', 'carrot', 'berry', 'bread', 'fish', 'wheat', 'blueberry', 'currant', 'banana', 'mushroom', 'coconut', 'candy', 'game', 'beef', 'pork', 'grilled'].find(k => me.inv[k] > 0);
       if (me.role !== 5 && !it) return this.toast(me, 'Нужна любая еда: яблоко, морковь, ягоды, хлеб'); if (me.role !== 5) this.addItem(me, it, -1);
       this.petHeal(q, q.ko ? .55 : .4); this.broadcast({ t: 'anim', id: me.id, e: 13 }); this.broadcast({ t: 'fx', k: 'hearts', x: r2(q.x), y: r2(q.y + 1.4), z: r2(q.z) }); this.addXp(me, 2); this.toast(me, `${q.name}: здоровье ${Math.round(q.hp)} из ${q.hp0}`); return;

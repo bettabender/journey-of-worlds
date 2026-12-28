@@ -60,6 +60,7 @@ No build step and no game engine: plain JavaScript, [three.js](https://threejs.o
 | `world/lands.js`, `world/public/lands.js` | Land resources, alloys, tool tiers, forge, imported goods |
 | `world/armor.js`, `world/public/armor.js` | Land armor sets, loom, set bonuses, heat, cold, poison and darkness |
 | `world/skills.js`, `world/public/skills.js` | Skills: eight branches that grow by doing, points, dash, ground slam, pet call |
+| `world/pets.js`, `world/public/pets.js` | Pets: mood, upbringing, character and a job for every kind of animal |
 | `world/story.js`, `play.js`, `foes.js`, `town.js`, `ways.js` and others | Story, mini-games, bosses, town, pathfinding |
 | `world/public/game.js` | The client: rendering, controls, interface |
 | `world/public/shared.js` | Terrain and rules shared by the client and the server |

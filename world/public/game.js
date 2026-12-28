@@ -6941,7 +6941,7 @@ function fSlash(a, n, h) {
   m.position.copy(a.g.position); m.position.y += wCls(h) === 'fist' ? 1.2 : 1.1; m.rotation.set(0, a.g.rotation.y, (n === 3 ? -1.3 : n === 4 ? -.12 : -.34) * hs); m.scale.setScalar((h ? WRE[h] || 3.1 : 1.6) * (n > 2 ? .9 : .78)); scene.add(m);
 }
 function fStep(dt, now) { // раз в кадр
-  SKILL.step(); if (me && me.slam && me.g.position.y <= (me.groundY ?? -99) + .02 && me.vy > -1) me.slam = 0; // упал на батут или в воду: приём кончился
+  SKILL.step(); PETM.step(); if (me && me.slam && me.g.position.y <= (me.groundY ?? -99) + .02 && me.vy > -1) me.slam = 0; // упал на батут или в воду: приём кончился
   for (const s of slashM) if (s.on) { s.t += dt; const u = s.t / s.d; if (u >= 1) { s.on = 0; scene.remove(s.m); continue; } const N = 28, e = Math.max(1, Math.ceil(N * Math.min(1, u * 2))), b = Math.min(e - 1, Math.floor(N * Math.max(0, u * 2 - 1))); if (s.dir > 0) { s.i0 = b; s.i1 = e; } else { s.i0 = N - e; s.i1 = N - b; } s.m.material.opacity = .85 * (1 - u * u); }
   if (!me) return; fNear(now);
   if (FT.face && !fp && now < FT.faceT) { const p = me.g.position, q = FT.face.g.position; me.g.rotation.y = wrap(me.g.rotation.y + wrap(Math.atan2(q.x - p.x, q.z - p.z) - me.g.rotation.y) * (1 - Math.exp(-dt * 26))); } else FT.face = null;
@@ -6971,7 +6971,7 @@ function petCome(now) {
   if (Math.hypot(o.g.position.x - me.g.position.x, o.g.position.z - me.g.position.z) < 2.5) { petCall = null; if (ctx.target) openMenu({ k: 'm', o, pet: 1 }); }
 }
 const mkEl = (t, id, txt = '') => { const e = document.createElement(t); e.id = id; e.textContent = txt; return e; }, petBox = mkEl('div', 'pets'); $('bars').after(petBox); let petK = '';
-function petHud() { const l = [...mobs.values()].filter(o => o.owner === myId && !o.veh && o.hpM).sort((a, b) => a.id - b.id), key = l.map(o => o.id + ':' + o.hpN + ':' + o.hpM + ':' + o.tagName).join('|'); if (key === petK) return; petK = key; document.body.classList.toggle('haspets', !!l.length); petBox.replaceChildren(...l.slice(0, 4).map(o => { const f = o.hpN / o.hpM, d = E('div', f <= 0 ? 'ko' : f < .3 ? 'low' : ''), i = E('i'); i.style.width = f * 100 + '%'; d.title = tr('Позвать'); d.onclick = () => callPet(o.id); const b = E('b'); b.textContent = (f <= 0 ? '💫 ' : '🐾 ') + (o.tagName || '').split(' ♥')[0]; const w = E('span'); w.append(i); d.append(b, w); return d; })); }
+function petHud() { const l = [...mobs.values()].filter(o => o.owner === myId && !o.veh && o.hpM).sort((a, b) => a.id - b.id), key = l.map(o => o.id + ':' + o.hpN + ':' + o.hpM + ':' + o.tagName).join('|'); if (key === petK) return; petK = key; document.body.classList.toggle('haspets', !!l.length); petBox.replaceChildren(...l.slice(0, 4).map(o => { const f = o.hpN / o.hpM, d = E('div', f <= 0 ? 'ko' : f < .3 ? 'low' : ''), i = E('i'); i.style.width = f * 100 + '%'; d.title = tr('Позвать'); d.onclick = () => callPet(o.id); const b = E('b'); b.textContent = (f <= 0 ? '💫 ' : PETM.face(o.id) + ' ') + (o.tagName || '').split(' ♥')[0]; const w = E('span'); w.append(i); d.append(b, w); return d; })); }
 const staEl = mkEl('div', 'sta'); staEl.hidden = true; staEl.append(document.createElement('i')); document.body.append(staEl);
 const blkBtn = mkEl('button', 'blkBtn', '🛡️'), dgBtn = mkEl('button', 'dgBtn', '💨'); for (const [b, t] of [[blkBtn, 'Блок'], [dgBtn, 'Перекат']]) { const q = document.createElement('span'); q.textContent = t; b.append(q); } blkBtn.hidden = dgBtn.hidden = true; blkBtn.title = 'Блок'; dgBtn.title = 'Перекат'; $('touchBtns').append(blkBtn, dgBtn);
 blkBtn.addEventListener('pointerdown', e => { e.preventDefault(); fBlk(true); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) blkBtn.addEventListener(ev, () => FT.blk && fBlk(false)); dgBtn.addEventListener('pointerdown', e => { e.preventDefault(); fDodge(0, 0); });
@@ -7161,7 +7161,7 @@ function menuFor(t) {
     const opts = [A('Погладить', act('pet', M)), A('Почесать щёткой', act('brush', M))];
     if (inv.grass > 0 && [0, 1, 4, 6, 7, 18].includes(o.kind))
       opts.unshift(A('Покормить травой', act('feedgrass', M), '🌿'));
-    if (o.owner === myId) { const pm = petMode.get(o.id) || { s: 0, g: 1 }; opts.unshift(pm.s ? A('Ко мне! Идём вместе', act('pfollow', M), '🐾') : A('Сидеть — ждать здесь', act('pstay', M), '✋'), A(pm.g ? 'Не бросаться в драку' : 'Защищай меня!', act('pguard', M), '🛡️')); }
+    if (o.owner === myId) { const pm = petMode.get(o.id) || { s: 0, g: 1 }; opts.unshift(pm.s ? A('Ко мне! Идём вместе', act('pfollow', M), '🐾') : A('Сидеть — ждать здесь', act('pstay', M), '✋'), A(pm.g ? 'Не бросаться в драку' : 'Защищай меня!', act('pguard', M), '🛡️')); opts.push(A('Настроение и характер', () => { xTab = 'pt'; xnet('pt'); openX(); }, '📋')); }
     if (o.kind === 0) opts.push(A('Подоить', act('milk', M)));
     if (o.kind === 18) opts.push(A('Подоить верблюдицу', act('milk', M)));
     if (o.kind === 19) opts.push(A('Попросить подарок', act('monkey', M), '🍌'));
@@ -7414,12 +7414,13 @@ addEventListener('keydown', e => {
   }
   keys[e.code] = true;
   if (e.repeat && e.code !== 'Space') return;
+  if (e.code === 'Minus' && PETM.asked) return PETM.say(0);
   const dig = /^Digit([0-9])$/.exec(e.code);
   if (dig) {
     const n = +dig[1] || 10;
     if (menu) { const o = menu.opts[n - 1]; if (o) { o.fn(); closeMenu(); } return; }
     if (build.on) { if (n <= build.slots.length) { build.k = build.slots[n - 1]; build.erase = false; renderHotbar(); } return; }
-    if(e.shiftKey && n<=4)doEmote(n);else if(n<=8)$('quickSlots').children[n-1]?.click();else if(n===9)SKILL.call();
+    if(e.shiftKey && n<=4)doEmote(n);else if(n<=8)$('quickSlots').children[n-1]?.click();else if(n===9)SKILL.call();else if(n===10)PETM.say(1);
     return;
   }
   if (build.on && e.code === 'KeyQ') { build.erase = !build.erase; renderHotbar(); return; }
@@ -8757,7 +8758,7 @@ function drawJournal() {
     for (const [t, ks] of X_GROUPS) { const L = ks.split(' '); box.append(E('h3', 'xgr', tr(t) + ' · ' + L.reduce((s, k) => s + lv(k), 0) + ' / ' + L.length * 3 + ' ★')); for (const k of L) { const v = Math.floor(xDay.st[k] || 0), T = X_TIER[k], l = lv(k), n = T[Math.min(l, 2)]; const r = xBar(X_ACH[k], Math.min(v, n), n, '★'.repeat(l) + '☆'.repeat(3 - l), l === 3), q = r.children[1].children[1]; q.textContent = tr(X_HOW[k]) + ' · ' + q.textContent; box.append(r); } }
   }
   if (xTab === 'top') { if (!xTop) box.append(E('p', 'xhint', 'Загружаем…')); else { const c = E('div', 'xcols'); for (const [t, l, f] of [['Опыт', xTop.xp, v => tr('ур.') + ' ' + (1 + Math.floor(Math.sqrt(v / 25)))], ['Достижения', xTop.ach, v => v + ' ★'], ['Богачи', xTop.gems, v => v + ' ✦']]) { const o = E('ol'); o.append(E('h3', '', t)); for (const [n, v] of l) { const r = E('li', n === me.name ? 'me' : ''); r.append(E('span', '', n), E('b', '', f(v))); o.append(r); } c.append(o); } box.append(c); } }
-  if (xTab === 'sk') SKILL.draw(box); if (xTab === 'clan') drawClan(box); if (shop) drawShop(box); if (tune) drawTune(box); if (forge) LAND.draw(box); if (arm) ARM.draw(box);
+  if (xTab === 'sk') SKILL.draw(box); if (xTab === 'pt') PETM.draw(box); if (xTab === 'clan') drawClan(box); if (shop) drawShop(box); if (tune) drawTune(box); if (forge) LAND.draw(box); if (arm) ARM.draw(box);
   for (const i of box.querySelectorAll('input')) if (keep[i.id]) i.value = keep[i.id]; if (foc) box.querySelector('#' + CSS.escape(foc))?.focus(); box.scrollTop = y;
 }
 function xRow(ic, a, b, btn) { const r = E('div', 'xrow'), t = E('div'); t.append(E('b', '', a), E('small', '', b)); r.append(E('i', '', ic), t); if (btn) r.append(btn); return r; }
@@ -9257,6 +9258,8 @@ const ARM = Armor({ fixMul: () => SKILL.has(17) ? .7 : 1, THREE, tr, E, xRow, to
 // ---------- умения: ветки, очки и приёмы — в skills.js ----------
 const SKILL = Skills({ tr, E, xRow, toast, banner, sfx, xnet, burst, floatAt, touch, me: () => me, avatar: avatarById, open: () => xTab === 'sk' && !$('xModal').hidden, redraw: () => drawJournal(), busy: () => inCar() || !!menu || modalOpen() || EPIC.on(), dir: () => { const [x, z] = fDir(), ry = me.g.rotation.y; return me.mv ? [x, z] : [Math.sin(ry), Math.cos(ry)]; },
   roll: (x, z) => act(me, 'dodge.f', .4), above: () => me.g.position.y - (me.groundY ?? me.g.position.y), swim: () => !me.cave && inWater(me.g.position.x, me.g.position.z, me.g.position.y), shake: v => { shake = Math.max(shake, v); rumble(180, .6); }, wave: () => doEmote(1), hop: () => { jump(); setTimeout(() => SKILL.slam(), 330); } });
+// ---------- питомцы: настроение, воспитание и окно — в pets.js ----------
+const PETM = Pets({ tr, E, xRow, toast, banner, sfx, burst, xnet, mobs, land: LD.LAND_N, kind: k => MOB_NAMES[k], open: () => xTab === 'pt' && !$('xModal').hidden, redraw: () => drawJournal(), hud: () => { petK = ''; petHud(); }, call: id => { $('xModal').hidden = true; callPet(id); } });
 // цвет по вершинам, свечение редких пород и общий с миром снег, дождь и сумрак
 function landGlow() { const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); envTint(m); const old = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { old.call(m, sh, r); sh.uniforms.uTime = flameU.uTime; sh.fragmentShader = 'uniform float uTime;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
   if (vColor.r >= 1.99) { vec3 gc = vColor - 2.0; diffuseColor.rgb = gc * .5; totalEmissiveRadiance += gc * (.5 + .3 * sin(uTime * 2.2 + dot(gc, vec3(3.0, 7.0, 11.0)))); }
@@ -9619,7 +9622,7 @@ function drawLog(box) { // сундук за вход: семь дней по к
 
 // ---------- сообщения сервера ----------
 function storyMsg(m) {
-  if (EPIC.msg(m) || TALE.msg(m) || LAND.msg(m) || ARM.msg(m) || SKILL.msg(m)) return; if (['sget', 'shard', 'sagain', 'sfin'].includes(m.k) && !m.lt && EPIC.left()) { m.lt = 1; return void setTimeout(() => storyMsg(m), EPIC.left() + 250); } // награда — после сцены
+  if (EPIC.msg(m) || TALE.msg(m) || LAND.msg(m) || ARM.msg(m) || SKILL.msg(m) || PETM.msg(m)) return; if (['sget', 'shard', 'sagain', 'sfin'].includes(m.k) && !m.lt && EPIC.left()) { m.lt = 1; return void setTimeout(() => storyMsg(m), EPIC.left() + 250); } // награда — после сцены
   if (m.k === 'sw') { sW = m; sEv = m.ev || []; sSea = m.sea; sOff = m.now - Date.now(); sRuns = {}; for (const r of m.runs) if (r) { sRuns[r.b] = r; r.endAt = performance.now() + r.end; } storyBuild(); return; }
   if (m.k === 'st') { const was = sSt; sSt = m; storyShards(); if (!$('bookModal').hidden) drawBook(); if (!was && !m.in) setTimeout(() => { if (!modalOpen()) openBook(true); }, 2600); return; }
   if (m.k === 'bags') { sBagL = m.l; storyBags(); return; }
