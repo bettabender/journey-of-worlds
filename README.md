@@ -57,6 +57,8 @@ No build step and no game engine: plain JavaScript, [three.js](https://threejs.o
 |---|---|
 | `world/server.js` | The world server: players, blocks, animals, weather, saving |
 | `world/atelier.js`, `world/public/looks.js`, `craft.js`, `studio.js` | Player-made skins and clothes: shop, recipes, model builder, editor |
+| `world/lands.js`, `world/public/lands.js` | Land resources, alloys, tool tiers, forge, imported goods |
+| `world/armor.js`, `world/public/armor.js` | Land armor sets, loom, set bonuses, heat, cold, poison and darkness |
 | `world/story.js`, `play.js`, `foes.js`, `town.js`, `ways.js` and others | Story, mini-games, bosses, town, pathfinding |
 | `world/public/game.js` | The client: rendering, controls, interface |
 | `world/public/shared.js` | Terrain and rules shared by the client and the server |
