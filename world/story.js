@@ -29,7 +29,8 @@ module.exports = (Room, D) => {
     sakura: { b: 9, tr: 'petals', r: 1250, flat: 10 }, jungle: { b: 5, tr: 'waves', r: 1250, flat: 10 }, volcano: { b: 6, tr: 'dodge', r: 1250, flat: 11 }, mushroom: { b: 7, tr: 'bounce', r: 1250, flat: 11 }, ice: { b: 8, tr: 'maze', r: 1250, flat: 18 },
     crystal: { b: 10, tr: 'lights', r: 1250, flat: 10 }, swamp: { b: 11, tr: 'wisp', r: 1250, flat: 9 }, canyon: { b: 12, tr: 'race', r: 1250, flat: 9 }, savanna: { b: 13, tr: 'quiz', r: 1250, flat: 9 }, lavender: { b: 14, tr: 'bees', r: 1250, flat: 9 },
   };
-  const KEYS = Object.keys(LANDS), NEAR = KEYS.slice(0, 5), GUARD = {
+  // Алтарь стоит в середине каждого из трёх ближних островов земли: 'meadow', 'meadow~2', 'meadow~3'. Осколок у земли один: какой алтарь ни пройди, он засчитан
+  const KEYS = Object.keys(LANDS), NEAR = KEYS.slice(0, 5), COPY = 3, land = id => String(id).split('~')[0], NUM = id => +(String(id).split('~')[1] || 1), SIDS = [1, 2, 3].slice(0, COPY).flatMap(n => KEYS.map(k => n > 1 ? k + '~' + n : k)), GUARD = {
     meadow: { v: 0, dm: .5, hp: .75, spd: 3.5, atk: ['charge', 'slam'], say: ['ГА-ГА-ГА!', 'Это МОЙ луг!', 'Щас ущипну!'], rage: 'Всё. Гусь в ярости.' },
     autumn: { v: 1, dm: .6, hp: .9, spd: 2, atk: ['volley', 'slam'], say: ['Тише, тише! Я дремлю', 'В моё время жёлуди были крупнее', 'Молодёжь…'], rage: 'Кто разбудил дедушку?!' },
     snow: { v: 2, dm: .7, hp: 1.1, spd: 2.7, atk: ['leap', 'volley'], say: ['Закройте дверь, дует!', 'БРРР-АААР!', 'Минус сорок — это тепло'], rage: 'Сейчас станет ХОЛОДНО!' },
@@ -47,6 +48,7 @@ module.exports = (Room, D) => {
     lavender: { v: 14, dm: .9, hp: 1.3, spd: 3.8, atk: ['charge', 'summon', 'ring'], say: ['Ж-ж-жалобы в письменном виде', 'Мёд — по накладной', 'Кто опылял без допуска?!'], rage: 'Налоговая прове-ж-ж-жка!' },
     final: { v: 19, dm: 1, hp: 4, spd: 2.6, atk: ['slam', 'volley', 'ring', 'leap', 'summon'], say: ['Ну вот, пришли. А я прилёг', 'Веселье вызывает морщины', 'Давайте просто посидим и помолчим'], rage: 'Хватит меня СМЕШИТЬ!' },
   };
+  for (const id of SIDS) if (NUM(id) > 1) { LANDS[id] = LANDS[land(id)]; GUARD[id] = GUARD[land(id)]; }
   const prog = p => { let s = p.prof.story; if (!s || typeof s !== 'object') s = p.prof.story = { c: 1, i: 0, sh: {}, tr: {} }; if (!s.sh) s.sh = {}; if (!s.tr) s.tr = {};
     if (!s.v2) { const n = Object.keys(s.sh).length; s.v2 = 1; s.td = {}; s.g = s.c >= 4 ? { 1: 1, 2: 1, 3: 1 } : s.c === 3 ? n >= 10 ? { 1: 1, 2: 1 } : { 1: 1 } : {}; } return s; }; // кто играл до появления генералов, проходит дальше без них
   const cnt = s => Object.keys(s.sh).length;
@@ -56,40 +58,47 @@ module.exports = (Room, D) => {
   R.sLoad = function () { if (!this.sF) { const f = readJSON(`story-${this.seed}.json`, null); this.sF = f && f.sites ? { ...fresh, ...f } : { sites: {}, race: [] }; } return this.sF; };
   // ворота гонки: восемь по кругу, на суше, не в городе и не в постройках игроков
   R.sGates = function (x, z, key = 'candy') {
-    const far = key === 'canyon', N = far ? 10 : 8, r0 = far ? 50 : 34, r1 = far ? 86 : 58, mid = far ? 66 : 44;
+    const far = land(key) === 'canyon', N = far ? 10 : 8, r0 = far ? 50 : 34, r1 = far ? 86 : 58, mid = far ? 66 : 44;
     const W = this.W, near = [...this.blocks.values()].filter(b => b.o !== OWN && hyp((b.x + .5) * BS - x, (b.z + .5) * BS - z) < r1 + 8), a0 = rng(this.seed + LANDS[key].b * 977 + 5)() * 6.283, out = [];
     for (let i = 0; i < N; i++) { const a = a0 + i / N * 6.283; let b = null, bv = 99;
       for (let r = r0; r <= r1; r += 3) { const gx = x + Math.cos(a) * r, gz = z + Math.sin(a) * r, h = W.height(gx, gz); if (h < .7 || W.townAt(gx, gz, 6) || near.some(q => hyp((q.x + .5) * BS - gx, (q.z + .5) * BS - gz) < 5)) continue; const v = Math.abs(r - mid) * .1 + Math.abs(h - W.height(x, z)); if (v < bv) { bv = v; b = [r2(gx), r2(gz)]; } }
       if (b) out.push(b); }
     return out;
   };
-  // Все клетки мира, где край уже «настоящий»: по землям, от ближних к дальним. Считается один раз, при поиске мест
-  const REACH = 5200;
-  R.sCells = function () {
-    if (this.sCl) return this.sCl; const W = this.W, l = this.sCl = Array.from({ length: BIOMES.length }, () => []);
-    for (let r = 400; r < REACH; r += 40) for (let i = 0, n = Math.ceil(6.283 * r / 64); i < n; i++) {
-      const a = (i + (r / 40 % 2) * .5) / n * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r, h = W.height(x, z); if (h < .9 || h > 24) continue;
-      const w = W.biomeW(x, z); let b = 0; for (let q = 1; q < w.length; q++) if (w[q] > w[b]) b = q; if (w[b] > .8) l[b].push([r, x, z]);
-    }
-    return l;
+  // Острова каждой земли на карте: середина и клетки от неё к краям, ближние к площади острова первыми. Считается один раз, при поиске мест
+  const REACH = 5200, CEL = 40;
+  R.sPatches = function () {
+    if (this.sPt) return this.sPt; const W = this.W, n = Math.ceil(REACH / CEL), N = 2 * n + 1, g = new Int8Array(N * N).fill(-1), out = this.sPt = Array.from({ length: BIOMES.length }, () => []), at = c => [((c / N | 0) - n) * CEL, (c % N - n) * CEL], side = c => [c - N, c + N, c - 1, c + 1];
+    for (let i = 1; i < N - 1; i++) for (let j = 1; j < N - 1; j++) { const x = (i - n) * CEL, z = (j - n) * CEL; if (hyp(x, z) < REACH) g[i * N + j] = W.biomeAt(x, z); }
+    const seen = new Uint8Array(N * N), dep = new Int16Array(N * N).fill(-1);
+    for (let q = 0; q < N * N; q++) { if (g[q] < 0 || seen[q]) continue;
+      const b = g[q], l = [q]; seen[q] = 1; for (let h = 0; h < l.length; h++) for (const c of side(l[h])) if (g[c] === b && !seen[c]) { seen[c] = 1; l.push(c); }
+      if (l.length < 60) continue; // меньше 0,1 км² — не земля, а пятно
+      const w = l.filter(c => side(c).some(d => g[d] !== b)); for (const c of w) dep[c] = 1; for (let h = 0; h < w.length; h++) for (const d of side(w[h])) if (g[d] === b && dep[d] < 0) { dep[d] = dep[w[h]] + 1; w.push(d); }
+      const P = l.map(at), mx = P.reduce((v, p) => v + p[0], 0) / P.length, mz = P.reduce((v, p) => v + p[1], 0) / P.length; // середина: далеко от всех краёв и близко к центру тяжести
+      let c0 = P[0], bs = -1e9; l.forEach((c, i) => { const v = dep[c] * CEL - hyp(P[i][0] - mx, P[i][1] - mz) * .5; if (v > bs) { bs = v; c0 = P[i]; } });
+      out[b].push({ c: c0, r: hyp(...c0), cells: P.map(p => [hyp(p[0] - c0[0], p[1] - c0[1]), ...p]).sort((u, v) => u[0] - v[0]) }); }
+    for (const l of out) l.sort((a, b) => a.r - b.r); return out;
   };
-  // Место для алтаря: первая подходящая поляна в глубине своей земли
-  R.sFind = function (key) {
-    const L = LANDS[key], W = this.W, mine = [...this.blocks.values()].filter(b => b.o !== OWN), P = [[0, 0]], used = Object.values(this.S.sites).filter(q => q.key !== key);
+  // Место для алтаря: ровная сухая поляна как можно ближе к середине острова своей земли; в каждом острове один алтарь
+  R.sFind = function (id) {
+    const key = land(id), L = LANDS[key], W = this.W, mine = [...this.blocks.values()].filter(b => b.o !== OWN), P = [[0, 0]], used = Object.values(this.S.sites).filter(q => q.key !== id), same = used.filter(q => land(q.key) === key);
     for (const q of [.5, 1]) for (let i = 0; i < 8; i++) P.push([Math.cos(i * .785) * L.flat * q, Math.sin(i * .785) * L.flat * q]);
     const at = (x, z, r) => {
-      if (W.biomeW(x, z)[L.b] < .8) return null; let lo = 99, hi = -99; for (const [dx, dz] of P) { const h = W.height(x + dx, z + dz); if (h < lo) lo = h; if (h > hi) hi = h; } if (lo < .9 || hi > 24 || hi - lo > 4) return null;
+      if (W.biomeW(x, z)[L.b] < .7) return null; let lo = 99, hi = -99; for (const [dx, dz] of P) { const h = W.height(x + dx, z + dz); if (h < lo) lo = h; if (h > hi) hi = h; } if (lo < .9 || hi > 24 || hi - lo > 4) return null;
       let dry = 0; for (let i = 0; i < 12; i++) if (W.height(x + Math.cos(i * .524) * 55, z + Math.sin(i * .524) * 55) > .5) dry++; if (dry < 7) return null; // вокруг должна быть земля: тут ещё искать жителя и его дела
-      const s = (hi - lo) * 60 + r + (12 - dry) * 12; if ([[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].some(([dx, dz]) => W.townAt(x + dx, z + dz, 12)) || this.protectedAt(x, z, 30)) return null;
-      if (used.some(q => hyp(q.x - x, q.z - z) < 480) || mine.some(b => hyp((b.x + .5) * BS - x, (b.z + .5) * BS - z) < L.flat + 60)) return null;
+      const s = (hi - lo) * 25 + r + (12 - dry) * 12; if ([[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].some(([dx, dz]) => W.townAt(x + dx, z + dz, 12)) || this.protectedAt(x, z, 30)) return null;
+      if (used.some(q => hyp(q.x - x, q.z - z) < 300) || mine.some(b => hyp((b.x + .5) * BS - x, (b.z + .5) * BS - z) < L.flat + 60)) return null;
       const cx = Math.floor(x / W.CH), cz = Math.floor(z / W.CH); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const c = W.chunk(cx + u, cz + v); if (c.mines.some(m => hyp(m.x - x, m.z - z) < L.flat + 10) || c.lava.some(m => hyp(m.x - x, m.z - z) < L.flat + m.r + 6)) return null; }
       if (W.lavaAt(x, z) || (L.tr === 'race' && this.sGates(x, z, key).length < (key === 'candy' ? 8 : 9))) return null; return s;
     };
-    let best = null, bs = 1e9; for (const [r, X, Z] of this.sCells()[L.b]) {
-      if (r < L.r) continue; if (best && r > best[2] + 200) break;
-      for (const [dx, dz] of [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]]) { const s = at(X + dx, Z + dz, r); if (s !== null && s < bs) { bs = s; best = [r2(X + dx), r2(Z + dz), r]; } }
+    for (const q of this.sPatches()[L.b]) {
+      if (same.some(s => q.cells.some(([, x, z]) => Math.abs(x - s.x) <= CEL && Math.abs(z - s.z) <= CEL))) continue;
+      let best = null, bs = 1e9; for (const [d, X, Z] of q.cells) { if (best && d > bs) break; if (hyp(X, Z) < 320) continue;
+        for (const [dx, dz] of [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]]) { const s = at(X + dx, Z + dz, d); if (s !== null && s < bs) { bs = s; best = [r2(X + dx), r2(Z + dz)]; } } }
+      if (best) return best;
     }
-    return best && best.slice(0, 2);
+    return null;
   };
   // деревья, камни и кусты на месте построек убраны навсегда (в сохранение мира это не попадает)
   R.sClear = function (x, z, r) {
@@ -102,12 +111,12 @@ module.exports = (Room, D) => {
     sakura: [[38, 0], [10, 0], [38, 0], [10, 1]], jungle: [[1, 0], [2, 0], [0, 0], [10, 3]], volcano: [[2, 0], [3, 0], [2, 0], [34, 0]], mushroom: [[1, 0], [10, 0], [10, 5], [10, 0]], ice: [[39, 0], [11, 0], [11, 0], [11, 0]],
     crystal: [[39, 0], [4, 0], [39, 0], [5, 0]], swamp: [[38, 0], [0, 0], [0, 0], [35, 0]], canyon: [[29, 0], [31, 0], [31, 0], [30, 0]], savanna: [[35, 0], [30, 0], [0, 0], [35, 0]], lavender: [[1, 0], [10, 4], [38, 0], [10, 4]],
   };
-  R.sBuild = function (key, x, z) {
-    const W = this.W, L = LANDS[key], [fl, ed, col, dec] = PAL[key], ox = Math.floor(x / BS), oz = Math.floor(z / BS), B = new Map(), rnd = rng(this.seed + L.b * 977 + 5);
+  R.sBuild = function (id, x, z) {
+    const key = land(id), W = this.W, L = LANDS[key], [fl, ed, col, dec] = PAL[key], ox = Math.floor(x / BS), oz = Math.floor(z / BS), B = new Map(), rnd = rng(this.seed + L.b * 977 + 5 + (NUM(id) - 1) * 131);
     const cx = g => (g + .5) * BS, H = (gx, gz) => W.height(cx(gx), cx(gz)), put = (gx, gy, gz, k, c = 0) => { B.set(this.bkey(gx, gy, gz), [gx, gy, gz, k, c]); };
     const base = (gx, gz, gy, k, c) => { for (let y = Math.floor((H(gx, gz) - .4) / BS); y < gy; y++) put(gx, y, gz, k, c); }; // опора до земли
     const top = (x0, x1, z0, z1) => { let m = -99; for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) m = Math.max(m, H(i, j)); return m; };
-    const s = { key, x, z, L, stones: [], traps: [], gates: [], pads: [], R: L.flat + 7 };
+    const s = { key: id, land: key, x, z, L, stones: [], traps: [], gates: [], pads: [], R: L.flat + 7 };
     let ax = ox, az = oz; if (key === 'desert' || key === 'ice') { ax = ox + 6; az = oz + 17; } // у пирамиды алтарь снаружи, перед входом
     this.sClear(x, z, L.flat + 5); if (az !== oz) this.sClear(cx(ax), cx(az), 7);
     // алтарь: площадка 5×5, столбики с фонарями и тумба, над которой парит осколок
@@ -165,8 +174,8 @@ module.exports = (Room, D) => {
   R.sInit = function () {
     if (this.S) return; const F = this.sLoad(); this.S = { sites: {}, clr: new Set(), run: {}, n: 0, dirty: false };
     const t = Date.now(), dirty = this.blocksDirty; let save = false;
-    if (F.v !== 2) { if (Object.keys(F.sites).length) F.old = { race: F.race, rally: F.rally || [] }; F.sites = {}; F.race = []; F.rally = []; F.v = 2; save = true; } // мир стал шире: алтари переезжают, трассы новые, старые рекорды отложены в old
-    for (const key of KEYS) { let p = F.sites[key]; if (p === 0) continue; if (!Array.isArray(p) || this.W.biomeW(p[0], p[1])[LANDS[key].b] < .5) { p = this.sFind(key); F.sites[key] = p || 0; save = true; if (!p) continue; } this.S.sites[key] = { key, x: p[0], z: p[1] }; this.S.sites[key] = this.sBuild(key, p[0], p[1]); } this.sCl = null;
+    if (F.v !== 3) { if ((F.race || []).length + (F.rally || []).length || !F.old) F.old = { ...(F.old ? { prev: F.old } : {}), race: F.race, rally: F.rally || [] }; F.sites = {}; F.race = []; F.rally = []; F.rc = {}; F.v = 3; save = true; } // мир стал шире: алтари переезжают, трассы новые, старые рекорды отложены в old
+    for (const key of SIDS) { let p = F.sites[key]; if (p === 0) continue; if (!Array.isArray(p) || this.W.biomeW(p[0], p[1])[LANDS[key].b] < .5) { p = this.sFind(key); F.sites[key] = p || 0; save = true; if (!p) continue; } this.S.sites[key] = { key, x: p[0], z: p[1] }; this.S.sites[key] = this.sBuild(key, p[0], p[1]); } this.sPt = null;
     this.S.n = Object.values(this.S.sites).reduce((k, q) => k + q.B.length, 0); // в предел построек игроков не входит
     this.blocksDirty = dirty; if (save) this.sSave(); if (save) console.log(`Сюжет: места найдены за ${Date.now() - t} мс`, JSON.stringify(F.sites));
     this.sSky(); this.S.n += this.S.sky.B.length; this.blocksDirty = dirty;
@@ -195,7 +204,7 @@ module.exports = (Room, D) => {
   R.sRun = function (b) { this.broadcast({ t: 'x', k: 'srun', b, r: runPub(this.S.run[b]) }); };
   R.add = function (ws, me) {
     this.sInit(); o.add.call(this, ws, me);
-    const S = this.S; this.sendTo(me, { t: 'x', k: 'sw', now: Date.now(), npc: S.npc, sites: Object.values(S.sites).map(s => ({ key: s.key, b: s.L.b, tr: s.L.tr, x: s.x, z: s.z, ax: r2(s.ax), ay: r2(s.ay), az: r2(s.az), stones: s.stones, traps: s.traps, gates: s.gates, pads: s.pads, bell: s.bell || null, room: s.room || null, fy: s.fy || 0, lim: s.lim || 0 })), sky: { x: S.sky.x, y: S.sky.y, z: S.sky.z }, ev: this.sEvPub(), sea: this.sSeaPub(me), rec: this.sF.race.slice(0, 5), rec2: (this.sF.rally || []).slice(0, 5), runs: Object.keys(S.run).map(b => runPub(S.run[b])) });
+    const S = this.S; this.sendTo(me, { t: 'x', k: 'sw', now: Date.now(), npc: S.npc, sites: Object.values(S.sites).map(s => ({ key: s.key, b: s.L.b, tr: s.L.tr, x: s.x, z: s.z, ax: r2(s.ax), ay: r2(s.ay), az: r2(s.az), stones: s.stones, traps: s.traps, gates: s.gates, pads: s.pads, bell: s.bell || null, room: s.room || null, fy: s.fy || 0, lim: s.lim || 0 })), sky: { x: S.sky.x, y: S.sky.y, z: S.sky.z }, ev: this.sEvPub(), sea: this.sSeaPub(me), rec: Object.fromEntries(Object.entries(this.sF.rc || {}).map(([k, l]) => [k, l.slice(0, 5)])), runs: Object.keys(S.run).map(b => runPub(S.run[b])) });
     this.sState(me); this.sBags(me); this.sGift(me); if (prog(me).fin) this.sendTo(me, { t: 'x', k: 'sfin', car: (me.inv.carrot | 0) > 0 ? 1 : 0 });
   };
 
@@ -227,9 +236,9 @@ module.exports = (Room, D) => {
     const b = s.key, now = Date.now(), old = this.S.run[b];
     if (old) { if (old.by.has(p.id)) return this.toast(p, 'Испытание уже идёт — вперёд!'); this.sLeave(p, b); old.by.add(p.id); this.toast(p, 'Ты в команде! Испытание уже идёт'); this.sSay(old, { k: 'sjoin', n: p.name }); return this.sRun(b); }
     const st0 = prog(p); if (st0.c < 2) return this.toast(p, 'Алтарь молчит. Сначала пройди первую главу — поговори с Дядей Вайбом у костра');
-    const min = NEAR.includes(b) ? 2 : 3; if (st0.c < min) return this.toast(p, 'Этот алтарь проснётся, когда соберёшь пять осколков ближних краёв'); hard = !!hard && st0.c >= 5;
+    const min = NEAR.includes(land(b)) ? 2 : 3; if (st0.c < min) return this.toast(p, 'Этот алтарь проснётся, когда соберёшь пять осколков ближних краёв'); hard = !!hard && st0.c >= 5;
     const r = this.S.run[b] = { b, hd: hard, ph: s.L.tr, by: new Set([p.id, ...this.sNear(s, 13).filter(q => prog(q).c >= min).map(q => q.id)]), t: now, seen: now, end: now + 15 * 60e3, i: 0 };
-    if (skip && (st0.tr[b] || st0.sh[b])) { for (const q of people(this, r)) this.sLeave(q, b); return this.sBoss(s, r); }
+    if (skip && (st0.tr[land(b)] || st0.sh[land(b)])) { for (const q of people(this, r)) this.sLeave(q, b); return this.sBoss(s, r); }
     if (r.ph === 'clue') { r.n = 4; this.sClue(s, r, s.ax, s.az); }
     if (r.ph === 'song') { r.n = 4; r.seq = Array.from({ length: 3 }, () => Math.random() * 5 | 0); r.pos = 0; r.show = now + 1500; }
     if (r.ph === 'race') { r.n = s.gates.length; r.go = now + 4000; r.end = r.go + s.lim * 1000; r.g = {}; for (const id of r.by) r.g[id] = 0; }
@@ -262,7 +271,7 @@ module.exports = (Room, D) => {
     r.at = [r2(s.ax + 14), r2(s.az)]; r.hint = [2, 15];
   };
   R.sWin = function (s, r) { // испытание пройдено — засчитано всей команде, просыпается хранитель
-    for (const p of people(this, r)) { const q = prog(p); if (!q.tr[s.key]) { q.tr[s.key] = 1; this.addXp(p, 40); } markProf(); this.sState(p); }
+    for (const p of people(this, r)) { const q = prog(p); if (!q.tr[s.land]) { q.tr[s.land] = 1; this.addXp(p, 40); } markProf(); this.sState(p); }
     this.sSay(r, { k: 'swin', b: s.key }); this.sBoss(s, r);
   };
   R.sEnd = function (b, why) { const r = this.S.run[b]; if (!r) return; delete this.S.run[b]; if (r.mob && this.mobs.has(r.mob)) { const m = this.mobs.get(r.mob); this.mobs.delete(r.mob); this.broadcast({ t: 'mdie', id: r.mob, x: r2(m.x), z: r2(m.z), k: KIND }); } if (why) this.sSay(r, { k: 'slose', b, why }); this.sRun(b); };
@@ -312,7 +321,7 @@ module.exports = (Room, D) => {
     if (r) for (const p of people(this, r)) if (hyp(p.x - m.x, p.z - m.z) < 50) win.add(p.id);
     if (m.sKey === 'final') { if (r) this.sFinal(m, r); delete this.S.run.final; this.sRun('final'); return; }
     if (s.gen) return this.tGenWin(m, r || {}, win, s);
-    const names = []; for (const id of win) { const p = this.byId(id); if (p && prog(p).c >= (NEAR.includes(m.sKey) ? 2 : 3)) { names.push(p.name); this.sShard(p, s, r && r.hd); } }
+    const names = []; for (const id of win) { const p = this.byId(id); if (p && prog(p).c >= (NEAR.includes(land(m.sKey)) ? 2 : 3)) { names.push(p.name); this.sShard(p, s, r && r.hd); } }
     if (names.length) this.sys(`Хранитель края «${BIOMES[s.L.b].name}» повержен! Герои: ${names.join(', ')}`); delete this.S.run[m.sKey]; this.sRun(m.sKey);
   };
   // награда — чистый рандом
@@ -328,7 +337,7 @@ module.exports = (Room, D) => {
     this.addItem(p, 'gold', 6); this.addItem(p, 'diamond', 2); return own(2, '💎', 'Золото ×6 и алмазы ×2', 'Повезло так повезло');
   };
   R.sShard = function (p, s, hard) {
-    const q = prog(p), b = s.key; this.xTrack(p, 'boss'); this.addXp(p, 60); this.sScore(p, hard ? 12 : q.sh[b] ? 4 : 10);
+    const q = prog(p), b = s.land; this.xTrack(p, 'boss'); this.addXp(p, 60); this.sScore(p, hard ? 12 : q.sh[b] ? 4 : 10);
     if (hard) { q.hd = q.hd || {}; const f = q.hd[b] !== seaId(); q.hd[b] = seaId(); if (f) { const w = this.sPrize(p); markProf(); this.sState(p); this.xGive(p, 15); return this.sendTo(p, { t: 'x', k: 'shard', b: s.key, w }); } } if (q.sh[b]) { this.xGive(p, 2); return this.sendTo(p, { t: 'x', k: 'sagain', b: s.key }); }
     q.sh[b] = Date.now(); q.tr[b] = 1; const n = cnt(q), w = this.sPrize(p); if (q.c === 2 && NEAR.every(k => q.sh[k])) { q.c = 3; this.xGive(p, 50); } if (q.c === 3 && KEYS.every(k => q.sh[k])) { q.c = 4; this.xGive(p, 100); }
     markProf(); this.sState(p); this.sendTo(p, { t: 'x', k: 'sget', b: s.key, n, w });
@@ -353,16 +362,16 @@ module.exports = (Room, D) => {
   };
 
   // ---------- каждый тик и каждую секунду ----------
-  R.hurt = function (p, dmg, dx, dz, why, k) { if (why === 'fall' && this.S && this.S.sites.snow && hyp(p.x - this.S.sites.snow.x, p.z - this.S.sites.snow.z) < 18) { if (Date.now() - (p.cd.snowf || 0) > 8000) { p.cd.snowf = Date.now(); this.toast(p, 'Сугроб мягкий! Лезь ещё раз'); } return; } return o.hurt.call(this, p, dmg, dx, dz, why, k); };
+  R.hurt = function (p, dmg, dx, dz, why, k) { if (why === 'fall' && this.S && Object.values(this.S.sites).some(s => s.land === 'snow' && hyp(p.x - s.x, p.z - s.z) < 18)) { if (Date.now() - (p.cd.snowf || 0) > 8000) { p.cd.snowf = Date.now(); this.toast(p, 'Сугроб мягкий! Лезь ещё раз'); } return; } return o.hurt.call(this, p, dmg, dx, dz, why, k); };
   R.tick = function (dt) {
     o.tick.call(this, dt); if (!this.S || !this.players.size || this.tickN % 3) return; const now = Date.now();
     for (const p of this.players.values()) if (p.prof.bags && p.prof.bags.length) this.sGrab(p);
-    for (const D0 of [this.S.sites.desert, this.S.sites.ice]) if (D0) for (const p of this.players.values()) if (hyp(p.x - D0.x, p.z - D0.z) < 22 && Math.abs(p.y - D0.fy) < 1.6 && now - (p.cd.trap || 0) > 1100) for (const [x, z, ph] of D0.traps) if ((now + ph) % 3400 < 1300 && hyp(p.x - x, p.z - z) < 1.15) { p.cd.trap = now; this.hurt(p, 9, 0, 0, 'trap', .3); break; }
+    for (const D0 of this.S.maze || (this.S.maze = Object.values(this.S.sites).filter(s => s.traps.length))) for (const p of this.players.values()) if (hyp(p.x - D0.x, p.z - D0.z) < 22 && Math.abs(p.y - D0.fy) < 1.6 && now - (p.cd.trap || 0) > 1100) for (const [x, z, ph] of D0.traps) if ((now + ph) % 3400 < 1300 && hyp(p.x - x, p.z - z) < 1.15) { p.cd.trap = now; this.hurt(p, 9, 0, 0, 'trap', .3); break; }
     for (const b in this.S.run) {
       const r = this.S.run[b], s = this.sAt(b), P = people(this, r); if (!P.length) { if (now - r.seen > 90e3) this.sEnd(b); continue; }
       if (P.some(p => hyp(p.x - s.ax, p.z - s.az) < 130)) r.seen = now; else if (now - r.seen > 120e3) { this.sEnd(b, 'away'); continue; }
       if (now > r.end) { if (r.ph === 'dodge') { this.sWin(s, r); continue; } this.sEnd(b, ['race', 'petals', 'bees', 'bounce'].includes(r.ph) ? 'time' : 'long'); continue; }
-      if (r.ph === 'race' && now > r.go) for (const p of P) { const i = r.g[p.id] ?? (r.g[p.id] = 0), g = s.gates[i]; if (!g || hyp(p.x - g[0], p.z - g[1]) > 3.6) continue; r.g[p.id] = i + 1; this.sendTo(p, { t: 'x', k: 'sgate', i: i + 1, n: s.gates.length }); this.sRun(b); if (i + 1 >= s.gates.length) { this.sRace(p, (now - r.go) / 1000, b === 'canyon'); this.sWin(s, r); break; } }
+      if (r.ph === 'race' && now > r.go) for (const p of P) { const i = r.g[p.id] ?? (r.g[p.id] = 0), g = s.gates[i]; if (!g || hyp(p.x - g[0], p.z - g[1]) > 3.6) continue; r.g[p.id] = i + 1; this.sendTo(p, { t: 'x', k: 'sgate', i: i + 1, n: s.gates.length }); this.sRun(b); if (i + 1 >= s.gates.length) { this.sRace(p, (now - r.go) / 1000, b); this.sWin(s, r); break; } }
       this.sPhase(s, r, P, now);
       if (r.ph === 'climb') { if (P.some(p => hyp(p.x - s.bell[0], p.z - s.bell[2]) < 2.2 && p.y > s.bell[1] - .6)) this.sWin(s, r); }
       if (r.ph === 'maze') { if (P.some(p => hyp(p.x - s.room[0], p.z - s.room[1]) < 4.2 && Math.abs(p.y - s.fy) < 1.6)) this.sWin(s, r); }
@@ -474,7 +483,7 @@ module.exports = (Room, D) => {
     const hard = q.fin === 2, any = q.end && Object.keys(q.end).length; q.fin = 0; q.c = 5; q.end = q.end || {}; const first = !q.end[e]; q.end[e] = Date.now(); q.fr = e === 2 || e === 4 ? 1 : 0; if (hard) { q.hd = q.hd || {}; q.hd.final = Date.now(); }
     const g = !any ? 300 : first ? 100 : 20; this.xGive(p, g); const w = first ? this.sPrize(p) : null; markProf(); this.sState(p); this.sendTo(p, { t: 'x', k: 'sended', e, g, w });
   };
-  R.sRace = function (p, t, rally) { if (rally) this.sF.rally = this.sF.rally || []; const l = rally ? this.sF.rally : this.sF.race, old = l.find(q => q[0] === p.name); t = Math.round(t * 10) / 10; if (old && old[1] <= t) return; if (old) l.splice(l.indexOf(old), 1); l.push([p.name, t]); l.sort((a, b) => a[1] - b[1]); l.length = Math.min(l.length, 20); this.sSave(); this.broadcast({ t: 'x', k: 'srec', l: l.slice(0, 5), y: rally ? 1 : 0 }); if (l[0][0] === p.name) { this.sScore(p, 2); this.sys(rally ? `${p.name} — новый рекорд Каньонного ралли: ${t} с!` : `${p.name} — новый рекорд Карамельной гонки: ${t} с!`); } };
+  R.sRace = function (p, t, id) { const rally = land(id) === 'canyon', rc = this.sF.rc = this.sF.rc || {}, l = rc[id] = rc[id] || [], old = l.find(q => q[0] === p.name); t = Math.round(t * 10) / 10; if (old && old[1] <= t) return; if (old) l.splice(l.indexOf(old), 1); l.push([p.name, t]); l.sort((a, b) => a[1] - b[1]); l.length = Math.min(l.length, 20); this.sSave(); this.broadcast({ t: 'x', k: 'srec', l: l.slice(0, 5), y: id }); if (l[0][0] === p.name) { this.sScore(p, 2); this.sys(rally ? `${p.name} — новый рекорд Каньонного ралли: ${t} с!` : `${p.name} — новый рекорд Карамельной гонки: ${t} с!`); } };
   R.everySecond = function (now) {
     o.everySecond.call(this, now); if (!this.S) return; this.sRoad(now); if (this.sSaveT && this.tickN % 7 === 0) { this.sSaveT = 0; this.sSave(); }
     for (const p of this.players.values()) { const s = prog(p); if (s.c !== 1 || !s.i || s.i >= STEPS.length - 1) continue; if (!this.sStep(p) && Math.min(STEPS[s.i].n, Math.floor(STEPS[s.i].v(p))) !== p.sPr) this.sState(p); }
@@ -512,5 +521,5 @@ module.exports = (Room, D) => {
       if (++r.pos < r.seq.length) return; r.i++; if (r.i >= r.n) return this.sWin(s, r); r.seq.push(Math.random() * 5 | 0); r.show = now + 1700; this.sSay(r, { k: 'sgood', i: r.i, n: r.n }); return this.sRun(s.key);
     }
   };
-  return { KEYS, NEAR, GUARD, LANDS, prog, cnt, people, seaId };
+  return { KEYS, SIDS, land, NEAR, GUARD, LANDS, prog, cnt, people, seaId };
 };

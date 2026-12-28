@@ -60,7 +60,8 @@
   root.Tale = env => {
     const { THREE, scene, part, lam, glow, makeHuman, squash, textSprite, E, talk, last, toast, banner, sfx, burst, tr, sTip, xnet, L: SL, prizeBox, lootTxt, mobs, xRow } = env, { sin, cos, hypot, max, min, PI } = Math;
     let tw = null, tl = { l: [], td: [], g: {}, need: 0, run: null, lg: 0, leg: 0 }, folk = {}, pts = new Map(), tows = [], lit = {}, tags = [], runEnd = 0, wasNeed = -1;
-    const st = b => tl.l.find(q => q.b === b), T = b => TALES[b], step = q => q && q.i <= 3 ? TALES[q.b].st[q.i - 1] : null, done = b => { const s = env.st(); return tl.td.includes(b) || s && (s.sh.includes(b) || s.tr.includes(b)); };
+    const land = b => String(b).split('~')[0]; for (const k of Object.keys(TALES)) for (const n of [2, 3]) if (!k.includes('~')) TALES[k + '~' + n] = TALES[k];
+    const st = b => tl.l.find(q => q.b === b), T = b => TALES[b], step = q => q && q.i <= 3 ? TALES[q.b].st[q.i - 1] : null, done = b => { const s = env.st(); b = land(b); return tl.td.includes(b) || s && (s.sh.includes(b) || s.tr.includes(b)); };
     const rm = o => { scene.remove(o); o.traverse(q => { if (q.isSprite) { q.material.map.dispose(); q.material.dispose(); } }); }, tall = (x, z) => env.W().ground(x, z);
 
     // шляпы и мелочи, чтобы каждого узнавали издалека
@@ -88,7 +89,7 @@
     function clear() { for (const b in folk) rm(folk[b].g); folk = {}; for (const q of pts.values()) rm(q.g); pts.clear(); for (const g of tows.splice(0)) rm(g); }
     function build() {
       clear(); if (!tw || !env.W()) return;
-      for (const b in tw.folk) { const [x, z] = tw.folk[b], D = TALES[b], o = person(D.c, 'tale_' + b, (h, t) => HAT[b](h, t, lam(D.c[2])), D.ic + ' ' + tr(D.n)); o.g.position.set(x, tall(x, z), z); o.mark = textSprite('!', { size: 46, bg: 'rgba(255,193,60,.95)', fg: '#2a1240' }); o.mark.position.y = 3.05; o.g.add(o.mark); scene.add(o.g); folk[b] = o; }
+      for (const b in tw.folk) { const [x, z] = tw.folk[b], D = TALES[b], o = person(D.c, 'tale_' + land(b), (h, t) => HAT[land(b)](h, t, lam(D.c[2])), D.ic + ' ' + tr(D.n)); o.g.position.set(x, tall(x, z), z); o.mark = textSprite('!', { size: 46, bg: 'rgba(255,193,60,.95)', fg: '#2a1240' }); o.mark.position.y = 3.05; o.g.add(o.mark); scene.add(o.g); folk[b] = o; }
       for (const k of tw.tow) tows.push(tower(k)); marks();
     }
     function tower(k) { // низ башни, облака, знак генерала и кольцо вниз
@@ -110,7 +111,7 @@
       if (t === 'dance') { icon(D.ic, 1.5, 96); g.ring = ring(3.4, 0xff8fc8); }
       if (t === 'light') { part(g, new THREE.CylinderGeometry(.5, .34, .55, 10), lam(0x6a6470), 0, .5, 0); part(g, new THREE.CylinderGeometry(.14, .4, .3, 8), lam(0x4a4450), 0, .14, 0); const f = new THREE.Group(); for (let i = 0; i < 4; i++) { const m = part(f, new THREE.ConeGeometry(.24 - i * .03, 1 + i * .15, 7), glow(i % 2 ? 0xffc93c : 0xff7a2a), cos(i * 1.6) * .16, .5, sin(i * 1.6) * .16); m.castShadow = false; } f.position.y = .75; f.visible = false; g.add(f); g.fire = f; ring(7, 0xffb04a); g.ring = null; icon(D.ic, 2.5); }
       if (t === 'camp' || t === 'mini') { part(g, new THREE.CylinderGeometry(.06, .06, 3.4, 7), lam(0x5a4632), 0, 1.7, 0); g.flag = part(g, new THREE.BoxGeometry(1.3, .8, .05), lam(t === 'mini' ? 0x5a4a7a : 0x8a8a96), .68, 2.9, 0); icon(t === 'mini' ? '😴' : '🥱', 4.1); }
-      if (t === 'run') { if (!j) { part(g, new THREE.BoxGeometry(.8, .5, .6), lam(0xb8854a), 0, .25, 0); icon(D.ic, 1.2); ring(.8, 0xffe08a); } else { const o = person([0x6a9ad8, 0x4a4a5a], 'tale_to' + q.b, null, tr(D.to)); g.add(o.g); g.hum = o; const n = textSprite(D.ic, { size: 46, bg: 'rgba(255,193,60,.95)' }); n.position.y = 3.05; o.g.add(n); } }
+      if (t === 'run') { if (!j) { part(g, new THREE.BoxGeometry(.8, .5, .6), lam(0xb8854a), 0, .25, 0); icon(D.ic, 1.2); ring(.8, 0xffe08a); } else { const o = person([0x6a9ad8, 0x4a4a5a], 'tale_to' + land(q.b), null, tr(D.to)); g.add(o.g); g.hum = o; const n = textSprite(D.ic, { size: 46, bg: 'rgba(255,193,60,.95)' }); n.position.y = 3.05; o.g.add(n); } }
       return g;
     }
     function marks() {
@@ -175,7 +176,7 @@
       if (!tw) return; const s = env.st(); g.font = 11 * d + 'px system-ui'; for (const q of pts.values()) { const [x, y] = toPx(q.x, q.z); g.fillStyle = '#ffc93c'; g.beginPath(); g.arc(x, y, 5 * d, 0, 7); g.fill(); g.fillStyle = '#2a1240'; g.font = 'bold ' + 8 * d + 'px system-ui'; g.fillText('!', x, y + d * .5); }
       g.font = 12 * d + 'px system-ui'; g.fillStyle = '#fff'; for (const b in tw.folk) if (folk[b]?.mark.visible) { const [x, y] = toPx(...tw.folk[b]); g.fillText(T(b).ic, x + 11 * d, y - 9 * d); } if (s && s.c >= 3) for (const k of tw.tow) if (tl.need === k.n || tl.g[k.n]) { const [x, y] = toPx(k.x, k.z); g.fillText(G(k.n).ic, x, y); }
     }
-    const info = b => { const q = st(b), D = T(b); return tr('Житель') + ': ' + D.ic + ' ' + tr(D.n) + ' · ' + (done(b) ? tr('дела сделаны') : q ? tr('дела') + ': ' + (q.i - 1) + ' / 3' : tr('ждёт помощи')); };
+    const info = b => { const q = tl.l.find(q => land(q.b) === land(b)), D = T(b); return tr('Житель') + ': ' + D.ic + ' ' + tr(D.n) + ' · ' + (done(b) ? tr('дела сделаны') : q ? tr('дела') + ': ' + (q.i - 1) + ' / 3' : tr('ждёт помощи')); };
     const genRow = n => { const g = G(n); return xRow(g.ic, tr(g.who) + ' — ' + tr(g.n), tl.g[n] ? tl.g[n] === 2 ? 'Повержен. Можно вызвать снова у Дяди Вайба' : 'Путь открыт. Но сразиться можно: Дядя Вайб поднимет' : tl.need === n ? 'Ждёт на башне. Поговори с Дядей Вайбом' : ['', 'Откроется, когда соберёшь пять осколков', 'Откроется, когда соберёшь десять осколков', 'Откроется, когда соберёшь все осколки'][n]); };
     const legRow = () => xRow('👑', 'Глава «Легенды»', tl.lg ? 'Пройдена! Раз в месяц награда за неё обновляется' : tl.leg >= 5 ? 'Открыта: три генерала и Скукотень подряд. Начни у Дяди Вайба' : tr('Победи хранителей в усложнённом бою') + ': ' + tl.leg + ' / 5');
     function vibe(d) { // разговор с Дядей Вайбом: true, если всё сказано здесь

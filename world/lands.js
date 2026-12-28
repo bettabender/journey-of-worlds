@@ -25,7 +25,7 @@ module.exports = (Room, D) => {
   };
   // руда этого края одним кусочком: для валунов, пещер и бура. hi — высоко в горах
   R.landOre = function (x, z, tier) { const L = Object.entries(LD.ORE[this.W.biomeAt(x, z)] || {}).filter(([k]) => LD.ORE_T[k] <= tier && k !== 'diamond' && k !== 'titan'); if (!L.length) return null; let w = Math.random() * L.reduce((n, e) => n + e[1], 0); return (L.find(e => (w -= e[1]) <= 0) || L[0])[0]; };
-  R.sShard = function (p, s, hard) { const k = LD.TROPHY[s.key]; o.sShard.call(this, p, s, hard); if (k) { const n = hard ? 2 : 1; this.addItem(p, k, n); this.sendTo(p, { t: 'x', k: 'ltro', r: k, n }); } };
+  R.sShard = function (p, s, hard) { const k = LD.TROPHY[s.land]; o.sShard.call(this, p, s, hard); if (k) { const n = hard ? 2 : 1; this.addItem(p, k, n); this.sendTo(p, { t: 'x', k: 'ltro', r: k, n }); } };
   R.xMsg = function (me, m, now, busy) {
     const a = m.a; if (typeof a !== 'string' || !/^l[nsrtb]$|^lddbg$/.test(a)) return o.xMsg.call(this, me, m, now, busy);
     const cool = (k, ms) => { if (now - (me.cd['l' + k] || 0) < ms) return false; me.cd['l' + k] = now; return true; }, say = t => this.toast(me, t);

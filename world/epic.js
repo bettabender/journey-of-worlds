@@ -26,7 +26,7 @@ module.exports = (Room, D) => {
   };
   R.eGuard = function (r, ms) { const t = Date.now() + ms; for (const p of people(this, r)) { p.iT = Math.max(p.iT || 0, t); p.cinT = t; } }; // во время сцены героев не бьют
   R.ePhase = function (m, r, n) {
-    const now = Date.now(), U = (ULT[m.sKey] || ULT.meadow)[n - 2]; m.ph = n; m.tele = m.wu = null; m.stun = 0; m.chain = 0; m.cin = now + PHASE; m.ult = { u: U[0], i: 0, at: m.cin + 150, x: m.x, z: m.z }; m.nextA = now + 20e3; if (n === 3) m.rage = 1;
+    const now = Date.now(), U = (ULT[String(m.sKey).split('~')[0]] || ULT.meadow)[n - 2]; m.ph = n; m.tele = m.wu = null; m.stun = 0; m.chain = 0; m.cin = now + PHASE; m.ult = { u: U[0], i: 0, at: m.cin + 150, x: m.x, z: m.z }; m.nextA = now + 20e3; if (n === 3) m.rage = 1;
     this.eClear(m); this.eGuard(r, PHASE + 300); for (const p of people(this, r)) if (!p.sleep && p.hp > 0) { p.hp = Math.min(100, p.hp + 20); this.sendHp(p); }
     this.sSay(r, { k: 'cin', a: 'ph', id: m.id, b: m.sKey, v: m.v, n, u: U[1], ms: PHASE }); if (n === 3) this.broadcast({ t: 'x', k: 'srage', id: m.id });
   };
@@ -67,7 +67,7 @@ module.exports = (Room, D) => {
     // выдохся: несколько секунд бьём со всей силы
     m.ult = null; m.ten = now + 5200; m.nextA = m.ten + 700; m.vul = m.ten; this.broadcast({ t: 'x', k: 'stn', id: m.id, ms: 5200 }); this.sSay(r, { k: 'eopen', id: m.id, ms: 5200 });
   };
-  R.eDm = function (m, r) { return ({ meadow: .6, autumn: .65, snow: .75, desert: .75, candy: .8 }[m.sKey] || 1) * (r && r.hd ? 1.45 : 1); };
+  R.eDm = function (m, r) { return ({ meadow: .6, autumn: .65, snow: .75, desert: .75, candy: .8 }[String(m.sKey).split('~')[0]] || 1) * (r && r.hd ? 1.45 : 1); };
 
   // ---------- новые удары ----------
   R.eAttack = function (m, t, td, now, r) {
