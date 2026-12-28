@@ -673,6 +673,10 @@ body.studio #studio{background:none;padding:0;display:grid;place-items:stretch;o
 body.tch #gHud{top:8px;font-size:14px;white-space:nowrap}@media (max-width:560px){body.tch #gHud{top:222px}}body.tch #gInv{bottom:auto;top:96px;font-size:13px}
 .glog{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.glog div{display:grid;justify-items:center;gap:1px;padding:8px 2px;border-radius:8px;background:#10303c;border:1px solid #2c4f5b;color:#c5dbe0}.glog i{font-style:normal;font-size:24px;line-height:1.25}.glog small{font-size:11px}.glog b{font-size:12px;min-height:15px}.glog .ok{opacity:.45}.glog .now{border:2px solid var(--sun);background:#21414e;color:#fff}.gopen{justify-self:start;padding:9px 18px;font-size:15px}.ggame .gbest{color:var(--aqua)}.ggame button{white-space:nowrap}
 @media (max-width:560px){.glog i{font-size:19px}.glog small{font-size:10px}.ggame{flex-wrap:wrap}.ggame button{margin-left:38px}}
+.ltabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.ltabs button{min-width:0;padding:8px 4px;font-size:13px;background:#21414e;color:#e1f8fb;border:1px solid #47646f}.ltabs button[aria-pressed=true]{background:var(--sun);color:#2a1a10;border-color:var(--sun)}
+.modal .lcost{display:flex;flex-wrap:wrap;gap:4px}.modal .lcost button{width:auto;height:auto;min-height:0;padding:3px 7px;font-size:12px;background:#183640;color:#cfe6ea;border:1px solid #35545f;border-radius:6px}.modal .lcost .ok{border-color:#4fae8f;color:#a8f0d0}.modal .lcost .no{border-color:#a8544a;color:#ffb8a8}
+@media(max-width:480px){.ltabs{grid-template-columns:repeat(2,1fr)}}
+.xrow>i[data-icon]{width:44px;height:44px;flex:none}.xrow>i canvas{width:44px;height:44px}
 .xrow.done{border-color:#4fae8f}.xrow.done small{color:#7be0b8}
 .xrow button,.xform .primary,.xout{padding:7px 12px;font-size:14px}.xout{justify-self:start;margin-top:8px}
 .xbar{height:6px;border-radius:3px;background:#091e28;overflow:hidden}.xbar i{display:block;height:100%;background:var(--aqua)}
@@ -1288,6 +1292,7 @@ body.tch #emoList kbd{display:none}
 
 <script src="/i18n.js"></script>
 <script src="/three.min.js"></script>
+<script src="/lands.js"></script>
 <script src="/shared.js"></script>
 <script src="/map.js"></script>
 <script src="/trees.js"></script>

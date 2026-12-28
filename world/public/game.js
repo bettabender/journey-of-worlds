@@ -54,6 +54,10 @@ for (const [k,v] of Object.entries(instruments))
 const WORKS_C = [['hide', 'Шкуры → 3 ✦', '🟤', { hide: 2 }], ['arrow', 'Стрелы ×4', '🏹', { wood: 1, stone: 1 }], ['gold', 'Золото → 3 ✦', '🥇', { gold: 1 }], ['diamond', 'Алмаз → 15 ✦', '💎', { diamond: 1 }], ['fossil', 'Окаменелость в музей → 4 ✦', '🐚', { fossil: 1 }], ['coal', 'Жжёный сахар', '🍬', { coal: 2, wood: 1 }]];
 const RANGED_C = new Set(['bow', 'crossbow', 'sling', 'slipper', 'iwand', 'lwand', 'fwork']), MELEE_C = new Set(['knife', 'wsword', 'club', 'ssword', 'spear', 'isword', 'hammer', 'gsword', 'dsword', 'dagg', 'baxe', 'fsword', 'salmon']);
 const TOOL_COST = { ...Object.fromEntries(Object.entries(instruments).map(([k,v]) => [k,v.cost])), knife: { wood: 1, iron: 1 }, ipick: { wood: 2, iron: 3 }, gpick: { iron: 2, gold: 3, gems: 3 }, iaxe: { wood: 2, iron: 2 }, bucket: { wood: 3, stone: 1 }, ibucket: { iron: 3 }, wsword: { wood: 4 }, club: { wood: 6 }, sling: { wood: 2, wool: 1 }, ssword: { wood: 2, stone: 4 }, spear: { wood: 3, stone: 2, wool: 1 }, bow: { wood: 4, wool: 2 }, shield: { wood: 4, iron: 2 }, isword: { wood: 2, iron: 4, coal: 1 }, crossbow: { wood: 4, iron: 3, wool: 2, coal: 1 }, hammer: { wood: 3, stone: 6, iron: 4 }, gsword: { iron: 2, gold: 4, gems: 4 }, dsword: { diamond: 3, iron: 3, gold: 1 }, shovel: { wood: 2, stone: 1 }, pickaxe: { wood: 2, stone: 2 }, axe: { wood: 2, stone: 1 }, rod: { wood: 2 }, lamp: { stone: 1, gems: 1 }, umbrella: { wood: 2 }, guitar: { wood: 3 }, skate: { wood: 3 }, balloon: { candy: 1 }, hoe: { wood: 2, stone: 1 }, boat: { wood: 5 }, sled: { wood: 3 }, hotair: { wool: 4, wood: 2 }, net: { wood: 2, wool: 1 }, kite: { wood: 2, wool: 2 }, drum: { wood: 2, wool: 1 }, camera: { stone: 1, gems: 2 }, magnet: { stone: 3, gems: 1 }, pogo: { wood: 2, stone: 1 }, torch: { wood: 1, coal: 1 }, flute: { wood: 1 }, compass: { iron: 1, stone: 1 }, binoc: { iron: 2, gems: 1 }, parachute: { wool: 4, wood: 1 }, dagg: { iron: 3, wood: 2 }, baxe: { iron: 6, wood: 4 }, fsword: { iron: 4, coal: 5, gold: 2, gems: 3 }, salmon: { fish: 5 }, slipper: { rubber: 2, wool: 2 }, iwand: { wood: 3, iron: 2, gems: 5 }, lwand: { copper: 6, iron: 3, gems: 8 }, fwork: { iron: 4, copper: 3, coal: 4 } };
+// ступени инструментов из материалов краёв — см. lands.js
+const LD = IslandWorld.LD, isAxe = k => Object.hasOwn(LD.AXE, k), isDigger = k => /pick/.test(k || '') || isAxe(k) || k === 'shovel' || k === 'hoe';
+for (const [k, T] of Object.entries(LD.TOOL)) { TOOLS.push([k, T[0], T[1], T[2], T[6] ? 'Оружие' : 'Инструменты получше']); TOOL_COST[k] = { ...T[3] }; if (T[6]) MELEE_C.add(k); }
+for (const [k, c] of Object.entries(LD.EXTRA)) Object.assign(TOOL_COST[k], c);
 for (const k of Object.keys(TOOL_COST)) if (!instruments[k]) TOOL_COST[k] = costUp(TOOL_COST[k]);
 const RES_IC = { rubber: '🟤', copper: '🟠', oil: '🛢️', wheel: '🛞', engine: '⚙️', fuel: '⛽', grass: '🌿', wood: '🪵', stone: '🪨', gems: '✦', dirt: '🟫', candy: '🍬', wool: '🧶', fish: '🐟', coal: '⚫', iron: '🔩', gold: '🥇', clay: '🧱', diamond: '💎', fossil: '🐚', arrow: '🏹', sand: '🏜️', wheat: '🌾' };
 const PROP_NAMES = ['бочка', 'куст', 'камень', 'ящик', 'тыква', 'стог сена', 'снеговик', 'гриб'];
@@ -91,9 +95,12 @@ let tDur = {}, tSpare = {}, dropMode = false; const drops = new Map(), bushT = n
 // с какого уровня открываются вещи и сколько они служат (как на сервере)
 const TLV = { ...Object.fromEntries(Object.entries(instruments).map(([k,v]) => [k,v.lv])), skate: 2, boat: 2, sled: 2, net: 2, kite: 2, drum: 2, sling: 2, bucket: 2, knife: 2, compass: 2, lamp: 3, camera: 3, pogo: 3, club: 3, ssword: 3, spear: 3, binoc: 3, bow: 4, iaxe: 4, ipick: 4, shield: 4, magnet: 4, parachute: 4, hotair: 5, ibucket: 5, isword: 5, crossbow: 6, hammer: 6, gpick: 7, gsword: 7, dsword: 9, salmon: 2, slipper: 3, dagg: 4, baxe: 5, iwand: 5, fwork: 6, fsword: 7, lwand: 8 };
 const DUR_C = { shovel: 60, pickaxe: 60, axe: 60, hoe: 50, rod: 40, ipick: 160, iaxe: 160, gpick: 300, bucket: 40, ibucket: 120, wsword: 40, club: 50, sling: 60, ssword: 80, spear: 80, bow: 80, shield: 60, isword: 160, crossbow: 140, hammer: 140, gsword: 220, dsword: 500, knife: 120, torch: 90, net: 50, dagg: 260, baxe: 140, fsword: 220, salmon: 70, slipper: 120, iwand: 160, lwand: 160, fwork: 110 };
+for (const [k, T] of Object.entries(LD.TOOL)) { TLV[k] = T[4]; DUR_C[k] = T[5]; }
+for (const [k, r] of Object.entries(LD.RES)) { ITEMS.push([k, r.n, r.ic]); RES_IC[k] = r.ic; }
 let buffs = {}, myLvl = 1, myXp = 0, ownAcc = [], treasure = null, evState = null, evEnd = 0, bloodMoon = false;
 const lvlOf = xp => 1 + Math.floor(Math.sqrt((xp | 0) / 25));
 const BLOCK_COL = ['#8a5a3a', '#c89a5a', '#9a96a8', '#b8504a', '#a8e0f5', '#7af0ff', '#ff9a40', '#7a5236', '#ff5d8f', '#ffe08a', '#f4eef8', '#bfe8ff', '#a8743a', '#b0acb8', '#c89a5a', '#d8a868', '#e8343a', '#e8c890', '#ff8fc8', '#ffc93c', '#c8643a', '#78c8f0', '#c8343a', '#7a4a2a', '#9a96a8', '#c89a5a', '#9a96a8', '#c89a5a', '#a8743a', '#f0dca0', '#e0c890', '#b8644a', '#c84a3a', '#d8dce8', '#ffc93c', '#e8c860', '#e8343a', '#bfe8ff', '#4a3020', '#f0eef4', '#4a4c54', '#4a4c54', '#f2c230', '#d8343a', '#8a5a3a', '#4a6ab8', '#a85a2a', '#7a4a2a', '#f2f4f6', '#e8e8ec', '#1a1a1e', '#8a5a3a', '#8a5a2a', '#ff6a1a', '#2f7a45', '#ffd23a', '#f6faff', '#d8343a', '#d8343a', '#ffffff', '#5a6ea8', '#c8783a', '#8a5a32', '#b8342c', '#e8ecf2', '#fff2c8', '#8a94a8', '#e0b030', '#a8acb8', '#8a5a32', '#6a6e7a', '#2a4a8a', '#a8acb8', '#ff3a3a', '#e8ecf2', '#3a7ad8', '#2a4a8a', '#e0b030', '#6a6e7a', '#6a6e7a', '#6a6e7a', '#3aa85a', '#8a8494', '#fff2c8', '#a8acb8', '#ff3a3a', '#1a1a1e', '#8a5a32', '#e0b030', '#3a9ad8', '#9a5ad8', '#3aa85a', '#c05aff', '#d8343a', '#c8783a', '#9a96a8', '#c89a5a', '#9a96a8', '#c89a5a', '#c8483a', '#ffd23a', '#ffc93c', '#4a9a4a', '#ff8fb0'];
+BLOCK_COL.push(...LD.BLOCK_COL); // кузница и блоки из материалов краёв
 const touch = matchMedia('(pointer:coarse)').matches;
 if (touch) document.body.classList.add('tch');
 { const IC = { kick: '🦶', e1: '👋', e2: '💃', e3: '💖', e4: '🪑', emo: '😊', eat: '🍎', plant: '🌸', fw: '🎆', view: '🎥', pockets: '🎒', hs: '🙈', build: '🧱', map: '🗺️', role: '🎭', shop: '👕', worlds: '🌍', settings: '⚙️', chat: '💬', moreToggle: '☰' };
@@ -798,6 +805,13 @@ function buildDeco(d, grp, pos, col, wp, wc) {
     add(new THREE.SphereGeometry(.22, 10, 8), 0x7ad8f0, 0, 2.6, 0, lg);
   }
   if (d.k === 'lamp') { add(new THREE.CylinderGeometry(.07, .09, 2.8, 6), 0x2a2a34, 0, 1.4, 0); add(new THREE.BoxGeometry(.38, .1, .38), 0x2a2a34, 0, 3.05, 0); add(new THREE.BoxGeometry(.3, .35, .3), 0, 0, 2.85, 0, lg); }
+  if (d.k === 'forge') { // городская кузница: горн, наковальня и навес
+    const c = new THREE.Group(); c.position.set(d.x, y, d.z); c.rotation.y = d.ry; const q = (geo, col, x, yy, z) => { const o = new THREE.Mesh(geo, mat(col)); o.position.set(x, yy, z); c.add(o); return o; };
+    for (const [w, h, l, x, yy, z, col] of LD.FORGE_PARTS) q(new THREE.BoxGeometry(w * 1.25, h * 1.25, l * 1.25), col, x * 1.25, yy * 1.25, z * 1.25);
+    for (const s of [-1, 1]) for (const z of [-.75, .85]) q(new THREE.BoxGeometry(.13, 2.7, .13), 0x5a3a22, s * 1.05, 1.35, z);
+    for (const s of [-1, 1]) q(new THREE.BoxGeometry(2.6, .1, 1.2), 0x6a4a58, 0, 2.85, .05 + s * .48).rotation.x = s * .42;
+    q(new THREE.CylinderGeometry(.2, .26, 1.3, 7), 0x6a6674, -.45, 3, .5); g.add(c);
+  }
   if (d.k === 'stall') {
     for (const [x, z] of [[-1, -.45], [1, -.45], [-1, .45], [1, .45]]) add(new THREE.BoxGeometry(.1, 2.2, .1), 0x7a4a2a, x, 1.1, z);
     add(new THREE.BoxGeometry(2.1, .8, .9), 0xa8743a, 0, .4, 0);
@@ -1427,6 +1441,7 @@ function blockTex(k) {
   const TEXK = { 24: 2, 26: 2, 25: 1, 27: 1, 95: 2, 96: 1, 97: 2, 98: 1 }; if (TEXK[k] !== undefined) return blockTex(TEXK[k]);
   if (k >= 29) {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = IslandWorld.rng(k * 977 + 13), fill = col => { g.fillStyle = col; g.fillRect(0, 0, 64, 64); };
+    if (LD.isBlock(k)) LD.paint(k, g, r);
     if (k === 40 || k === 41) { fill('#3c3e44'); for (let i = 0; i < 160; i++) { g.fillStyle = r() < .5 ? 'rgba(0,0,0,.25)' : 'rgba(255,255,255,.12)'; g.fillRect(r() * 64, r() * 64, 2, 2); } if (k === 41) { g.fillStyle = '#f4f0e0'; for (let y = 2; y < 64; y += 32) g.fillRect(29, y, 6, 20); g.fillStyle = '#f2c230'; g.fillRect(0, 0, 3, 64); g.fillRect(61, 0, 3, 64); } }
     if (k === 29) { fill('#f0dca0'); for (let i = 0; i < 90; i++) { g.fillStyle = r() < .5 ? 'rgba(160,120,60,.25)' : 'rgba(255,255,255,.3)'; g.fillRect(r() * 64, r() * 64, 2, 2); } }
     if (k === 30) { fill('#e0c890'); for (let y = 0; y < 64; y += 16) { g.fillStyle = 'rgba(150,110,50,.35)'; g.fillRect(0, y + 13, 64, 3); g.fillStyle = 'rgba(255,240,200,.25)'; g.fillRect(0, y, 64, 3); } }
@@ -1489,8 +1504,9 @@ function flameGeo(y0) {
 }
 const fireFlameGeo = flameGeo(-BS / 2 + .23);
 const NO_SHADOW = new Set([4, 11, 22, 37, 40, 41, 55, 61, 65, 67, 83]); // стекло, лёд, ковёр, дорога, гирлянда, провод, лампочка
-const SEE_THROUGH = k => (k >= 42 && k !== 47 && k !== 48 && k !== 82 && !STAIRS.has(k)) || k === 36 || k === 37 || k === 15 || k === 28 || k === 4 || k === 11 || k === 14 || k === 17 || k === 15 || k === 21 || k === 20 || k === 22;
-const blkMat0 = BLOCKS.map((_, k) => k === 54 || k === 55 ? glowMaterial() : k === 14 || k === 15 || k === 16 || k === 28 || (k >= 42 && !STAIRS.has(k)) ? new THREE.MeshLambertMaterial({ vertexColors: true }) : k === 36 ? new THREE.MeshBasicMaterial({ visible: false }) : k === 37 ? new THREE.MeshLambertMaterial({ map: blockTex(k), transparent: true, depthWrite: false }) : k === 6 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : k === 5 || k === 9 || k === 18 ? new THREE.MeshBasicMaterial({ map: blockTex(k) }) : new THREE.MeshLambertMaterial({ map: blockTex(k), transparent: k === 4 || k === 11 || k === 21, depthWrite: !(k === 4 || k === 11 || k === 21) }));
+const SEE_THROUGH = k => (k >= 42 && !LD.isBlock(k) && k !== 47 && k !== 48 && k !== 82 && !STAIRS.has(k)) || k === 36 || k === 37 || k === 15 || k === 28 || k === 4 || k === 11 || k === 14 || k === 17 || k === 15 || k === 21 || k === 20 || k === 22;
+const landMat = k => { const map = blockTex(k); return new THREE.MeshLambertMaterial(k === 112 ? { map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .6 } : { map }); };
+const blkMat0 = BLOCKS.map((_, k) => LD.isBlock(k) ? landMat(k) : k === 54 || k === 55 || k === LD.FORGE ? glowMaterial() : k === 14 || k === 15 || k === 16 || k === 28 || (k >= 42 && !STAIRS.has(k)) ? new THREE.MeshLambertMaterial({ vertexColors: true }) : k === 36 ? new THREE.MeshBasicMaterial({ visible: false }) : k === 37 ? new THREE.MeshLambertMaterial({ map: blockTex(k), transparent: true, depthWrite: false }) : k === 6 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : k === 5 || k === 9 || k === 18 ? new THREE.MeshBasicMaterial({ map: blockTex(k) }) : new THREE.MeshLambertMaterial({ map: blockTex(k), transparent: k === 4 || k === 11 || k === 21, depthWrite: !(k === 4 || k === 11 || k === 21) }));
 const blkMat = blkMat0.map(m => { m.shadowSide = THREE.FrontSide; return m; }); // в тень идут лицевые стороны блоков: под стеной и на стыках свет не просачивается
 // Дверь: ручка на одном и том же крае с обеих сторон (задняя грань зеркалится), тогда створки пары ставим ручками к центру.
 function doorGeo() {
@@ -1559,7 +1575,7 @@ function FURN_GEO() {
       if (d < 0 !== !!inner) for (let k = 0; k < 3; k++) uv.setXY(i + k, .5 - p.getZ(i + k) / BS, .5 - p.getX(i + k) / BS); }
     return g; };
   const stairOut = cornerStair([[1, 1]]), stairIn = cornerStair([[-1, 1], [1, 1], [1, -1]], true);
-  return { ...NEW_FURN(W0, W1), ...X_FURN(), ...TOWN_GEO(), ...EL_GEO(), 40: new THREE.BoxGeometry(BS, .2, BS).translate(0, -BS / 2 + .1, 0), 41: new THREE.BoxGeometry(BS, .2, BS).translate(0, -BS / 2 + .1, 0), 15: chair, 16: bed, 28: table, 24: half, 25: half, 26: stair, 27: stair, 95: stairOut, 96: stairOut, 97: stairIn, 98: stairIn, 36: new THREE.BoxGeometry(.01, .01, .01) };
+  return { ...NEW_FURN(W0, W1), ...X_FURN(), ...TOWN_GEO(), ...EL_GEO(), [LD.FORGE]: vcGeo(LD.FORGE_PARTS), 40: new THREE.BoxGeometry(BS, .2, BS).translate(0, -BS / 2 + .1, 0), 41: new THREE.BoxGeometry(BS, .2, BS).translate(0, -BS / 2 + .1, 0), 15: chair, 16: bed, 28: table, 24: half, 25: half, 26: stair, 27: stair, 95: stairOut, 96: stairOut, 97: stairIn, 98: stairIn, 36: new THREE.BoxGeometry(.01, .01, .01) };
 }
 const trampGeo = new THREE.BoxGeometry(BS, .45, BS).translate(0, -BS / 2 + .225, 0);
 const flameU = { uTime: { value: 0 } };
@@ -1628,6 +1644,7 @@ function rebuildBlocks(k, anim) {
         dm.rotation.y = right ? a0 + Math.PI - th : a0 + th; dm.position.x += ox * Math.cos(a0) + oz * Math.sin(a0); dm.position.z += -ox * Math.sin(a0) + oz * Math.cos(a0); }
     }
     if (k === 16 || k === 36) dm.position.y = W.fitBed(b) + BS / 2;
+    if (k === LD.FORGE) dm.position.y = elLift((b.x + .5) * BS, b.y, (b.z + .5) * BS) + BS / 2; // на склоне кузница стоит на земле, а не в ней
     if (isElK(k)) { dm.position.y = elY(b) + BS / 2; if (elWall(b)) dm.quaternion.copy(attQ(b.c)); }
     if (k === 6) {
       const f = W.fitFire(b, blockData.get(bkey(b.x, b.y - 1, b.z)));
@@ -2622,9 +2639,9 @@ function gear(parent, key, build) {
 }
 function farmTool(tg, h) {
   const mesh = gear(tg, h, (box, tube, shape) => {
-    const gold = h === 'gpick', iron = h === 'ipick' || h === 'iaxe';
-    const steel = gold ? 0xf6b535 : iron ? 0xb9c7d6 : 0x66768b;
-    const edge = gold ? 0xffed96 : iron ? 0xf1fcff : 0xb7c9d9;
+    const gold = h === 'gpick', iron = h === 'ipick' || h === 'iaxe', LT = LD.TOOL[h];
+    const steel = LT ? LT[7] : gold ? 0xf6b535 : iron ? 0xb9c7d6 : 0x66768b;
+    const edge = LT ? LT[8] : gold ? 0xffed96 : iron ? 0xf1fcff : 0xb7c9d9;
     tube(.038, 1, 0, .28, 0, 0xaa693b, 8);
     tube(.048, .29, 0, -.07, 0, 0x573327, 8);
     for (const y of [-.21, .075, .57]) tube(.05, .035, 0, y, 0, 0xd79c54);
@@ -2635,7 +2652,7 @@ function farmTool(tg, h) {
       tube(.035, .26, 0, .79, 0, edge, 6);
       for (const s of [-1,1]) box(.028,.16,.038,s*.05,-.265,0,steel).rotation.z = s*.63;
       box(.225,.048,.052,0,-.335,0,0x743c26);
-    } else if (h === 'axe' || h === 'iaxe') {
+    } else if (isAxe(h)) {
       shape([[-.13,.62],[.1,.62],[.27,.53],[.34,.66],[.33,.84],[.1,.77],[-.13,.77]],.105,-.052,steel);
       shape([[.27,.53],[.325,.49],[.397,.66],[.39,.87],[.33,.84],[.34,.66]],.108,-.054,edge);
       box(.11,.18,.13,0,.7,0,0x444553);
@@ -2887,6 +2904,7 @@ function musicalModel(tg,k) {
 // Один меш на вид ресурса используется и в интерфейсе, и на земле.
 function resourceModel(k) {
   const g = new THREE.Group();
+  if (LD.RES[k]) { const m = LAND.model(k); m.position.y = -.45; g.add(m); return g; }
   gear(g,'res/'+k,(cube,tube,shape,src) => {
     const {box,cone,band,gem,ball} = sculpt(src), ivory=0xffefd0, mint=0x75ce43, leaf=0x318e44, bark=0x814228;
     const stone = {stone:0x9ca7ba,dirt:0x986047,clay:0xd67452,coal:0x393348,sand:0xffd883,snow:0xe9f9ff};
@@ -3062,14 +3080,14 @@ function equipModel(a) {
   for (const grp of [a.toolG, a.toolBody, a.feetG]) while (grp.children.length) grp.remove(grp.children[0]);
   a.balloon = a.hotFlame = a.torchF = a.para = null;
   const h = a.hand, tg = a.toolG; a.handG.visible = !h; a.rodTip = null; a.rodG = null;
-  if (['pickaxe','ipick','gpick','axe','iaxe','shovel','hoe'].includes(h)) farmTool(tg, h);
+  if (isDigger(h)) farmTool(tg, h);
   if (MELEE_C.has(h)) { // оружие ближнего боя: всё в «палке», направленной вперёд
     const pg = new THREE.Group(); pg.position.set(0, -.08, .05); pg.rotation.x = 1.25; tg.add(pg);
-    const BLADE = { wsword: 0xb07a48, ssword: 0x9a96a8, isword: 0xe4e8f0, gsword: 0xffc93c, dsword: 0x7af0ff, fsword: 0xff8a3a };
+    const BLADE = { wsword: 0xb07a48, ssword: 0x9a96a8, isword: 0xe4e8f0, gsword: 0xffc93c, dsword: 0x7af0ff, fsword: 0xff8a3a, brsword: 0xd8944a, stsword: 0x9aaac2, tisword: 0xd0f0fa, xsword: 0xb49aff };
     if (BLADE[h]) {
-      const bm = h === 'fsword' ? new THREE.MeshLambertMaterial({ color: 0xff9a3a, emissive: 0xc83a00 }) : h === 'dsword' ? new THREE.MeshLambertMaterial({ color: 0x7af0ff, emissive: 0x2a6a80 }) : lam(BLADE[h]);
-      part(pg, new THREE.CylinderGeometry(.03, .03, .24, 6), lam(0x4a2a1a), 0, 0, 0); part(pg, new THREE.SphereGeometry(.045, 6, 5), lam(h === 'gsword' || h === 'dsword' ? 0xffd23a : 0x6a4a2a), 0, -.13, 0);
-      part(pg, new THREE.BoxGeometry(.3, .05, .07), lam(h === 'wsword' ? 0x7a4a2a : h === 'gsword' ? 0xffe27a : 0x5a5a66), 0, .14, 0);
+      const bm = h === 'fsword' ? new THREE.MeshLambertMaterial({ color: 0xff9a3a, emissive: 0xc83a00 }) : h === 'dsword' || h === 'xsword' ? new THREE.MeshLambertMaterial({ color: BLADE[h], emissive: h === 'xsword' ? 0x4a2ab0 : 0x2a6a80 }) : lam(BLADE[h]);
+      part(pg, new THREE.CylinderGeometry(.03, .03, .24, 6), lam(0x4a2a1a), 0, 0, 0); part(pg, new THREE.SphereGeometry(.045, 6, 5), lam(h === 'gsword' || h === 'dsword' || h === 'xsword' ? 0xffd23a : 0x6a4a2a), 0, -.13, 0);
+      part(pg, new THREE.BoxGeometry(.3, .05, .07), lam(h === 'wsword' ? 0x7a4a2a : h === 'gsword' || h === 'xsword' ? 0xffe27a : h === 'brsword' ? 0x9a5a2a : 0x5a5a66), 0, .14, 0);
       part(pg, new THREE.BoxGeometry(.08, .82, .025), bm, 0, .58, 0); part(pg, new THREE.ConeGeometry(.057, .14, 4), bm, 0, 1.06, 0).scale.z = .35;
     } else if (h === 'knife') { part(pg, new THREE.CylinderGeometry(.03, .032, .22, 6), lam(0x4a2a1a), 0, 0, 0); part(pg, new THREE.BoxGeometry(.12, .03, .05), GM.gray, 0, .12, 0); part(pg, new THREE.BoxGeometry(.06, .3, .015), lam(0xe4e8f0), 0, .28, 0); part(pg, new THREE.ConeGeometry(.03, .1, 4), lam(0xe4e8f0), 0, .48, 0).scale.z = .3;
     } else if (h === 'club') { part(pg, new THREE.CylinderGeometry(.11, .045, .95, 7), lam(0x8a5a32), 0, .45, 0); for (let i = 0; i < 4; i++) part(pg, new THREE.BoxGeometry(.06, .06, .06), GM.gray, Math.cos(i * 1.57) * .1, .75, Math.sin(i * 1.57) * .1); }
@@ -3732,7 +3750,7 @@ function stepFlyers(dt) {
 // ================= мобы =================
 const mobs = new Map();
 const MOB_NAMES = ['Корова', 'Бык', 'Телёнок', 'Зомби', 'Овца', 'Курица', 'Свинья', 'Лошадь', 'Призрак', 'Скелет', 'Великан', 'Житель', 'Лиса', 'Заяц', 'Олень', 'Медведь', 'Пингвин', 'Лягушка', 'Верблюд', 'Обезьянка', 'Утка', 'Кот', 'Собака', 'Птица', 'Тележка', 'Велосипед', 'Машина «Жук»', 'Грузовик', 'Гоночный болид', 'Монстр-трак', 'Амфибия', 'Диско-кар', 'Снежный великан', 'Кракен', 'Пиратский корабль', 'Лодка', 'Парусный корабль', 'Самолёт', 'Воздушный шар', 'Сани Деда Мороза'];
-const BIRD_N = ['Воробей', 'Ворона', 'Голубь', 'Чайка'], petMode = new Map(), cleared = new Set(), ROT_B = new Set([12, 14, 15, 16, 17, 21, 23, 26, 27, 36, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 56, 58, 59, 60, 66, 70, 74, 77, 78, 79, 80, 81, 87, 88, 91, 93, 94, 95, 96, 97, 98]);
+const BIRD_N = ['Воробей', 'Ворона', 'Голубь', 'Чайка'], petMode = new Map(), cleared = new Set(), ROT_B = new Set([104, 12, 14, 15, 16, 17, 21, 23, 26, 27, 36, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 56, 58, 59, 60, 66, 70, 74, 77, 78, 79, 80, 81, 87, 88, 91, 93, 94, 95, 96, 97, 98]);
 MOB_NAMES[40] = 'Хранитель края'; MOB_NAMES[41] = 'Плот'; const HOSTILE = new Set([3, 8, 9, 10, 32, 33, 34, 40]);
 const COW_COL = [[0xffffff, 0x2a2228], [0x8a5a3a, 0xffffff], [0xc8955a, 0x7a4a2a], [0xf2e8d8, 0x6a4a3a]];
 const BULL_COL = [[0x3a2418, 0x1e120c], [0x1a1a1f, 0x444450], [0x6a3a1e, 0x3a1e0e], [0x2a1a12, 0x5a3a2a]];
@@ -5008,10 +5026,10 @@ function supplies(panel,matches,head){
       if(group!==grp){head(grp);group=grp;}
       const b=labelNode('button','','owned');b.type='button';
       b.append(modelIcon(labelNode('span','','ic'),'res:'+k),labelNode('b',tr(n)+' ×'+inv[k]));
-      const action=pinSlot>=0?'Закрепить':foodGroup?'Съесть':k==='butterfly'?'Отпустить':k==='sapling'?'Посадить':'Материал';
+      const action=pinSlot>=0?'Закрепить':foodGroup?'Съесть':k==='butterfly'?'Отпустить':k==='sapling'?'Посадить':LD.where(k).length||LD.SMELT[k]?'Что это?':'Материал';
       b.append(labelNode('em',tr(action)));
-      b.disabled=!canUse;
-      b.onclick=()=>pinSlot>=0?pinItem('res:'+k):useSupply(k);
+      b.disabled=!canUse&&action!=='Что это?';
+      b.onclick=()=>pinSlot>=0?pinItem('res:'+k):canUse?useSupply(k):LAND.info(k);
       panel.append(b);
     }
   }
@@ -5907,7 +5925,7 @@ function toolModel(k) {
   group.add(a.toolG, a.toolBody, a.feetG);
   if (a.para) { a.para.visible = true; a.para.position.y = 2.45; }
   if (a.kite) { a.kite.position.set(0,0,0); a.kiteLine.visible = false; group.remove(a.kiteLine); a.kiteLine.geometry.dispose(); a.kiteLine.material.dispose(); }
-  if (['pickaxe','ipick','gpick','axe','iaxe','shovel','hoe'].includes(k))
+  if (isDigger(k))
     a.toolG.children[0].rotation.set(-.17,.25,-.6);
   else if (k === 'guitar') a.toolBody.children[0].rotation.z = .66;
   else if (k === 'compass') { a.toolG.rotation.x = .55; }
@@ -5922,10 +5940,10 @@ function toolModel(k) {
   return group;
 }
 const groupsUI = [
-  ['Инструменты','shovel pickaxe ipick gpick axe iaxe hoe rod net bucket ibucket'],
+  ['Инструменты','shovel pickaxe bpick ipick gpick spick tpick xpick axe braxe iaxe staxe taxe xaxe hoe rod net bucket ibucket'],
   ['Снаряжение','torch lamp compass binoc camera umbrella shield magnet'],
   ['Транспорт','skate boat sled hotair pogo balloon kite parachute'],
-  ['Оружие','knife wsword ssword isword gsword dsword club spear hammer dagg baxe fsword salmon bow crossbow sling slipper iwand lwand fwork'],
+  ['Оружие','knife wsword ssword brsword isword gsword stsword dsword tisword xsword club spear hammer dagg baxe fsword salmon bow crossbow sling slipper iwand lwand fwork'],
   ['Музыка',songs.join(' ')]
 ];
 const pocketGroups=new Map();
@@ -6560,7 +6578,7 @@ function ghostShape(k) { // лестницу показываем лестниц
 }
 function costOf(k) { const c = {}; for (const [r, v] of Object.entries(BLOCKS[k].cost)) c[r] = me && me.role === 6 ? Math.ceil(v / 2) : v; return c; }
 function canAfford(k) { return Object.entries(costOf(k)).every(([r, v]) => (r === 'gems' ? me.gems : inv[r] | 0) >= v); }
-const BGROUPS = [['Стены и пол', [0, 1, 38, 2, 39, 3, 31, 29, 30, 33, 34, 35, 4, 37, 11, 7, 32, 10, 22]], ['Полублоки, лестницы, двери', [13, 24, 25, 26, 27, 95, 96, 97, 98, 14, 12]], ['Машины и дороги', [44, 43, 40, 41, 42, 53]], ['Мебель, свет и уют', [15, 28, 16, 45, 46, 47, 48, 49, 50, 51, 52, 23, 5, 6, 9, 17, 20, 21]], ['Веселье и участок', [99, 19, 8, 18, 100, 101, 102, 103]], ['Клан и торговля', [58, 59, 60]], ['Электричество: провода и сигналы', [61, 82, 62, 63, 72, 64, 73, 74, 71, 75]], ['Электричество: сильный ток', [76, 77, 81]], ['Электричество: логика', [70, 78, 79, 80]], ['Электричество: свет, звук и двери', [65, 83, 85, 69, 86, 93, 66, 67]], ['Электричество: машины и ловушки', [84, 87, 88, 94, 89, 91, 92, 90, 68]], ['Новый год', [54, 55, 56, 57]]];
+const BGROUPS = [['Стены и пол', [0, 1, 38, 2, 39, 3, 31, 29, 30, 33, 34, 35, 4, 37, 11, 7, 32, 10, 22]], ['Полублоки, лестницы, двери', [13, 24, 25, 26, 27, 95, 96, 97, 98, 14, 12]], ['Материалы краёв', Array.from({ length: LD.BLK.length - 1 }, (_, i) => LD.FORGE + 1 + i)], ['Машины и дороги', [104, 44, 43, 40, 41, 42, 53]], ['Мебель, свет и уют', [15, 28, 16, 45, 46, 47, 48, 49, 50, 51, 52, 23, 5, 6, 9, 17, 20, 21]], ['Веселье и участок', [99, 19, 8, 18, 100, 101, 102, 103]], ['Клан и торговля', [58, 59, 60]], ['Электричество: провода и сигналы', [61, 82, 62, 63, 72, 64, 73, 74, 71, 75]], ['Электричество: сильный ток', [76, 77, 81]], ['Электричество: логика', [70, 78, 79, 80]], ['Электричество: свет, звук и двери', [65, 83, 85, 69, 86, 93, 66, 67]], ['Электричество: машины и ловушки', [84, 87, 88, 94, 89, 91, 92, 90, 68]], ['Новый год', [54, 55, 56, 57]]];
 const defaultBlocks=[1,0,2,3,4,7,14,12];
 build.slots=defaultBlocks.slice();
 build.k=build.slots[0];
@@ -6758,6 +6776,7 @@ function useClick(nx, ny, right) {
       if (me.cave) { const o = ctx.cands?.filter(q => q.k === 'ore').sort((a, b) => a.d - b.d)[0]; if (o) { net({ t: 'act', a: 'ore', id: me.caveId, i: o.o.i }); emote(me, 9); return; } }
       else { ray.setFromCamera(ndc.set(nx, ny), camera); for (const g of gemMeshes.values()) if (g.userData.h && Math.hypot(g.position.x - me.g.position.x, g.position.z - me.g.position.z) < 2.9 && ray.ray.distanceToPoint(_gemP.copy(g.position).setY(g.position.y + .5)) < .8) { net({ t: 'act', a: 'gemhit', id: g.userData.id }); emote(me, 9); return; } }
     }
+    if (h !== 'shovel' && !right && !me.cave) { ray.setFromCamera(ndc.set(nx, ny), camera); if (LAND.click(ray.ray)) return; }
     const t = buildTarget(nx, ny); if (!t) return toast('Слишком далеко — подойди ближе');
     if (h === 'shovel' && (keys.ShiftLeft || keys.ShiftRight) && t.ground) { net({ t: 'path', x: +t.ground.x.toFixed(2), z: +t.ground.z.toFixed(2) }); emote(me, 17); return; } // Shift+клик лопатой — тропинка
     if (h === 'shovel') {
@@ -6853,8 +6872,8 @@ function strike() {
 }
 // ================= бой =================
 // Удар по нажатию, серия из трёх; удержание — сильный удар. Блок в последний момент — отбив. Перекат спасает от любого удара.
-const WCD = { '': 450, knife: 300, wsword: 420, club: 620, ssword: 430, spear: 520, isword: 400, hammer: 950, gsword: 320, dsword: 380, dagg: 190, baxe: 820, fsword: 380, salmon: 420 }, WRE = { '': 2.8, knife: 2.6, spear: 4.2, dagg: 2.6 };
-const WCOL = { gsword: 0xffd23a, dsword: 0x7af0ff, fsword: 0xff8a3a, salmon: 0xff9a8a, dagg: 0xd8c8ff }, WCLS = { knife: 'dagger', dagg: 'dagger', spear: 'spear', hammer: 'heavy', baxe: 'heavy', club: 'heavy', '': 'fist' };
+const WCD = { ...Object.fromEntries(Object.entries(LD.TOOL).filter(e => e[1][6]).map(([k, T]) => [k, T[6][2]])), '': 450, knife: 300, wsword: 420, club: 620, ssword: 430, spear: 520, isword: 400, hammer: 950, gsword: 320, dsword: 380, dagg: 190, baxe: 820, fsword: 380, salmon: 420 }, WRE = { '': 2.8, knife: 2.6, spear: 4.2, dagg: 2.6 };
+const WCOL = { brsword: 0xffc88a, stsword: 0xc8d8ea, tisword: 0xd0f0fa, xsword: 0xc8a8ff, gsword: 0xffd23a, dsword: 0x7af0ff, fsword: 0xff8a3a, salmon: 0xff9a8a, dagg: 0xd8c8ff }, WCLS = { knife: 'dagger', dagg: 'dagger', spear: 'spear', hammer: 'heavy', baxe: 'heavy', club: 'heavy', '': 'fist' };
 const FK = new Set(['sta', 'dn', 'stn', 'wu', 'miss', 'pko', 'pup2', 'atk', 'blk', 'pry', 'bhit', 'brk', 'ddg']);
 const FT = { next: 0, want: 0, down: 0, chg: 0, blk: 0, dodge: 0, sta: 100, staT: 0, staOn: 0, tap: '', tapT: 0, near: null, nearT: 0, tipT: 0, cb: 0, cbT: 0, pred: 0, tgt: null, tgtT: 0, face: null, faceT: 0, foeT: 0, btn: false };
 const wCls = h => WCLS[h] || (MELEE_C.has(h) ? 'sword' : 'fist'), staNow = now => Math.min(100, FT.sta + (now - FT.staT) / 1000 * 24 * (FT.blk ? .35 : 1));
@@ -7052,6 +7071,7 @@ function findContext() {
     ch.rocks.forEach((r, ri) => { if (W.felled.has(r.key)) { if (!cleared.has(r.key)) { const d = Math.hypot(r.x - p.x, r.z - p.z) - r.s * .5; if (d < 2 && (!c.stump || d < c.stump.d)) c.stump = { key: r.key, d, r: 1 }; } return; } const d = Math.hypot(r.x - p.x, r.z - p.z) - r.s; if (d < 2 && d < rd) { rd = d; c.rock = { cx: cx + i, cz: cz + j, i: ri, r }; } });
   }
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) (W.chunk(cx + i, cz + j).bushes || []).forEach(bu => { if (W.felled.has(bu.key)) return; const d = Math.hypot(bu.x - p.x, bu.z - p.z) - .45 * bu.s; if (d < 1.4 && (!c.bush || d < c.bush.d)) c.bush = { o: bu, cx: cx + i, cz: cz + j, d }; });
+  if (!me.cave && !me.riding) LAND.cands(c.cands, p);
   if (c.grass) c.cands.push({ ...c.grass, d: c.grass.d + .85 });
   if (c.bush) c.cands.push({ k: 'bush', o: c.bush.o, b: c.bush, d: c.bush.d + .2 });
   for (const dr of drops.values()) { const d = Math.hypot(dr.x - p.x, dr.z - p.z); if (d < 2 && Math.abs(dr.y - p.y) < 2.5) c.cands.push({ k: 'drop', o: dr, d: d - .6 }); }
@@ -7175,7 +7195,10 @@ function menuFor(t) {
   if (t.k === 'mine') return { title: t.o.ice ? 'Ледяная пещера' : 'Шахта', opts: [A('Спуститься вниз', () => enterCave(t.o))] };
   if (t.k === 'cart') return { title: 'Вагонетка', opts: [A('Обыскать вагонетку', () => { net({ t: 'act', a: 'cart', id: me.caveId }); emote(me, 9); }, '⛏')] };
   if (t.k === 'drop') { const d = t.o, L = d.tl ? '' : ' ×' + d.n; return { title: 'На земле', opts: [A('Поднять: ' + (d.nm || 'вещь') + L, () => { net({ t: 'act', a: 'pickup', id: d.id }); emote(me, 17); }, '✋')] }; }
+  if (t.k === 'node') return { title: LAND.title(t.o), opts: [A('Добыть', () => LAND.take(t.o))] };
+  if (t.k === 'forge') return { title: 'Кузница', opts: [A('Открыть кузницу', openForge, '🔥')] };
   if (t.k === 'stall') return { title: 'Рыночный прилавок', opts: [
+    ...LAND.stall(A),
     A('Купить хлеб за 1 ✦', act('trade', { stall: true, op: 'bread' })),
     A('Купить 4 семени за 1 ✦', act('trade', { stall: true, op: 'seeds' })),
     A('Обменять 2 рыбы → хлеб', act('trade', { stall: true, op: 'fish' })),
@@ -7229,6 +7252,8 @@ function openMenu(sub) { // sub — вложенное меню (игрок вн
   ctx = findContext();
   if (!ctx.target) return toast('Рядом нет ничего интересного. Подойди к животному, дереву, камню, воде или игроку');
   if (ctx.target.k === 'sq' && !sub?.k) return storyUse(ctx.target.o);
+  if (ctx.target.k === 'node' && !sub?.k) return LAND.take(ctx.target.o); // растение или жила — сразу, без меню
+  if (ctx.target.k === 'forge' && !sub?.k) return openForge();
   const m = menuFor(sub?.k ? sub : ctx.target); if (!m) return;
   menu = { ...m, key: targetKey(sub?.pet ? sub : ctx.target) }; if (document.pointerLockElement === cv) { menuLock = true; document.exitPointerLock(); }
   const el = $('menu'); el.textContent = '';
@@ -7462,7 +7487,7 @@ addEventListener('resize', resize); resize();
 
 // ================= подсказки =================
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const TARGET_NAME = { gem: 'Кристалл', stall: 'Рыночный прилавок', well: 'Колодец', fountain: 'Фонтан', grass: 'Трава', house: 'Дом', roof: 'Лестница на крышу', drop: 'Вещь на земле', snow: 'Снег', cart: 'Вагонетка', tree: 'дерево', rock: 'камень', fire: 'костёр', water: 'вода', chest: 'сундук', mine: 'шахта', caveExit: 'выход наверх', ore: 'руда', crop: 'грядка', blk: 'постройка', nytree: 'новогодняя ёлка' };
+const TARGET_NAME = { forge: 'Кузница', gem: 'Кристалл', stall: 'Рыночный прилавок', well: 'Колодец', fountain: 'Фонтан', grass: 'Трава', house: 'Дом', roof: 'Лестница на крышу', drop: 'Вещь на земле', snow: 'Снег', cart: 'Вагонетка', tree: 'дерево', rock: 'камень', fire: 'костёр', water: 'вода', chest: 'сундук', mine: 'шахта', caveExit: 'выход наверх', ore: 'руда', crop: 'грядка', blk: 'постройка', nytree: 'новогодняя ёлка' };
 let promptKey = '';
 function showPrompt(now) {
   const L = [];
@@ -7486,6 +7511,7 @@ function showPrompt(now) {
       if (t.k === 'm') nm = t.o.kind === 40 ? guardName(t.o.v) : tr(MOB_NAMES[t.o.kind] || 'Зверёк').toLowerCase();
       if (t.k === 'sq') nm = t.o.nm;
       if (t.k === 'bush') nm = bushName(t.o);
+      if (t.k === 'node') nm = LAND.title(t.o);
       if (t.k === 'stump') nm = t.o.r ? 'Щебень' : 'Пень';
       L.push(K('E') + 'действия: ' + nm);
     }
@@ -8697,14 +8723,14 @@ const X_HOW = { wood: 'Руби деревья', stone: 'Добывай каме
 const X_GROUPS = [['Добыча и хозяйство', 'wood stone fish harvest cook pet tame breed bug plant'], ['Бой и отвага', 'kill boss sea night faint'], ['Путешествия', 'walk swim horse drive taxi fly sky chute world'], ['Сокровища', 'gem chest isle tmap gift'], ['Мастерство', 'place build tune repair el'], ['Друзья и игры', 'quest sale buy goal win emote'], ['Упорство', 'day time level star']];
 const xnet = (a, o = {}) => net({ t: 'x', a, ...o });
 function openX() { if (document.pointerLockElement) document.exitPointerLock(); closeMenu(); $('xModal').hidden = false; drawJournal(); }
-function openJournal() { if (!me) return; if (!$('xModal').hidden) { $('xModal').hidden = true; return; } if (xTab === 'shop' || xTab === 'tune') xTab = 'day'; xnet(xTab); if (xTab === 'day') xnet('games'); openX(); }
+function openJournal() { if (!me) return; if (!$('xModal').hidden) { $('xModal').hidden = true; return; } if (xTab === 'shop' || xTab === 'tune' || xTab === 'forge') xTab = 'day'; xnet(xTab); if (xTab === 'day') xnet('games'); openX(); }
 const E = (tag, cls = '', text = '', on = null) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== '') e.textContent = text; if (on) { e.type = 'button'; e.onclick = on; } return e; };
 const xInput = (id, ph, max, num, val = '') => { const i = E('input', 'field'); i.id = id; i.placeholder = tr(ph); i.setAttribute('aria-label', tr(ph)); i.maxLength = max; if (num) { i.type = 'number'; i.min = 1; i.max = num; } i.value = val; i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') $('xModal').hidden = true; }; return i; };
 function xItems(have, on, empty) { const g = E('div', 'xitems'); for (const [k, n] of have) { const b = E('button', '', '', () => on(k, n)); b.append(E('i', '', itemIc(k)), E('span', '', itemName(k)), E('b', '', String(n))); g.append(b); } if (!have.length) g.append(E('p', 'xhint', empty)); return g; }
 let xPick = '', xColor = 0;
 function drawJournal() {
-  const box = $('xBody'), y = box.scrollTop, keep = {}; for (const i of box.querySelectorAll('input')) keep[i.id] = i.value; const foc = document.activeElement?.id;
-  box.textContent = ''; const shop = xTab === 'shop', tune = xTab === 'tune'; $('xTabs').hidden = shop || tune; $('xTitle').textContent = shop ? 'Магазин' : tune ? 'Починка и тюнинг' : 'Задания и клан';
+  const box = $('xBody'), y = box.scrollTop, keep = {}; if (xTab === 'forge') clearIcons(box); for (const i of box.querySelectorAll('input')) keep[i.id] = i.value; const foc = document.activeElement?.id;
+  box.textContent = ''; const shop = xTab === 'shop', tune = xTab === 'tune', forge = xTab === 'forge'; $('xTabs').hidden = shop || tune || forge; $('xTitle').textContent = forge ? 'Кузница' : shop ? 'Магазин' : tune ? 'Починка и тюнинг' : 'Задания и клан';
   for (const b of $('xTabs').children) b.setAttribute('aria-pressed', b.value === xTab);
   if (xTab === 'games') drawGames(box);
   if (xTab === 'tw') drawTown(box);
@@ -8719,7 +8745,7 @@ function drawJournal() {
     for (const [t, ks] of X_GROUPS) { const L = ks.split(' '); box.append(E('h3', 'xgr', tr(t) + ' · ' + L.reduce((s, k) => s + lv(k), 0) + ' / ' + L.length * 3 + ' ★')); for (const k of L) { const v = Math.floor(xDay.st[k] || 0), T = X_TIER[k], l = lv(k), n = T[Math.min(l, 2)]; const r = xBar(X_ACH[k], Math.min(v, n), n, '★'.repeat(l) + '☆'.repeat(3 - l), l === 3), q = r.children[1].children[1]; q.textContent = tr(X_HOW[k]) + ' · ' + q.textContent; box.append(r); } }
   }
   if (xTab === 'top') { if (!xTop) box.append(E('p', 'xhint', 'Загружаем…')); else { const c = E('div', 'xcols'); for (const [t, l, f] of [['Опыт', xTop.xp, v => tr('ур.') + ' ' + (1 + Math.floor(Math.sqrt(v / 25)))], ['Достижения', xTop.ach, v => v + ' ★'], ['Богачи', xTop.gems, v => v + ' ✦']]) { const o = E('ol'); o.append(E('h3', '', t)); for (const [n, v] of l) { const r = E('li', n === me.name ? 'me' : ''); r.append(E('span', '', n), E('b', '', f(v))); o.append(r); } c.append(o); } box.append(c); } }
-  if (xTab === 'clan') drawClan(box); if (shop) drawShop(box); if (tune) drawTune(box);
+  if (xTab === 'clan') drawClan(box); if (shop) drawShop(box); if (tune) drawTune(box); if (forge) LAND.draw(box);
   for (const i of box.querySelectorAll('input')) if (keep[i.id]) i.value = keep[i.id]; if (foc) box.querySelector('#' + CSS.escape(foc))?.focus(); box.scrollTop = y;
 }
 function xRow(ic, a, b, btn) { const r = E('div', 'xrow'), t = E('div'); t.append(E('b', '', a), E('small', '', b)); r.append(E('i', '', ic), t); if (btn) r.append(btn); return r; }
@@ -8754,6 +8780,7 @@ function drawShop(box) {
 for (const b of $('xTabs').children) b.onclick = () => { xTab = b.value; $('xBody').scrollTop = 0; xnet(xTab === 'ach' ? 'day' : xTab); if (xTab === 'day') xnet('games'); drawJournal(); };
 function xBlockMenu(b, A) {
   const B = { x: b.x, y: b.y, z: b.z }, X = (a, o = {}) => () => xnet(a, { ...B, ...o });
+  if (b.k === LD.FORGE) return { title: 'Кузница', opts: [A('Открыть кузницу', openForge, '🔥')] };
   if (b.k === 99) return { title: 'Ратуша', opts: [A('Управлять городом', () => { xTab = 'tw'; xnet('tw'); openX(); }, '🏛'), A('Забрать со склада', X('twg'), '📦')] };
   if (b.k === 100) return { title: 'Резиновая утка', opts: [A('Сжать', X('fun'), '🦆')] };
   if (b.k === 101) return { title: 'Золотой трон', opts: [A('Смыть', X('fun'), '🚽')] };
@@ -8827,6 +8854,7 @@ function animTune(o, dt) {
   const p = o.g.position, r = o.g.rotation.y, f = o.kind === 28 ? -1.2 : 1.1; if (me && Math.hypot(p.x - me.g.position.x, p.z - me.g.position.z) < 60) burst(p.x + Math.sin(r) * f, p.y + 1.1, p.z + Math.cos(r) * f, { kind: 'g', ch: '☁', colors: hp <= 0 ? ['#2a2a2e', '#4a4a50'] : ['#7a7a80', '#a0a0a8'], n: 1, sp: .4, up: 1.6, g: -1, life: 1.3, size: .7 });
 }
 const myTu = () => { const o = me && mobs.get(me.riding); return o?.vi?.u || [100, 0, 0, 0, 0, '']; };
+function openForge() { xTab = 'forge'; LAND.tab = 'melt'; openX(); }
 function openTune(o) { tuneId = o.id; xTab = 'tune'; openX(); }
 const partCost = c => costStr(Object.fromEntries(Object.entries(c).filter(([, n]) => n > 0)));
 function drawTune(box) {
@@ -9205,10 +9233,18 @@ const E_COL = [0xffffff, 0xff9a3a, 0x8fd8ff, 0xffd166, 0xff8fc8, 0x5ade6a, 0xff7
 };
 const EPIC = Epic({ THREE, scene, camera, mobs, burst, floatAt, sfx, tone, hiss, SFX, tr, textSprite, dropSprite, act, banner, mobHp, shardGeo, touch, me: () => me, W: () => W, avatar: avatarById, name: v => guardName(v), rumble, bump: v => { bumpT = Math.max(bumpT, v); }, shake: () => SET.shake ? shake : 0, fov: () => SET.fov + (camera.aspect < .8 ? 12 : 0), color: v => E_COL[v] || 0xc8c8d8, clearCam: cineCam, closed: b => !!siteOf(b)?.room, dark: o => Math.max(nt, ceilingAt(o.g.position.x, o.g.position.z, o.g.position.y) < Infinity ? .6 : 0),
   closeTalk: () => { $('talkModal').hidden = true; closeMenu(); }, faceTo: (x, z) => { const p = me.g.position; camYaw = Math.atan2(p.x - x, p.z - z); camPitch = .34; fpPitch = .05; if (!me.riding) me.g.rotation.y = Math.atan2(x - p.x, z - p.z); } });
+// ---------- ресурсы краёв и кузница: облики, месторождения и окно — в lands.js ----------
+const LAND = Lands({ THREE, scene, mats: { glow: landGlow() }, tr, E, xRow, toast, sfx: (n, at) => sfx({ no: 'pop', craft: 'clang', ole: 'gem' }[n] || n, at), burst, floatAt, banner, net, xnet, BS, me: () => me, W: () => W, inv: () => inv, dur: () => tDur, tools: () => tools, lvl: () => myLvl, tlv: k => TLV[k] || 1, durMax: DUR_C, cost: TOOL_COST, blocks: BLOCKS, rng: IslandWorld.rng, icon: modelIcon,
+  toolRow: k => TOOLS.find(t => t[0] === k), toolName: k => TOOLS.find(t => t[0] === k)?.[1] || k, itemName, itemIc, ver: () => blkVer, blk: (x, y, z) => blockData.has(bkey(x, y, z)), emote: e => emote(me, e), open: () => xTab === 'forge' && !$('xModal').hidden, redraw: () => drawJournal(), now: () => sNow(),
+  town: () => W.townAt(me.g.position.x, me.g.position.z), blockNear: (k, r) => { const p = me.g.position; for (const b of blockData.values()) if (b.k === k && Math.hypot((b.x + .5) * BS - p.x, (b.z + .5) * BS - p.z) < r && Math.abs(b.y * BS - p.y) < 3) return true; return false; } });
+// цвет по вершинам, свечение редких пород и общий с миром снег, дождь и сумрак
+function landGlow() { const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); envTint(m); const old = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { old.call(m, sh, r); sh.uniforms.uTime = flameU.uTime; sh.fragmentShader = 'uniform float uTime;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
+  if (vColor.r >= 1.99) { vec3 gc = vColor - 2.0; diffuseColor.rgb = gc * .5; totalEmissiveRadiance += gc * (.5 + .3 * sin(uTime * 2.2 + dot(gc, vec3(3.0, 7.0, 11.0)))); }
+  else diffuseColor.rgb *= vColor;`); }; m.customProgramCacheKey = () => 'landglow'; m.keep = true; return m; }
 // ---------- жители, генералы и «Легенды»: сами объекты и слова — в tale.js ----------
 for (const n in GENS) { const g = GENS[n]; STORY_L[g.b] = { ic: g.ic, c: g.c, tr: g.isle, how: '', g: g.n, t: '', got: '', bad: '' }; }
 const TALE = Tale({ THREE, scene, part, lam, glow: sGlow, makeHuman, squash, textSprite, E, talk, last: v => { talkLast = v; }, toast, banner, sfx, burst, tr, sTip, xnet, L: STORY_L, prizeBox, lootTxt: l => lootTxt(l), mobs, xRow, far: isFar, site: k => siteOf(k), me: () => me, W: () => W, st: () => sSt, npc: () => sW.npc, left: () => EPIC.left(), shut: () => { $('bookModal').hidden = $('talkModal').hidden = true; closeMenu(); }, redraw: () => { storyShards(); if (sSt && !$('bookModal').hidden) drawBook(); } });
-function storyClear() { TALE.clear(); for (const k in sG) { scene.remove(sG[k].g); delete sG[k]; } if (sNpc) scene.remove(sNpc.g); sNpc = null; if (sClueG) scene.remove(sClueG); sClueG = null; for (const q of [sObjG, sWispG, sSkyG, sFriend && sFriend.g, ...sEvG.values()]) if (q) scene.remove(q); sObjG = sWispG = sSkyG = sFriend = null; sEvG.clear(); for (const b of sBagG.splice(0)) scene.remove(b); for (const t of sTele.splice(0)) scene.remove(t.m); }
+function storyClear() { TALE.clear(); LAND.reset(); for (const k in sG) { scene.remove(sG[k].g); delete sG[k]; } if (sNpc) scene.remove(sNpc.g); sNpc = null; if (sClueG) scene.remove(sClueG); sClueG = null; for (const q of [sObjG, sWispG, sSkyG, sFriend && sFriend.g, ...sEvG.values()]) if (q) scene.remove(q); sObjG = sWispG = sSkyG = sFriend = null; sEvG.clear(); for (const b of sBagG.splice(0)) scene.remove(b); for (const t of sTele.splice(0)) scene.remove(t.m); }
 function storyBuild() {
   storyClear(); if (!sW || !W) return;
   for (const s of sW.sites) {
@@ -9563,7 +9599,7 @@ function drawLog(box) { // сундук за вход: семь дней по к
 
 // ---------- сообщения сервера ----------
 function storyMsg(m) {
-  if (EPIC.msg(m) || TALE.msg(m)) return; if (['sget', 'shard', 'sagain', 'sfin'].includes(m.k) && !m.lt && EPIC.left()) { m.lt = 1; return void setTimeout(() => storyMsg(m), EPIC.left() + 250); } // награда — после сцены
+  if (EPIC.msg(m) || TALE.msg(m) || LAND.msg(m)) return; if (['sget', 'shard', 'sagain', 'sfin'].includes(m.k) && !m.lt && EPIC.left()) { m.lt = 1; return void setTimeout(() => storyMsg(m), EPIC.left() + 250); } // награда — после сцены
   if (m.k === 'sw') { sW = m; sEv = m.ev || []; sSea = m.sea; sOff = m.now - Date.now(); sRuns = {}; for (const r of m.runs) if (r) { sRuns[r.b] = r; r.endAt = performance.now() + r.end; } storyBuild(); return; }
   if (m.k === 'st') { const was = sSt; sSt = m; storyShards(); if (!$('bookModal').hidden) drawBook(); if (!was && !m.in) setTimeout(() => { if (!modalOpen()) openBook(true); }, 2600); return; }
   if (m.k === 'bags') { sBagL = m.l; storyBags(); return; }
@@ -9708,7 +9744,7 @@ function storyGoal() { // [заголовок, что делать, точка]
   if (sSt.c === 4) return ['Сердце собрано', 'Дядя Вайб поднимет тебя на небесный остров', sW.npc]; if (sSt.c >= 5 && TALE.legend) return TALE.legend >= 5 ? ['Глава «Легенды»', 'Дядя Вайб ждёт: три генерала и Скукотень подряд', sW.npc] : null; return null;
 }
 function stepStory(dt, now) {
-  if (!me || !sW) return; const p = me.g.position, ms = sNow(); TALE.step(dt, now);
+  if (!me || !sW) return; const p = me.g.position, ms = sNow(); TALE.step(dt, now); LAND.step(dt);
   for (const k in sG) {
     const q = sG[k], d = Math.hypot(p.x - q.s.ax, p.z - q.s.az); q.g.visible = d < 170; if (d > 170) continue; q.shard.rotation.y += dt * 1.2; q.shard.position.y = q.s.ay + .95 + Math.sin(now / 600) * .13; q.halo.rotation.z += dt; q.halo.position.y = q.shard.position.y;
     for (const c of q.caps) { c.t = Math.max(0, c.t - dt * 2); c.m.emissiveIntensity = c.lit === undefined ? .12 + c.t * .9 : c.lit ? .95 : .03; c.c.scale.setScalar(1 + c.t * .28); }

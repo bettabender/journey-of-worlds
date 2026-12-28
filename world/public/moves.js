@@ -563,15 +563,15 @@
   def('fishbite', 1, { loop: 1, up: 1, act: 1 }, [[0, { HR: [.3, 1.06, .46], T: [0, .8, .6], N: [1, 0, 0], G2: [1, .12], HL: [.24, .9, .45], B: [-.18, .1, 0], P: [0, -.1, -.05], FL: [.03, 0, .16], FR: [.03, 0, -.08], F: [1.15, .05, 0, .9, 1] }]], (o, t) => { const q = sin(t * 26) * .5 + sin(t * 41) * .5; o.hRy += q * .02; o.ty += q * .07; o.lean += q * .02; o.sway += sin(t * 19) * .02; });
 
   // ---------- что играть ----------
-  const CLASS = {}; for (const [c, l] of Object.entries({ sword: 'wsword ssword isword gsword dsword fsword salmon', heavy: 'club hammer baxe axe iaxe pickaxe ipick gpick shovel hoe', spear: 'spear rod', dagger: 'knife dagg slipper', shield: 'shield', bow: 'bow', gun: 'crossbow fwork', cast: 'iwand lwand', sling: 'sling' })) for (const k of l.split(' ')) CLASS[k] = c;
-  const FARM = new Set('pickaxe ipick gpick axe iaxe shovel hoe'.split(' ')), clsOf = hand => CLASS[hand] || (hand ? 'sword' : 'fist'), gripOf = hand => (FARM.has(hand) ? 'farm' : hand === 'rod' ? 'rod' : ['sword', 'heavy', 'spear', 'dagger', 'cast'].includes(CLASS[hand]) && hand !== 'slipper' ? 'blade' : hand === 'umbrella' ? 'blade' : 'aim');
+  const CLASS = {}; for (const [c, l] of Object.entries({ sword: 'wsword ssword isword gsword dsword fsword salmon brsword stsword tisword xsword', heavy: 'club hammer baxe axe iaxe braxe staxe taxe xaxe pickaxe ipick gpick bpick spick tpick xpick shovel hoe', spear: 'spear rod', dagger: 'knife dagg slipper', shield: 'shield', bow: 'bow', gun: 'crossbow fwork', cast: 'iwand lwand', sling: 'sling' })) for (const k of l.split(' ')) CLASS[k] = c;
+  const FARM = new Set('pickaxe ipick gpick bpick spick tpick xpick axe iaxe braxe staxe taxe xaxe shovel hoe'.split(' ')), clsOf = hand => CLASS[hand] || (hand ? 'sword' : 'fist'), gripOf = hand => (FARM.has(hand) ? 'farm' : hand === 'rod' ? 'rod' : ['sword', 'heavy', 'spear', 'dagger', 'cast'].includes(CLASS[hand]) && hand !== 'slipper' ? 'blade' : hand === 'umbrella' ? 'blade' : 'aim');
   // имя движения с учётом оружия: atk1 → atk1.sword
   function pick(name, cls) { if (M[name]) return name; const c = cls === 'shield' && !M[name + '.shield'] ? 'fist' : cls; return M[name + '.' + c] ? name + '.' + c : M[name + '.sword'] ? name + '.sword' : ''; }
   // номер из сообщения сервера и предмет в руке → движение
   const OLD = { 5: 'five', 6: 'push', 10: 'eat', 11: 'milk', 12: 'hug', 14: 'cook', 15: 'kick', 16: 'shakehands', 18: 'tickled', 19: 'curtsy', 27: 'wrestle' }, NEW = {};
   for (const n in ID) NEW[ID[n]] = n;
   function byId(e, hand) {
-    if (typeof e === 'string') return pick(e, clsOf(hand)); if (M[e]) return e; const pk = /pick/.test(hand), ax = hand === 'axe' || hand === 'iaxe';
+    if (typeof e === 'string') return pick(e, clsOf(hand)); if (M[e]) return e; const pk = /pick/.test(hand), ax = /axe$/.test(hand || '') && CLASS[hand] === 'heavy' && FARM.has(hand) && !pk;
     if (e === 60) return ax ? 'chop' : pk || hand === 'shovel' || hand === 'hoe' ? 'mine' : 'punch'; if (e === 61) return pk ? 'mine' : ax || hand === 'shovel' || hand === 'hoe' ? 'mine' : 'punch';
     if (e === 62) return hand === 'shovel' ? 'dig' : pk ? 'mine' : 'plant'; if (e === 63) return hand === 'hoe' ? 'hoe' : hand === 'shovel' ? 'dig' : 'plant';
     if (e === 9) return pk ? 'mine' : ax ? 'chop' : hand === 'net' ? 'netswing' : hand === 'shovel' ? 'dig' : hand === 'hoe' ? 'hoe' : 'gather'; if (e === 17) return hand === 'shovel' ? 'dig' : hand === 'hoe' ? 'hoe' : hand === 'bucket' || hand === 'ibucket' ? 'pour' : 'plant';

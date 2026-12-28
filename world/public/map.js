@@ -65,7 +65,7 @@
         else if (d.k === 'ttree') { const r = 1.5 * s; g.fillStyle = 'rgba(20,10,40,.22)'; g.beginPath(); g.arc(x + r * .3, z + r * .35, r, 0, 6.3); g.fill(); blob(g, x, z, r, 0x5fa85a, 5, d.x); }
         else if (d.k === 'flowers') { for (let i = 0; i < 5; i++) { g.fillStyle = ['#ff5d8f', '#ffd166', '#ffffff', '#b57bff'][(i + d.c) & 3]; g.beginPath(); g.arc(x + Math.cos(i * 1.26) * .5 * s, z + Math.sin(i * 1.26) * .5 * s, .26 * s, 0, 6.3); g.fill(); } }
         else if (d.k === 'lamp') { g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(x, z, Math.max(1, .35 * s), 0, 6.3); g.fill(); }
-        else { g.fillStyle = d.k === 'hay' ? '#e8c860' : '#8a5a3a'; g.fillRect(x - .5 * s, z - .5 * s, s, s); }
+        else { g.fillStyle = d.k === 'hay' ? '#e8c860' : d.k === 'forge' ? '#ff8a2a' : '#8a5a3a'; g.fillRect(x - .5 * s, z - .5 * s, s, s); }
       }
       for (const h of hs) { // крыша: тень, два ската, конёк
         const o = .45, x0 = X(h.x0 - o), x1 = X(h.x1 + o), z0 = Z(h.z0 - o), z1 = Z(h.z1 + o), w = Math.max(1.6, x1 - x0), d = Math.max(1.6, z1 - z0), c = ROOF[h.k & 3], sh = h.H * .3 * s;
@@ -213,7 +213,7 @@ const D2 = W.DG, P = S.paths, seg = []; // соседние клетки сое�
   root.MapPaint = { T, paint, apply };
 
   if (typeof document === 'undefined' && root.importScripts) { // мы в отдельном потоке
-    root.importScripts('/shared.js');
+    root.importScripts('/lands.js', '/shared.js');
     let S = null, ep = 0;
     root.onmessage = e => {
       const m = e.data;

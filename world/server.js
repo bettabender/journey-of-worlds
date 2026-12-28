@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
-const { ACH, VEH, PARTS, TUNE, tuneCost, priceUp, costUp, ACC, outfit, extraSkins, instruments, songs, makeWorld, rng, mobBody, mobHits, seatHeight, collide, BS, BLOCKS, EL, STAIRS, blockBox, BIOMES } = require('./public/shared.js');
+const { LD, ACH, VEH, PARTS, TUNE, tuneCost, priceUp, costUp, ACC, outfit, extraSkins, instruments, songs, makeWorld, rng, mobBody, mobHits, seatHeight, collide, BS, BLOCKS, EL, STAIRS, blockBox, BIOMES } = require('./public/shared.js');
 
 const PORT = process.env.PORT || 3000;
 const TICK = 1 / 20;
@@ -24,6 +24,7 @@ const MAIN_SEED = +process.env.WORLD_SEED || readJSON('main.json', {}).seed || 1
 writeJSON('main.json', { seed: MAIN_SEED });
 
 const ITEMS = ['wood', 'stone', 'dirt', 'apple', 'candy', 'coconut', 'milk', 'fish', 'grilled', 'pie', 'carrot', 'wheat', 'pumpkin', 'egg', 'wool', 'seeds', 'bread', 'soup', 'cake', 'kebab', 'ppie', 'banana', 'honey', 'mushroom', 'berry', 'icecream', 'hcake', 'salad', 'msoup', 'butterfly', 'coal', 'iron', 'gold', 'clay', 'diamond', 'fossil', 'arrow', 'beef', 'pork', 'mutton', 'chicken', 'venison', 'rabbit', 'bearm', 'game', 'hide', 'steak', 'cpork', 'cmutton', 'cchicken', 'cvenison', 'crabbit', 'cbear', 'cgame', 'stew', 'skewer', 'snow', 'sapling', 'sand', 'blueberry', 'currant', 'jam', 'pancake', 'porridge', 'juice', 'bpie', 'cookie', 'smoothie', 'grass', 'rubber', 'copper', 'oil', 'wheel', 'engine', 'fuel'];
+ITEMS.push(...Object.keys(LD.RES)); // ресурсы краёв, металлы и трофеи
 const RECIPES = { icecream: [{ milk: 1, berry: 2 }, 'мороженое'], hcake: [{ honey: 1, wheat: 1, egg: 1 }, 'медовик'], salad: [{ banana: 1, apple: 1, berry: 1 }, 'фруктовый салат'], msoup: [{ mushroom: 2, milk: 1 }, 'грибной суп'], bread: [{ wheat: 2 }, 'хлеб'], soup: [{ carrot: 1, milk: 1 }, 'суп'], cake: [{ wheat: 1, milk: 1, egg: 1 }, 'торт'], kebab: [{ fish: 1, carrot: 1 }, 'шашлык'], ppie: [{ pumpkin: 1, egg: 1 }, 'тыквенный пирог'], stew: [{ beef: 1, carrot: 1, pumpkin: 1 }, 'рагу'], skewer: [{ mutton: 1, carrot: 1 }, 'шашлык из баранины'], jam: [{ berry: 2, honey: 1 }, 'варенье'], pancake: [{ wheat: 1, milk: 1, egg: 1 }, 'блины'], porridge: [{ wheat: 2, milk: 1 }, 'каша'], juice: [{ apple: 2 }, 'яблочный сок'], bpie: [{ blueberry: 2, wheat: 1, egg: 1 }, 'черничный пирог'], cookie: [{ wheat: 1, candy: 1 }, 'печенье'], smoothie: [{ banana: 1, currant: 2, milk: 1 }, 'смузи'] };
 const BUFFS = { icecream: ['speed', 60], hcake: ['strong', 90], salad: ['jump', 60], msoup: ['glow', 120], soup: ['speed', 90], cake: ['jump', 90], ppie: ['glow', 180], kebab: ['strong', 60], stew: ['strong', 120], skewer: ['strong', 90], cbear: ['strong', 60], cvenison: ['speed', 60], bpie: ['glow', 150], pancake: ['jump', 90], juice: ['speed', 60], smoothie: ['speed', 120], porridge: ['strong', 60] };
 const lvlOf = xp => 1 + Math.floor(Math.sqrt((xp | 0) / 25));
@@ -52,6 +53,8 @@ const TOOLS = {
 // с какого уровня можно сделать
 const TLV = { skate: 2, boat: 2, sled: 2, net: 2, kite: 2, drum: 2, sling: 2, bucket: 2, knife: 2, compass: 2, lamp: 3, camera: 3, pogo: 3, club: 3, ssword: 3, spear: 3, binoc: 3,
   bow: 4, iaxe: 4, ipick: 4, shield: 4, magnet: 4, parachute: 4, hotair: 5, ibucket: 5, isword: 5, crossbow: 6, hammer: 6, gpick: 7, gsword: 7, dsword: 9, salmon: 2, slipper: 3, dagg: 4, baxe: 5, iwand: 5, fwork: 6, fsword: 7, lwand: 8 };
+for (const [k, T] of Object.entries(LD.TOOL)) { TOOLS[k] = { n: T[0], cost: T[3] }; TLV[k] = T[4]; }
+for (const [k, c] of Object.entries(LD.EXTRA)) Object.assign(TOOLS[k].cost, c);
 for (const [k, v] of Object.entries(TLV)) if (TOOLS[k]) TOOLS[k].lv = v;
 for (const [k, v] of Object.entries(TOOLS)) if (!instruments[k]) v.cost = costUp(v.cost);
 // прочность: сколько раз можно использовать, потом ломается (если есть запасной — берётся он)
@@ -62,7 +65,8 @@ const WEAPON = { '': [7, 2.8, 450, 1], knife: [12, 2.6, 300, .6], wsword: [16, 3
 const RANGED = { bow: { ammo: 'arrow', sp: 30, dmg: 22, cd: 700 }, crossbow: { ammo: 'arrow', sp: 40, dmg: 34, cd: 1100 }, sling: { ammo: 'stone', sp: 22, dmg: 10, cd: 450 }, slipper: { k: 'slip', sp: 19, dmg: 17, cd: 1150 }, iwand: { k: 'ice', sp: 24, dmg: 15, cd: 850 }, lwand: { k: 'zap', sp: 46, dmg: 26, cd: 1300 }, fwork: { k: 'rocket', ammo: 'coal', sp: 24, dmg: 30, cd: 1250 } };
 // мастерская: переработка ресурсов
 // кристаллы: сила удара кирок и прочность (на земле и в пещере)
-const PICK_POW = { pickaxe: 1, ipick: 2, gpick: 3 }, GEM_HP = 10, VEIN_HP = 12;
+for (const [k, T] of Object.entries(LD.TOOL)) { DUR[k] = T[5]; if (T[6]) WEAPON[k] = T[6]; }
+const isAxe = k => Object.hasOwn(LD.AXE, k), PICK_POW = Object.fromEntries(Object.entries(LD.PICK).map(([k, v]) => [k, v[4]])), GEM_HP = 10, VEIN_HP = 12;
 const WORKS = { hide: [{ hide: 2 }, 'gems', 3, '3 кристалла'], arrow: [{ wood: 1, stone: 1 }, 'arrow', 4, 'стрелы ×4'], gold: [{ gold: 1 }, 'gems', 3, '3 кристалла'], diamond: [{ diamond: 1 }, 'gems', 15, '15 кристаллов'], fossil: [{ fossil: 1 }, 'gems', 4, '4 кристалла (музею)'], coal: [{ coal: 2, wood: 1 }, 'candy', 1, 'конфету (жжёный сахар)'] };
 const PROPS = 8;
 // существа: 0 корова, 1 бык, 2 телёнок, 3 зомби, 4 овца, 5 курица, 6 свинья, 7 лошадь, 8 призрак, 9 скелет, 10 великан, 11 житель
@@ -83,7 +87,7 @@ const PDMG = { 22: 14, 15: 24, 12: 9, 1: 20, 7: 10, 21: 7, 0: 8, 6: 8, 14: 12 };
 const ROT = new Set([12, 14, 15, 16, 17, 21, 23, 26, 27, 36, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 56, 58, 59, 60, 66, 70, 74, 77, 78, 79, 80, 81, 87, 88, 91, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102]); // блоки, которые ставятся по направлению взгляда
 const RIDE = new Set([0, 1, 6, 7, 14, 15, 18, 24, 25, 26, 27, 28, 29, 30, 31, 35, 36, 37, 38, 39, 41]);
 const isVeh = k => !!VEH[k];
-const CARGO_RES = ['wood', 'stone', 'dirt', 'sand', 'clay', 'coal', 'iron', 'gold', 'copper', 'rubber', 'oil', 'wool', 'wheat', 'grass', 'snow', 'hide'];
+const CARGO_RES = ['wood', 'stone', 'dirt', 'sand', 'clay', 'coal', 'iron', 'gold', 'copper', 'rubber', 'oil', 'wool', 'wheat', 'grass', 'snow', 'hide', ...Object.keys(LD.RES)];
 const VNAMES = ['Фрося', 'Гоша', 'Луша', 'Митя', 'Зина', 'Кузя', 'Тоня', 'Савва', 'Нюра', 'Федя'];
 const PLOT = 9, PLOT_MIN = 4, PLOT_MAX = 24, PLOT_N = 10; // радиус участка по умолчанию, пределы, сколько замков на игрока
 const plotS = b => (b.s || (b.s = { r: PLOT, b: 1, d: 0 })); // b — кто строит: 0 только я, 1 я и друзья, 2 все; d — двери: 0 как стройка, 1 открыты всем
@@ -94,6 +98,7 @@ const QUESTS = [['milk', 3, 4], ['egg', 3, 4], ['wool', 3, 4], ['honey', 1, 3], 
 const DANCES = new Set([2, 32, 33, 41, 42, 43, 44, 45, 56]); // эмоции-танцы
 const FOOD = { apple: 15, candy: 10, coconut: 20, milk: 20, fish: 8, grilled: 35, pie: 60, carrot: 10, pumpkin: 15, egg: 8, bread: 40, soup: 45, cake: 70, kebab: 50, ppie: 60, banana: 20, honey: 25, mushroom: 12, berry: 8, icecream: 40, hcake: 70, salad: 55, msoup: 50, beef: 5, pork: 5, mutton: 5, chicken: 4, venison: 6, rabbit: 4, bearm: 6, game: 3, steak: 45, cpork: 42, cmutton: 40, cchicken: 30, cvenison: 50, crabbit: 30, cbear: 60, cgame: 22, stew: 75, skewer: 55, blueberry: 8, currant: 8, jam: 40, pancake: 50, porridge: 45, juice: 30, bpie: 65, cookie: 25, smoothie: 50 };
 const ITEM_NAMES = { rubber: 'резина', copper: 'медь', oil: 'нефть', wheel: 'колёса', engine: 'мотор', fuel: 'канистра бензина', grass: 'трава', sand: 'песок', blueberry: 'черника', currant: 'смородина', jam: 'варенье', pancake: 'блины', porridge: 'каша', juice: 'яблочный сок', bpie: 'черничный пирог', cookie: 'печенье', smoothie: 'смузи', beef: 'говядина', pork: 'свинина', mutton: 'баранина', chicken: 'курятина', venison: 'оленина', rabbit: 'крольчатина', bearm: 'медвежатина', game: 'дичь', hide: 'шкура', steak: 'стейк', cpork: 'жареная свинина', cmutton: 'жареная баранина', cchicken: 'жареная курица', cvenison: 'жаркое из оленины', crabbit: 'тушёный кролик', cbear: 'медвежий окорок', cgame: 'жареная дичь', stew: 'рагу', skewer: 'шашлык из баранины', snow: 'снежки', sapling: 'саженец', diamond: 'алмаз', fossil: 'окаменелость', arrow: 'стрелы', coal: 'уголь', iron: 'железо', gold: 'золото', clay: 'глина', carrot: 'морковь', wheat: 'пшеница', pumpkin: 'тыква', egg: 'яйцо', wool: 'шерсть', seeds: 'семена', bread: 'хлеб', soup: 'суп', cake: 'торт', kebab: 'шашлык', ppie: 'тыквенный пирог', dirt: 'земля', gems: 'кристаллы', wood: 'дерево', stone: 'камень', apple: 'яблоко', candy: 'конфета', coconut: 'кокос', milk: 'молоко', fish: 'рыба', grilled: 'жареная рыба', pie: 'пирог', banana: 'банан', honey: 'мёд', mushroom: 'гриб', berry: 'ягоды', icecream: 'мороженое', hcake: 'медовик', salad: 'салат', msoup: 'грибной суп', butterfly: 'бабочка' };
+for (const [k, v] of Object.entries(LD.RES)) ITEM_NAMES[k] = v.n.toLowerCase();
 const SKIN_PRICE = [0, 15, 20, 20, 70, 12, 25, 150, 220, 18, 90, 10, 22, 18, 50, 70, 100, 16, 80, 14, 20, 60, 45, 55, 90, 40, 35, 85, 180, 250, 65, 30, 160, 300, 45, 40, 60, 30].map(priceUp).concat(extraSkins.map(v => v.p));
 const ROLE_NAMES = ['мирный житель', 'полицейский', 'вор', 'охотник на зомби', 'фермер', 'врач', 'строитель', 'повар', 'зомби', 'рыбак', 'шахтёр', 'музыкант', 'ковбой', 'садовник', 'почтальон', 'пожарный', 'пират', 'ветеринар', 'рыцарь', 'мэр', 'исследователь'];
 const ROLE_LVL = [1, 2, 2, 3, 1, 3, 2, 1, 5, 1, 3, 2, 4, 2, 2, 4, 3, 3, 6, 8, 5];
@@ -144,6 +149,7 @@ const FILES = {
   '/rig.js': 'public/rig.js',
   '/epic.js': 'public/epic.js',
   '/tale.js': 'public/tale.js',
+  '/lands.js': 'public/lands.js',
   '/studio.js': 'public/studio.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
@@ -1463,10 +1469,10 @@ class Room {
         break;
       }
       case 'dig': {
-        const x = num(m.x, -LIMIT, LIMIT), z = num(m.z, -LIMIT, LIMIT), tool = me.hand, PICK = { pickaxe: 12, ipick: 22, gpick: 32 };
+        const x = num(m.x, -LIMIT, LIMIT), z = num(m.z, -LIMIT, LIMIT), tool = me.hand, PV = LD.PICK[tool], PICK = Object.fromEntries(Object.entries(LD.PICK).map(([k, v]) => [k, v[1]]));
         if (x === null || z === null || locked) return;
         if (!(tool === 'shovel' || PICK[tool]) || !this.hasTool(me, tool)) return this.toast(me, 'Возьми в руки лопату или кирку (карман — I)');
-        if (!cool('dig', tool === 'shovel' ? 220 : tool === 'gpick' ? 200 : tool === 'ipick' ? 240 : 290)) return;
+        if (!cool('dig', tool === 'shovel' ? 220 : PV ? PV[2] : 290)) return;
         const [i, j] = W.digNode(x, z), nx = i * W.DG, nz = j * W.DG;
         if (Math.hypot(nx - me.x, nz - me.z) > 7) return;
         const reason = W.digBlockReason(nx, nz);
@@ -1484,28 +1490,22 @@ class Room {
           }
           // слои: земля (0–1.5) → глина (1.5–4) → камень (4–12) → глубинная порода (12+)
           const deep = -cur, maxD = tool === 'shovel' ? (me.role === 10 ? 6 : 4) : PICK[tool], h0 = W.height(nx, nz);
-          if (deep >= maxD) return this.toast(me, tool === 'shovel' ? 'Дальше сплошной камень — лопата не берёт. Нужна кирка' : tool === 'gpick' ? 'Глубже — сплошная скала, не пробить' : `Порода слишком твёрдая — нужна ${tool === 'pickaxe' ? 'железная' : 'золотая'} кирка`);
+          if (deep >= maxD) return this.toast(me, tool === 'shovel' ? 'Дальше сплошной камень — лопата не берёт. Нужна кирка' : tool === 'xpick' ? 'Глубже — сплошная скала, не пробить' : `Порода слишком твёрдая — нужна ${LD.PICK_N[PV[0] + 1]} кирка`);
           if (h0 < -17) return this.toast(me, 'Ниже — твёрдая скала, дальше не прокопать');
-          const step = tool === 'shovel' ? (deep < 1.5 ? .5 : .4) : deep < 4 ? .35 : tool === 'gpick' ? .9 : tool === 'ipick' ? .7 : .5;
+          const step = tool === 'shovel' ? (deep < 1.5 ? .5 : .4) : deep < 4 ? Math.max(.35, PV[3] * .6) : PV[3];
           v = cur - step; layer = deep < 1.5 ? 0 : deep < 4 ? 1 : deep < 12 ? 2 : 3;
           const miner = me.role === 10, rr = Math.random(), bw = W.biomeW(nx, nz);
           this.wear(me, tool);
-          if (layer >= 1 && Math.random() < (bw[3] > .5 || bw[5] > .5 ? .3 : .14)) { this.addItem(me, 'oil', 1); this.toast(me, '+1 нефть — чёрное золото!'); }
-          if (layer >= 2 && Math.random() < .12) { this.addItem(me, 'copper', 1); this.toast(me, '+1 медь'); }
+          this.digOre(me, tool, layer, deep, nx, nz, miner, fx);
           if (layer === 0) this.addItem(me, bw[3] > .5 || h0 < 2.3 ? 'sand' : 'dirt', 1);
-          else if (layer === 1) { this.addItem(me, rr < .5 ? 'clay' : 'dirt', 1); if (Math.random() < .3) this.addItem(me, 'stone', 1); if (Math.random() < .1) { this.addItem(me, 'coal', 1); this.toast(me, '+1 уголь'); } }
+          else if (layer === 1) { this.addItem(me, rr < .5 ? 'clay' : 'dirt', 1); if (Math.random() < .3) this.addItem(me, 'stone', 1); }
           else {
             this.addItem(me, 'stone', 1);
-            const o = Math.random() / (miner ? 1.6 : 1);
-            if (layer === 3 && o < .025 && tool !== 'pickaxe') { this.addItem(me, 'diamond', 1); this.toast(me, 'АЛМАЗ! +1'); fx('ole'); this.sys(`${me.name} нашёл(ла) алмаз на глубине ${Math.round(deep)} м!`); }
-            else if (o < (layer === 3 ? .09 : deep >= 8 ? .06 : .03)) { this.addItem(me, 'gold', 1); this.toast(me, 'Золото! +1'); fx('ole'); }
-            else if (o < (layer === 3 ? .3 : deep >= 8 ? .22 : .14)) { this.addItem(me, 'iron', 1); this.toast(me, '+1 железо'); }
-            else if (o < .38) { this.addItem(me, 'coal', 1); this.toast(me, '+1 уголь'); }
             if (deep >= 6 && Math.random() < .035) { this.addItem(me, 'fossil', 1); this.toast(me, 'Окаменелость! Древняя ракушка (+1)'); }
             if (deep >= 10 && Math.random() < .005) { const g = this.gain(me, 'dig', 2 + Math.floor(Math.random() * 3)); if (g) { this.toast(me, `Жеода! Внутри кристаллы: +${g}`); fx('ole'); } }
             if (deep >= 15 && Math.random() < .002) { const g = this.gain(me, 'dig', 5); this.addItem(me, 'gold', 2); this.sys(`${me.name} откапывает древний сундук: ${g ? g + ' кристаллов и ' : ''}золото!`); fx('ole'); }
           }
-          const luck = Math.random() * (miner ? .6 : 1) / (cur < -4 ? 1.3 : 1) * (tool === 'gpick' ? 1.8 : tool === 'ipick' ? 1.3 : 1); // мощной киркой копаешь быстрее — но находок на удар меньше
+          const luck = Math.random() * (miner ? .6 : 1) / (cur < -4 ? 1.3 : 1) * (PV ? .7 + PV[0] * .28 : 1); // мощной киркой копаешь быстрее — но находок на удар меньше
           if (luck < .0015) { const g = this.gain(me, 'dig', 2 + Math.floor(Math.random() * 2)); if (g) { this.toast(me, `Клад! +${g} кристаллов`); fx('ole'); } }
           else if (luck < .005) { if (this.gain(me, 'dig', 1)) this.toast(me, 'В земле кристалл! +1'); }
           // подземные сюрпризы: родник и прорыв лавы
@@ -1582,7 +1582,8 @@ class Room {
         if (!T || !cool('craft', 400)) return;
         if (T.lv && lvlOf(me.prof.xp) < T.lv) return this.toast(me, `Откроется на ${T.lv} уровне`);
         const spare = this.hasTool(me, k); if (spare && (!DUR[k] || (me.prof.tn[k] | 0) >= 9)) return this.toast(me, DUR[k] ? 'Запасных уже хватит (9)' : 'Это уже есть в кармане');
-        for (const [r, v] of Object.entries(T.cost)) if ((r === 'gems' ? me.gems : me.inv[r] | 0) < v) return this.toast(me, `Не хватает: ${ITEM_NAMES[r]} (нужно ${v})`);
+        if (LD.METAL.has(k) && !this.nearForge(me)) return this.sendTo(me, { t: 'x', k: 'lnof' });
+        if (this.lack(me, T.cost)) return;
         for (const [r, v] of Object.entries(T.cost)) r === 'gems' ? this.setGems(me, me.gems - v) : this.addItem(me, r, -v);
         if (spare) { me.prof.tn[k] = (me.prof.tn[k] | 0) + 1; profDirty = true; this.sendTools(me); this.toast(me, `+1 запасной: ${T.n} (×${me.prof.tn[k] + 1})`); break; }
         me.prof.tools.push(k); if (DUR[k]) me.prof.dur[k] = DUR[k]; profDirty = true;
@@ -1634,7 +1635,7 @@ class Room {
         this.chests.delete(c.id); this.broadcast({ t: 'chest-', id: c.id, by: me.id });
         if (me.role === 16) { const g = this.gain(me, 'chest', 3); if (g) this.toast(me, `Пиратская удача: +${g} кристалла`); }
         this.broadcast({ t: 'anim', id: me.id, e: 75 });
-        const r = Math.random(), missing = Object.keys(TOOLS).filter(k => !this.hasTool(me, k));
+        const r = Math.random(), missing = Object.keys(TOOLS).filter(k => !this.hasTool(me, k) && (TOOLS[k].lv || 1) < 8); // вершину ремесла в сундуке не найти
         if (r < .3 && missing.length) { const k = missing[Math.floor(Math.random() * missing.length)]; me.prof.tools.push(k); if (DUR[k]) me.prof.dur[k] = DUR[k]; profDirty = true; this.sendTo(me, { t: 'tools', tools: me.prof.tools, dur: me.prof.dur, tn: me.prof.tn }); this.toast(me, `В сундуке: ${TOOLS[k].n}!`); }
         else if (r < .45 && !me.prof.treasure) this.giveTreasureMap(me);
         else if (r < .65) { for (const [k, n] of [['pie', 1], ['apple', 2], ['candy', 2], ['seeds', 3]]) this.addItem(me, k, n); this.toast(me, 'В сундуке еда и семена!'); }
@@ -1877,7 +1878,7 @@ class Room {
         if (!mt || !this.felled.has(k) || this.cleared.has(k) || !cool('uproot', 700)) return;
         const isR = !!mt[1], ch = W.chunk(+mt[2], +mt[3]), o = isR ? ch.rocks[+mt[4]] : ch.trees[+mt[4]];
         if (!o || Math.hypot(o.x - me.x, o.z - me.z) > 4) return;
-        if (isR ? !/pick/.test(me.hand) : !['shovel', 'axe', 'iaxe'].includes(me.hand)) return toast(isR ? 'Щебень разгребают киркой' : 'Пень выкорчёвывают лопатой или топором');
+        if (isR ? !/pick/.test(me.hand) : me.hand !== 'shovel' && !isAxe(me.hand)) return toast(isR ? 'Щебень разгребают киркой' : 'Пень выкорчёвывают лопатой или топором');
         this.felled.delete(k); this.cleared.add(k); W.felled.add(k); this.blocksDirty = true;
         this.broadcast({ t: 'clear', k, by: me.id }); anim(isR ? 61 : 60);
         if (isR) { this.addItem(me, 'stone', 2); toast('Место расчищено: +2 камень'); }
@@ -2113,7 +2114,7 @@ class Room {
         const c = this.crops.get(m.id); if (!c || Math.hypot(c.x - me.x, c.z - me.z) > 3) return;
         if (c.k === 3) {
           if (c.g < 1) return toast(`Деревце растёт: ${Math.round(c.g * 100)}%`);
-          if (!['axe', 'iaxe'].includes(me.hand)) return toast('Срубить дерево можно топором');
+          if (!isAxe(me.hand)) return toast('Срубить дерево можно топором');
           this.crops.delete(c.id); this.blocksDirty = true; this.ptObs = null; this.broadcast({ t: 'crop-', id: c.id, fell: 1 });
           this.addItem(me, 'wood', 4); const sp = Math.random() < .6 ? 1 : 0; if (sp) this.addItem(me, 'sapling', 1); anim(60); toast('+4 дерево' + (sp ? ', +1 саженец' : ''));
           break;
@@ -2196,21 +2197,21 @@ class Room {
         if (!o || Math.hypot(o.x - me.x, o.z - me.z) > (a === 'chop' ? 3.4 : o.s + 2.4)) return;
         if (a === 'chop' && W.isFelled(cx, cz, m.i | 0)) return toast('Тут только пень — дерево вырастет заново');
         if (a === 'mine' && W.felled.has(o.key)) return toast('Тут только щебень — камень ещё не вырос');
-        const PK = ['pickaxe', 'ipick', 'gpick'].includes(me.hand), AX = me.hand === 'axe' || me.hand === 'iaxe';
+        const PK = (LD.PICK[me.hand] || [0])[0], AX = isAxe(me.hand);
         const key = a + cx + ',' + cz + ',' + (m.i | 0); let u = this.uses.get(key);
         if (!u || now - u.t > 180000) u = { n: 0, t: now };
-        if (a === 'chop' && o.k !== 5 && u.n + 1 >= (me.hand === 'iaxe' ? 2 : AX ? 3 : me.role === 6 ? 4 : 5)) { // дерево падает
+        if (a === 'chop' && o.k !== 5 && u.n + 1 >= (AX ? LD.AXE[me.hand] : me.role === 6 ? 4 : 5)) { // дерево падает
           this.uses.delete(key); const tk = cx + ',' + cz + ',' + (m.i | 0); this.felled.set(tk, now + 300000); W.felled.add(tk);
-          const dx = o.x - me.x, dz = o.z - me.z, d = Math.hypot(dx, dz) || 1, n = 3 + Math.floor(Math.random() * 3) + (AX ? 2 : 0);
+          const dx = o.x - me.x, dz = o.z - me.z, d = Math.hypot(dx, dz) || 1, n = (3 + Math.floor(Math.random() * 3) + (AX ? 2 : 0) + (me.hand === 'staxe' || me.hand === 'taxe' ? 2 : 0)) * (me.hand === 'xaxe' ? 2 : 1);
           this.addItem(me, 'wood', n); anim(60); toast(`Дерево падает! +${n} дерева`); if (AX) this.wear(me);
           this.broadcast({ t: 'fell', cx, cz, i: m.i | 0, dx: dx / d, dz: dz / d, by: me.id }); this.blocksDirty = true;
           if (Math.random() < .3) { this.addItem(me, 'seeds', 1); }
           break;
         }
-        if (a === 'mine' && u.n + 1 >= (me.hand === 'gpick' || me.hand === 'ipick' ? 2 : PK || me.role === 10 ? 3 : 5)) { // камень рассыпается
+        if (a === 'mine' && u.n + 1 >= (PK >= 5 ? 1 : PK >= 3 ? 2 : PK || me.role === 10 ? 3 : 5)) { // камень рассыпается
           this.uses.delete(key); this.felled.set(o.key, now + 360000); W.felled.add(o.key);
           const n = 3 + Math.floor(Math.random() * 3) + (PK ? 2 : 0); this.addItem(me, 'stone', n); anim(61); toast(`Камень раскололся! +${n} камня`); if (PK) this.wear(me);
-          const hi = o.y > 6; if (Math.random() < (hi ? .45 : .25)) { this.addItem(me, 'coal', 1); toast('+1 уголь'); } if (Math.random() < (hi ? .3 : .1)) { this.addItem(me, 'iron', 1); toast('+1 железо'); }
+          const hi = o.y > 6, x = Math.random() < (hi ? .8 : .5) && this.landOre(o.x, o.z, Math.max(1, PK)); if (x) { this.addItem(me, x, hi ? 2 : 1); toast(`+${hi ? 2 : 1} ${ITEM_NAMES[x]}`); }
           this.broadcast({ t: 'crumble', cx, cz, i: o.i, by: me.id }); this.blocksDirty = true;
           break;
         }
@@ -2219,7 +2220,7 @@ class Room {
         const res = a === 'chop' ? 'wood' : 'stone', tool = a === 'chop' ? AX : PK;
         const n = (me.role === 6 || (a === 'mine' && me.role === 10) ? 2 : 1) * (tool ? 2 : 1) + (Math.random() < .3 ? 1 : 0);
         this.addItem(me, res, n); anim(a === 'chop' ? 60 : 61); toast(`+${n} ${ITEM_NAMES[res]}`); if (tool) this.wear(me);
-        if (Math.random() < .3) { const x = a === 'chop' ? 'rubber' : 'copper'; this.addItem(me, x, 1); toast(`+1 ${ITEM_NAMES[x]}`); }
+        if (Math.random() < .35) { const x = a === 'chop' ? LD.RUBBER.has(W.biomeAt(o.x, o.z)) && 'rubber' : this.landOre(o.x, o.z, Math.max(1, PK)); if (x) { this.addItem(me, x, 1); toast(`+1 ${ITEM_NAMES[x]}`); } }
         if (a === 'chop') this.broadcast({ t: 'shake', cx, cz, i: o.i, by: 0, w: me.id }); else fx('dust', o.x, o.y + o.s * .6, o.z);
         break;
       }
@@ -2378,7 +2379,7 @@ class Room {
       case 'bushcut': { // вырубить куст топором — место освобождается навсегда
         const cx = int(m.cx, -9999, 9999), cz = int(m.cz, -9999, 9999); if (cx === null || cz === null || !cool('bushcut', 700)) return;
         const bu = (W.chunk(cx, cz).bushes || [])[m.i | 0]; if (!bu || this.cleared.has(bu.key) || Math.hypot(bu.x - me.x, bu.z - me.z) > 3.2) return;
-        if (!['axe', 'iaxe'].includes(me.hand)) return toast('Куст вырубают топором (карман — I)');
+        if (!isAxe(me.hand)) return toast('Куст вырубают топором (карман — I)');
         if (!this.canEdit(me, bu.x, bu.z)) return toast('Это чужой участок');
         this.cleared.add(bu.key); W.felled.add(bu.key); this.wear(me);
         this.broadcast({ t: 'clear', k: bu.key, by: me.id }); anim(60);
@@ -2439,8 +2440,8 @@ class Room {
           this.oreHp.delete(key);
         }
         const back = rich ? 1200 : 120; this.ores.set(key, now + back * 1000); this.broadcast({ t: 'ore', id: m.id, i: n.i, s: back });
-        if (n.k === 1) { if (this.gain(me, 'ore', 1)) toast('Кристаллы! +1'); else { this.addItem(me, 'iron', 1); toast('+1 железо'); } }
-        else if (n.k === 2) { this.addItem(me, 'stone', 2); this.addItem(me, 'iron', 1); const g = this.gain(me, 'ore', 2); toast(g ? `Золотая жила! +${g} ✦, +1 железо` : 'Золотая жила! +1 железо'); }
+        if (n.k === 1) { if (this.gain(me, 'ore', 1)) toast('Кристаллы! +1'); else { const q = this.landOre(mn.x, mn.z, 9) || 'coal'; this.addItem(me, q, 1); toast(`+1 ${ITEM_NAMES[q]}`); } }
+        else if (n.k === 2) { this.addItem(me, 'stone', 2); this.addItem(me, 'gold', 1); const g = this.gain(me, 'ore', 2); toast(g ? `Золотая жила! +${g} ✦, +1 золото` : 'Золотая жила! +1 золото'); }
         else { const st = (me.role === 10 ? 4 : 2) * (/pick/.test(me.hand) ? 2 : 1); this.addItem(me, 'stone', st); if (Math.random() < .03 && this.gain(me, 'ore', 1)) toast(`Руда: +${st} камня и кристалл!`); else toast(`Руда: +${st} камня`); }
         fx('ole', n.x, me.y + 1, n.z);
         break;
@@ -3187,6 +3188,7 @@ require('./town')(Room, { BS, BLOCKS, ITEMS, ITEM_NAMES, HOST, VNAMES, isVeh, in
 require('./ways')(Room, { BS, HOST, mobHits, mobBody, r2 });
 require('./fight')(Room, { HOST, BOSS, AHP, r2, isVeh, wrap, markProf: () => { profDirty = true; } });
 require('./epic')(Room, { r2, markProf: () => { profDirty = true; } });
+require('./lands')(Room, { LD, BS, TOOLS, DUR, ITEMS, ITEM_NAMES, rng, int, markProf: () => { profDirty = true; } });
 require('./tale')(Room, { S: storyD, BS, r2, int, rng, mobHits, markProf: () => { profDirty = true; } });
 const atelier = require('./atelier')(Room, { ACC, SKIN_PRICE, accounts, profiles, outfit, lvlOf, rooms: () => rooms, int, clean, hasBad, readJSON, writeJSON, markProf: () => { profDirty = true; }, dataPath: f => path.join(DATA, f) });
 function getRoom(seed) {

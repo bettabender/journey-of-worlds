@@ -2,6 +2,7 @@
 // По сиду строит рельеф во все стороны, биомы, моря и горы, а лес и камни — кусками (чанками) по требованию.
 (function (root) {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const LD = typeof module !== 'undefined' && module.exports ? require('./lands.js') : root.LANDS_D; // ресурсы краёв
   const sm = t => t * t * (3 - 2 * t);
 
   function rng(a) {
@@ -457,6 +458,8 @@
         let run = 3 + r() * 4, sd = r() < .5 ? 1 : -1; for (let i = 1; i < l.p.length; i++) { const [ax, az] = l.p[i - 1], [bx, bz] = l.p[i], q = Math.hypot(bx - ax, bz - az); run -= q; if (run > 0 || !q) continue; const kk = r(), k = kk < (big ? .42 : .3) && nl < (big ? 16 : 6) ? 'lamp' : kk < .62 ? 'ttree' : kk < .76 ? 'bench' : kk < .92 ? 'flowers' : 'barrel', o = l.w / 2 + (k === 'ttree' ? 1.5 : 1.15), x = bx - (bz - az) / q * o * sd, z = bz + (bx - ax) / q * o * sd; run = big ? 4.6 : 5.6; sd = -sd; if (!free(x, z, k === 'ttree' ? 2 : 1.2, 2.6)) { run = 1.6; continue; } if (k === 'lamp') nl++; put(k, x, z, Math.atan2(bx - x, bz - z)); }
       }
       for (let i = 0; i < (big ? 14 : 12); i++) { const a = r() * 6.283, d = 9 + r() * (t.R - 11), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, kk = r(); if (free(x, z, 1.6)) put(kk < .3 ? 'flowers' : kk < .5 ? 'ttree' : kk < .68 ? 'barrel' : kk < .86 ? 'hay' : 'cart', x, z); }
+      // кузница: в каждом городе и деревне, сбоку от площади
+      { const q = rng((Math.imul(Math.round(cx), 15485863) ^ Math.imul(Math.round(cz), 32452843) ^ seed) | 0); for (let i = 0; i < 60; i++) { const a = q() * 6.283, d = net.P0 + 2.2 + i * .18, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (!free(x, z, 1.7, 2.6)) continue; const y = yy(x, z), c = Math.abs(cx - x) > Math.abs(cz - z); deco.push({ k: 'forge', x, z, y, ry: c ? (cx > x ? -1 : 1) * Math.PI / 2 : cz > z ? Math.PI : 0, obs: { b: 1, x0: x - (c ? .7 : .85), x1: x + (c ? .7 : .85), z0: z - (c ? .85 : .7), z1: z + (c ? .85 : .7), top: y + 1, bot: y - 2 } }); break; } }
       return deco;
     }
     function townsNear(x, z, R) { const out = []; for (let i = Math.floor((x - R) / REG); i <= Math.floor((x + R) / REG); i++) for (let j = Math.floor((z - R) / REG); j <= Math.floor((z + R) / REG); j++) { const t = town(i, j); if (t) out.push(t); } return out; }
@@ -542,7 +545,10 @@
         }
         return grass;
       }
-      c = { trees, rocks, obs, lava, mines, houses, deco, bushes, get grass() { return meadow(); } };
+      let nodes; // месторождения: свой генератор случайных чисел, прежний мир от них не меняется
+      const veins = () => nodes || (nodes = LD.nodesOf(cx, cz, CH, rng((Math.imul(cx, 73244475) ^ Math.imul(cz, 295559667) ^ Math.imul(seed, 6151) ^ 0x2f1b) | 0), (x, z) => { const bw = biomeW(x, z); let b = 0; for (let j = 1; j < NB; j++) if (bw[j] > bw[b]) b = j; return bw[b] > .55 ? b : -1; },
+        (x, z) => { if (blocked(x, z)) return false; const h = height(x, z); return h > .7 && h < 26 && !trees.some(t => Math.hypot(t.x - x, t.z - z) < 1.5) && !rocks.some(q => Math.hypot(q.x - x, q.z - z) < q.s + 1) && !bushes.some(q => Math.hypot(q.x - x, q.z - z) < 1.4) && !obs.some(o => o.b ? x > o.x0 - 1 && x < o.x1 + 1 && z > o.z0 - 1 && z < o.z1 + 1 : Math.hypot(o.x - x, o.z - z) < (o.r || 0) + .8); }, height));
+      c = { trees, rocks, obs, lava, mines, houses, deco, bushes, get nodes() { return veins(); }, get grass() { return meadow(); } };
       cache.set(key, c); if (cache.size > 800) cache.delete(cache.keys().next().value);
       return c;
     }
@@ -669,7 +675,7 @@
       if (!t || houseAt(x, z)) return null;
       return t.deco.find(d => {
         if (Math.abs(d.y - y) > 1.5) return false;
-        const radius = d.k === 'stall' ? 2.4 : d.k === 'well' ? 2.6 : d.k === 'fountain' ? 3.65 : 0;
+        const radius = d.k === 'stall' ? 2.4 : d.k === 'well' ? 2.6 : d.k === 'fountain' ? 3.65 : d.k === 'forge' ? 2.7 : 0;
         return radius && Math.hypot(x - d.x, z - d.z) <= radius;
       }) || null;
     }
@@ -751,12 +757,13 @@
     { name: 'Золотой трон', cost: { gold: 3, stone: 2 }, tip: 'Туалет для королей. Смывает с ветерком' },
     { name: 'Говорящий кактус', cost: { wool: 2, copper: 1, dirt: 1 }, tip: 'Повторяет всё, что рядом пишут в чат' },
     { name: 'Подушка-пукалка', cost: { rubber: 1, wool: 1 }, tip: 'Наступи. Или подложи другу' },
+    ...LD.BLK, // кузница и блоки из материалов краёв (104–121)
   ];
   for (const [k, t] of Object.entries({61: 'Соедини источник сигнала с прибором. Кладётся на пол, стены и потолок', 62: 'Включает и выключает ток. Вешается и на стену', 63: 'Короткий сигнал. На стене работает и сквозь неё: дверь рядом откроется', 64: 'Сигнал, когда рядом игрок. Вешается и на стену', 65: 'Светит, пока есть сигнал. E — сменить цвет', 66: 'Открывается по сигналу', 67: 'Поставь две площадки одна над другой', 68: 'Шипы бьют всех, кто стоит сверху', 69: 'Играет ноту по сигналу. E — сменить ноту', 70: 'Сигнал есть на входе — нет на выходе, и наоборот', 71: 'Сигнал ночью', 55: 'Вешается на стену, на которую смотришь. В углу можно повесить на обе стены. С проводом мигает по сигналу'})) BLOCKS[k].tip = t;
   // Электричество. ATT — вешается на стены и потолок: c = 0 на полу, 1–4 на стене, 5 на потолке. PAS — обычные блоки, которые слушаются провода.
   const EL = { ALL: new Set(), ATT: new Set([61, 62, 63, 64, 71, 73, 75, 83, 84, 85, 86]), SRC: new Set([62, 63, 64, 71, 72, 73, 74, 75, 76, 77]), GATE: new Set([70, 78, 79, 80, 81]), COND: new Set([61, 82]),
     OUT: new Set([65, 66, 67, 68, 69, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94]), HV: new Set([88, 90, 91, 92, 94]), POW: new Set([76, 77]), PAS: new Set([8, 9, 12, 18, 42, 50, 54, 55]), TIMES: [.5, 1, 2, 4],
-    FUEL: { wood: 20, coal: 60, oil: 180, fuel: 240 },
+    FUEL: { wood: 20, peat: 45, coal: 60, oil: 180, fuel: 240 },
     // куда прижат прибор: единичный шаг к стене, полу или потолку
     dir: (k, c) => !EL.ATT.has(k) || !c ? [0, -1, 0] : c === 5 ? [0, 1, 0] : [Math.round(Math.sin((c - 1) * Math.PI / 2)), 0, Math.round(Math.cos((c - 1) * Math.PI / 2))],
     // стороны, на которых висит гирлянда: старые хранят одну сторону, новые — набор (16 + биты)
@@ -868,6 +875,6 @@
     chest: [5, 50, 300], isle: [1, 10, 50], tmap: [1, 10, 40], night: [3, 25, 100], faint: [3, 25, 100], win: [1, 10, 50], goal: [3, 30, 150],
     bug: [3, 30, 150], plant: [5, 50, 300], tame: [1, 5, 20], breed: [2, 20, 100], build: [1, 5, 20], tune: [3, 15, 60], repair: [3, 25, 100], el: [10, 100, 500],
     buy: [5, 50, 300], emote: [10, 100, 500], time: [60, 600, 3000], level: [5, 15, 30], star: [15, 50, 100] };
-  const api = { WORLD_R: 5e4, ACH, VEH, PARTS, TUNE, tuneCost, priceUp, costUp, ACC, outfit, extraSkins, instruments, songs, makeWorld, mobBody, mobHits, seatHeight, worldInfo, rng, BIOMES, collide, BS, BLOCKS, EL, STAIRS, blockBox };
+  const api = { LD, WORLD_R: 5e4, ACH, VEH, PARTS, TUNE, tuneCost, priceUp, costUp, ACC, outfit, extraSkins, instruments, songs, makeWorld, mobBody, mobHits, seatHeight, worldInfo, rng, BIOMES, collide, BS, BLOCKS, EL, STAIRS, blockBox };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.IslandWorld = api;
 })(this);
