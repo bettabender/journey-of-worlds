@@ -185,3 +185,5 @@ body.tch.chatOpen #chatForm{width:calc(100vw - 16px);max-width:560px;box-sizing:
  #roles{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){#setModal .setgrid input[type=checkbox],#setModal .setgrid input[type=checkbox]::after{transition:none}}
+/* обмен на узком телефоне: сторонам не хватает ширины рядом, ставим друг под другом */
+@media(max-width:480px){.tdeal{grid-template-columns:1fr}.tside .xrow{padding-block:4px}}
