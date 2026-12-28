@@ -10493,7 +10493,7 @@ function frame(now) {
     p.x += (t.x - p.x) * k; p.y += (t.y - p.y) * k; p.z += (t.z - p.z) * k;
     a.g.rotation.y = wrap(a.g.rotation.y + wrap(t.ry - a.g.rotation.y) * k);
     if (a.seat && mobs.get(a.seat)) seatPlace(a, mobs.get(a.seat));
-    if (!far) animAvatar(a, dt, now);
+    const on = a.riding && W && mobs.get(a.riding); if (!far && !(on && !on.veh && !on.car)) animAvatar(a, dt, now); // верхом: сначала сдвинется зверь, потом всадник сядет на него
     playerHp(a);
   }
   bossHud();
@@ -10513,6 +10513,11 @@ function frame(now) {
       if (o.spinT > 0) { o.spinT -= dt; o.g.position.y += Math.sin(Math.max(0, o.spinT) / .8 * Math.PI) * .9; o.g.rotation.y += dt * 9; }
       const mfar = camera.position.distanceToSquared(o.g.position) > SET.cdist * SET.cdist * (o.kind === 10 ? 2.5 : 1); o.g.visible = !mfar;
       if (!mfar) animMob(o, dt, now);
+    }
+    for (const a of others.values()) { // чужой всадник едет на спине зверя, а не догоняет его сам
+      const o = a.riding && !a.sleep && mobs.get(a.riding); if (!o || o.veh || o.car) continue; const q = o.g.position;
+      if (Math.hypot(q.x - a.target.x, q.z - a.target.z) < 8) { a.g.position.set(q.x, q.y + IslandWorld.seatHeight(o.kind), q.z); a.g.rotation.y = o.g.rotation.y; if (a.g.visible) o.g.visible = true; }
+      if (a.g.visible) animAvatar(a, dt, now);
     }
     for (const o of mobs.values()) if (o.veh && o.g.visible && o.rider && o.rider!==myId) alignCarSeat(avatarById(o.rider),o,true);
     if (me) {
