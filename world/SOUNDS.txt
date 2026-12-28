@@ -1,0 +1,31 @@
+# Звуки
+
+Записи лежат в `world/public/sounds.bin`, проигрывает их `world/public/sounds.js`. Остальное синтезируется в `game.js`.
+Все записи опубликованы под CC0 1.0 (общественное достояние), указывать авторов не обязательно. Спасибо им:
+
+| Набор | Автор | Что в игре |
+|---|---|---|
+| [Interface Sounds](https://opengameart.org/content/interface-sounds) | Kenney | кнопки, чат |
+| [85 Short music jingles](https://opengameart.org/content/85-short-music-jingles) | Kenney | уровень, победа, события |
+| [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) | Kenney | двери, шаги, рубка |
+| [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck | монеты, кристаллы, клинок |
+| [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck | кирка, стройка, слом |
+| [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) | rubberduck | удары, гром, шаги |
+| [25 CC0 bang / firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx) | rubberduck | взрывы, салют |
+| [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | rubberduck | вода, пузыри |
+| [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck | чудища, вой, лай |
+| [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack) | artisticdude | взмахи и броски |
+| [Different steps](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | TinyWorlds | шаги, листва |
+| [42 Snow and Gravel Footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps) | Corsica_S, qubodup | снег, копание |
+| [Sand footsteps](https://opengameart.org/content/water-splash-and-sand-footsteps) | Peludo | песок |
+| [7 Eating Crunches](https://opengameart.org/content/7-eating-crunches) | StarNinjas | еда |
+| [Sheep Baa](https://opengameart.org/content/sheep-baa), [Bear Growls](https://opengameart.org/content/bear-growls), [Fire Crackling](https://opengameart.org/content/fire-crackling) | AntumDeluge | овца, медведь, костёр |
+| [Dog sounds](https://opengameart.org/content/dog-sounds) | pauliuw | собака |
+| [Cat Purr & Meow](https://opengameart.org/content/cat-purr-meow) | Kerzoven | кот |
+| [Crow caw](https://opengameart.org/content/crow-caw) | zeroisnotnull | ворона |
+| [Ambient Bird Sounds](https://opengameart.org/content/ambient-bird-sounds) | isaiah658 | птицы |
+| [Rain (loopable)](https://opengameart.org/content/rain-loopable) | Ylmir | дождь |
+| [Beach Ocean Waves](https://opengameart.org/content/beach-ocean-waves) | jasinski, qubodup | волны |
+| [Wind](https://opengameart.org/content/wind) | IgnasD | ветер |
+| [Loopable Dungeon Ambience](https://opengameart.org/content/loopable-dungeon-ambience) | JaggedStone | пещеры |
+| [BigSoundBank](https://bigsoundbank.com/licenses.html): 2383, 2385, 0284, 0453, 0276, 1764, 1020 | Joseph Sardin, DenisChardonnet | корова, бык, лошадь, курица, утка, сова, сверчок |
