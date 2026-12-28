@@ -4087,7 +4087,7 @@ function rideStep(o, mx, mz, ml, sp, dt, free) {
   const step = (v, to) => to > v ? Math.min(to, v + sp * 1.7 * dt) : Math.max(to, v - sp * 2.1 * dt); let ry = me.g.rotation.y;
   if (free) { const k = Math.min(1, dt * 5), to = go ? sp : 0; me.rideX += (mx * to - me.rideX) * k; me.rideZ += (mz * to - me.rideZ) * k; me.rideV = Math.hypot(me.rideX, me.rideZ); me.rideW = 0; }
   else {
-    const df = go ? wrap(Math.atan2(mx, mz) - ry) : 0, top = 7 - 2.8 * Math.min(1, me.rideV / 12); me.rideW += (clamp(df * 9, -top, top) - me.rideW) * Math.min(1, dt * 13); ry = me.g.rotation.y = wrap(ry + me.rideW * dt);
+    const df = go ? wrap(Math.atan2(mx, mz) - ry) : 0, top = 6.4 - 2.9 * Math.min(1, me.rideV / 12); me.rideW += (clamp(df * 9, -top, top) - me.rideW) * Math.min(1, dt * 13); ry = me.g.rotation.y = wrap(ry + me.rideW * dt);
     me.rideV = step(me.rideV, go ? sp * ml * clamp(1.5 - Math.abs(df) * .5, .25, 1) : 0); me.rideX = Math.sin(ry) * me.rideV; me.rideZ = Math.cos(ry) * me.rideV;
   }
   if (!go && me.rideV < .25) me.rideV = me.rideX = me.rideZ = 0; me.mv = go || me.rideV > .4 ? 1 : 0; me.ridePx = p.x; me.ridePz = p.z; me.rideD = me.rideV * dt; return [me.rideX * dt, me.rideZ * dt];
