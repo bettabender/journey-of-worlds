@@ -238,7 +238,7 @@
       if (m.k === 'plboss') { bossUp = 0; banner('Страж повержен!', 'Сундук теперь можно открыть'); sfx('fanfare'); return true; }
       if (m.k === 'plchest') { chestAt = performance.now() + m.s * 1000; const p = me().g.position; for (const c of [['#ffd36a', '#fff'], ['#7af0ff', '#ff8fc8']]) burst(p.x, p.y + 1.2, p.z, { kind: 'g', ch: '✦', colors: c, n: 16, sp: 3, up: 5, g: 6, life: 1.4 }); banner('🧰 ' + tr('Старинный сундук'), m.l.map(([k, n]) => (k === 'gems' ? '✦' : env.itemIc(k) + ' ' + tr(env.itemName(k))) + ' ×' + n).join(', ')); sfx('fanfare'); return true; }
       if (m.k === 'plnew') { banner(KIND[m.p].ic + ' ' + tr('Новое место') + ': ' + tr(KIND[m.p].n), '+' + m.xp + ' ' + tr('опыта') + (m.g ? ' · +' + m.g + ' ✦' : '')); sfx('levelup'); return true; }
-      if (m.k === 'pltxt') { toast(tr(m.t) + (m.n ? ' ' + m.n : '')); return true; }
+      if (m.k === 'pltxt') { toast(tr(m.s) + (m.n ? ' ' + m.n : '')); return true; }
       return false;
     }
 

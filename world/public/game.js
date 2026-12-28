@@ -1516,7 +1516,7 @@ const fireFlameGeo = flameGeo(-BS / 2 + .23);
 const NO_SHADOW = new Set([4, 11, 22, 37, 40, 41, 55, 61, 65, 67, 83]); // стекло, лёд, ковёр, дорога, гирлянда, провод, лампочка
 const SEE_THROUGH = k => (k >= 42 && !LD.isBlock(k) && k !== 47 && k !== 48 && k !== 82 && !STAIRS.has(k)) || k === 36 || k === 37 || k === 15 || k === 28 || k === 4 || k === 11 || k === 14 || k === 17 || k === 15 || k === 21 || k === 20 || k === 22;
 const landMat = k => { const map = blockTex(k); return new THREE.MeshLambertMaterial(k === 112 ? { map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .6 } : { map }); };
-const blkMat0 = BLOCKS.map((_, k) => LD.isBlock(k) ? landMat(k) : k === 54 || k === 55 || k === LD.FORGE || k === LD.LOOM ? glowMaterial() : k === 14 || k === 15 || k === 16 || k === 28 || (k >= 42 && !STAIRS.has(k)) ? new THREE.MeshLambertMaterial({ vertexColors: true }) : k === 36 ? new THREE.MeshBasicMaterial({ visible: false }) : k === 37 ? new THREE.MeshLambertMaterial({ map: blockTex(k), transparent: true, depthWrite: false }) : k === 6 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : k === 5 || k === 9 || k === 18 ? new THREE.MeshBasicMaterial({ map: blockTex(k) }) : new THREE.MeshLambertMaterial({ map: blockTex(k), transparent: k === 4 || k === 11 || k === 21, depthWrite: !(k === 4 || k === 11 || k === 21) }));
+const blkMat0 = BLOCKS.map((_, k) => LD.isBlock(k) ? landMat(k) : k === 54 || k === 55 || k === LD.FORGE || k >= LD.LOOM && k < LD.LOOM + 3 ? glowMaterial() : k === 14 || k === 15 || k === 16 || k === 28 || (k >= 42 && !STAIRS.has(k)) ? new THREE.MeshLambertMaterial({ vertexColors: true }) : k === 36 ? new THREE.MeshBasicMaterial({ visible: false }) : k === 37 ? new THREE.MeshLambertMaterial({ map: blockTex(k), transparent: true, depthWrite: false }) : k === 6 ? new THREE.MeshLambertMaterial({ vertexColors: true }) : k === 5 || k === 9 || k === 18 ? new THREE.MeshBasicMaterial({ map: blockTex(k) }) : new THREE.MeshLambertMaterial({ map: blockTex(k), transparent: k === 4 || k === 11 || k === 21, depthWrite: !(k === 4 || k === 11 || k === 21) }));
 const blkMat = blkMat0.map(m => { m.shadowSide = THREE.FrontSide; return m; }); // в тень идут лицевые стороны блоков: под стеной и на стыках свет не просачивается
 // Дверь: ручка на одном и том же крае с обеих сторон (задняя грань зеркалится), тогда створки пары ставим ручками к центру.
 function doorGeo() {
@@ -1585,7 +1585,7 @@ function FURN_GEO() {
       if (d < 0 !== !!inner) for (let k = 0; k < 3; k++) uv.setXY(i + k, .5 - p.getZ(i + k) / BS, .5 - p.getX(i + k) / BS); }
     return g; };
   const stairOut = cornerStair([[1, 1]]), stairIn = cornerStair([[-1, 1], [1, 1], [1, -1]], true);
-  return { ...NEW_FURN(W0, W1), ...X_FURN(), ...TOWN_GEO(), ...EL_GEO(), [LD.FORGE]: vcGeo(LD.FORGE_PARTS), [LD.LOOM]: vcGeo(LD.LOOM_PARTS), 40: new THREE.BoxGeometry(BS, .2, BS).translate(0, -BS / 2 + .1, 0), 41: new THREE.BoxGeometry(BS, .2, BS).translate(0, -BS / 2 + .1, 0), 15: chair, 16: bed, 28: table, 24: half, 25: half, 26: stair, 27: stair, 95: stairOut, 96: stairOut, 97: stairIn, 98: stairIn, 36: new THREE.BoxGeometry(.01, .01, .01) };
+  return { ...NEW_FURN(W0, W1), ...X_FURN(), ...TOWN_GEO(), ...EL_GEO(), [LD.FORGE]: vcGeo(LD.FORGE_PARTS), [LD.LOOM]: vcGeo(LD.LOOM_PARTS), 123: vcGeo(LORE_D.GREEN_PARTS), 124: vcGeo(LORE_D.LAB_PARTS), 40: new THREE.BoxGeometry(BS, .2, BS).translate(0, -BS / 2 + .1, 0), 41: new THREE.BoxGeometry(BS, .2, BS).translate(0, -BS / 2 + .1, 0), 15: chair, 16: bed, 28: table, 24: half, 25: half, 26: stair, 27: stair, 95: stairOut, 96: stairOut, 97: stairIn, 98: stairIn, 36: new THREE.BoxGeometry(.01, .01, .01) };
 }
 const trampGeo = new THREE.BoxGeometry(BS, .45, BS).translate(0, -BS / 2 + .225, 0);
 const flameU = { uTime: { value: 0 } };
@@ -1654,7 +1654,7 @@ function rebuildBlocks(k, anim) {
         dm.rotation.y = right ? a0 + Math.PI - th : a0 + th; dm.position.x += ox * Math.cos(a0) + oz * Math.sin(a0); dm.position.z += -ox * Math.sin(a0) + oz * Math.cos(a0); }
     }
     if (k === 16 || k === 36) dm.position.y = W.fitBed(b) + BS / 2;
-    if (k === LD.FORGE || k === LD.LOOM) dm.position.y = elLift((b.x + .5) * BS, b.y, (b.z + .5) * BS) + BS / 2; // на склоне кузница стоит на земле, а не в ней
+    if (k === LD.FORGE || k >= LD.LOOM && k < LD.LOOM + 3) dm.position.y = elLift((b.x + .5) * BS, b.y, (b.z + .5) * BS) + BS / 2; // на склоне кузница стоит на земле, а не в ней
     if (isElK(k)) { dm.position.y = elY(b) + BS / 2; if (elWall(b)) dm.quaternion.copy(attQ(b.c)); }
     if (k === 6) {
       const f = W.fitFire(b, blockData.get(bkey(b.x, b.y - 1, b.z)));
@@ -3767,7 +3767,7 @@ function stepFlyers(dt) {
 // ================= мобы =================
 const mobs = new Map();
 const MOB_NAMES = ['Корова', 'Бык', 'Телёнок', 'Зомби', 'Овца', 'Курица', 'Свинья', 'Лошадь', 'Призрак', 'Скелет', 'Великан', 'Житель', 'Лиса', 'Заяц', 'Олень', 'Медведь', 'Пингвин', 'Лягушка', 'Верблюд', 'Обезьянка', 'Утка', 'Кот', 'Собака', 'Птица', 'Тележка', 'Велосипед', 'Машина «Жук»', 'Грузовик', 'Гоночный болид', 'Монстр-трак', 'Амфибия', 'Диско-кар', 'Снежный великан', 'Кракен', 'Пиратский корабль', 'Лодка', 'Парусный корабль', 'Самолёт', 'Воздушный шар', 'Сани Деда Мороза'];
-const BIRD_N = ['Воробей', 'Ворона', 'Голубь', 'Чайка'], petMode = new Map(), cleared = new Set(), ROT_B = new Set([104, 122, 12, 14, 15, 16, 17, 21, 23, 26, 27, 36, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 56, 58, 59, 60, 66, 70, 74, 77, 78, 79, 80, 81, 87, 88, 91, 93, 94, 95, 96, 97, 98]);
+const BIRD_N = ['Воробей', 'Ворона', 'Голубь', 'Чайка'], petMode = new Map(), cleared = new Set(), ROT_B = new Set([104, 122, 123, 124, 12, 14, 15, 16, 17, 21, 23, 26, 27, 36, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 56, 58, 59, 60, 66, 70, 74, 77, 78, 79, 80, 81, 87, 88, 91, 93, 94, 95, 96, 97, 98]);
 MOB_NAMES[40] = 'Хранитель края'; MOB_NAMES[41] = 'Плот'; const HOSTILE = new Set([3, 8, 9, 10, 32, 33, 34, 40]);
 const COW_COL = [[0xffffff, 0x2a2228], [0x8a5a3a, 0xffffff], [0xc8955a, 0x7a4a2a], [0xf2e8d8, 0x6a4a3a]];
 const BULL_COL = [[0x3a2418, 0x1e120c], [0x1a1a1f, 0x444450], [0x6a3a1e, 0x3a1e0e], [0x2a1a12, 0x5a3a2a]];
@@ -4904,7 +4904,7 @@ function emoPose(a,id){
 }
 
 const pinKey=()=> 'isle-belt-'+(sessName||me.name||'').toLowerCase();
-const usable=k=>FOODS.includes(k)||k==='sapling'||k==='butterfly';
+const usable=k=>FOODS.includes(k)||!!LORE_D.POT[k]||k==='book'||k==='sapling'||k==='butterfly';
 function loadPins(){
   pins=Array(8).fill(null);
   try{
@@ -4938,7 +4938,7 @@ function beltButton(key,i,edit){
   b.type='button'; b.className='cell';
   b.append(labelNode('b',i+1,'kn'));
   if(key){
-    const name=tr((tool?TOOLS:ITEMS).find(row=>row[0]===k)[1]);
+    const name=tool&&LORE.up[k]?LORE.full(k):tr((tool?TOOLS:ITEMS).find(row=>row[0]===k)[1]);
     b.title=name+(available?'':' · '+tr('Нет в кармане'));
     b.append(modelIcon(document.createElement('i'),key));
     if(!available)b.classList.add('missing');
@@ -4961,6 +4961,7 @@ function beltButton(key,i,edit){
 function useSupply(k){
   if(!(inv[k]>0))return;
   if(k==='butterfly')return net({t:'release'});
+  if(LORE.use(k)){if(k==='book')$('pocketModal').hidden=true;return;}
   if(k==='sapling'){
     const p=me.g.position,ry=me.g.rotation.y;
     net({t:'act',a:'tplant',x:+(p.x+Math.sin(ry)*2.2).toFixed(2),z:+(p.z+Math.cos(ry)*2.2).toFixed(2)});
@@ -6371,6 +6372,7 @@ function mapPlaces() {
     add('portal', 'fun', W.portal.x, W.portal.z, tr('Портал'), '🌀', '#b57bff', { min: .12, pr: 6 });
     twL.forEach((q, i) => add('tw' + i, 'fun', q[0], q[1], tr('Башня') + (q[4] ? ' · ' + q[4] : ''), '🗼', q[4] ? WOOLC(q[5]) : '#cfe3e8', { min: .08 }));
     if (twV && twV.p) add('twp', 'fun', twV.p.x, twV.p.z, tr('Городская стройка'), '🏗', '#ffd166', { min: .1 }); if (twV && twV.h) add('twh', 'fun', twV.h.x, twV.h.z, tr('Ратуша'), '🏛', '#ff8a5a', { min: .1 });
+    { let n = 0; for (const b of blockData.values()) if (b.k === 58 && n++ < 60) { let v = null; try { v = JSON.parse(b.txt); } catch (e) {} if (v && v[1] && v[1].length) add('sh' + b.x + ':' + b.y + ':' + b.z, 'fun', (b.x + .5) * BS, (b.z + .5) * BS, tr('Лавка') + ' · ' + v[0] + ' · ' + v[1].slice(0, 3).map(q => itemIc(q[0]) + q[2] + '✦').join(' '), '🛒', '#ffd166', { min: .4, pr: 4 }); } }
     for (const q of PLACE.all.values()) { const K = PLACE_D.KIND[q.k]; add('pl' + q.id, 'fun', q.x, q.z, tr(K.n) + (q.v ? '' : ' · ' + tr('новое')), K.ic, K.c, { min: .05, pr: 6, done: !!q.v }); }
     xIsl.forEach(([x, z, c], i) => add('isl' + i, 'fun', x, z, tr(c ? 'Остров с сундуком' : 'Остров'), c ? '🏝' : '⚓', c ? '#ffd166' : '#9fc4d0', { min: .05, pr: 4 }));
   }
@@ -6597,7 +6599,7 @@ function ghostShape(k) { // лестницу показываем лестниц
 }
 function costOf(k) { const c = {}; for (const [r, v] of Object.entries(BLOCKS[k].cost)) c[r] = me && me.role === 6 ? Math.ceil(v / 2) : v; return c; }
 function canAfford(k) { return Object.entries(costOf(k)).every(([r, v]) => (r === 'gems' ? me.gems : inv[r] | 0) >= v); }
-const BGROUPS = [['Стены и пол', [0, 1, 38, 2, 39, 3, 31, 29, 30, 33, 34, 35, 4, 37, 11, 7, 32, 10, 22]], ['Полублоки, лестницы, двери', [13, 24, 25, 26, 27, 95, 96, 97, 98, 14, 12]], ['Материалы краёв', Array.from({ length: LD.LOOM - LD.FORGE - 1 }, (_, i) => LD.FORGE + 1 + i)], ['Машины и дороги', [104, 122, 44, 43, 40, 41, 42, 53]], ['Мебель, свет и уют', [15, 28, 16, 45, 46, 47, 48, 49, 50, 51, 52, 23, 5, 6, 9, 17, 20, 21]], ['Веселье и участок', [99, 19, 8, 18, 100, 101, 102, 103]], ['Клан и торговля', [58, 59, 60]], ['Электричество: провода и сигналы', [61, 82, 62, 63, 72, 64, 73, 74, 71, 75]], ['Электричество: сильный ток', [76, 77, 81]], ['Электричество: логика', [70, 78, 79, 80]], ['Электричество: свет, звук и двери', [65, 83, 85, 69, 86, 93, 66, 67]], ['Электричество: машины и ловушки', [84, 87, 88, 94, 89, 91, 92, 90, 68]], ['Новый год', [54, 55, 56, 57]]];
+const BGROUPS = [['Стены и пол', [0, 1, 38, 2, 39, 3, 31, 29, 30, 33, 34, 35, 4, 37, 11, 7, 32, 10, 22]], ['Полублоки, лестницы, двери', [13, 24, 25, 26, 27, 95, 96, 97, 98, 14, 12]], ['Материалы краёв', Array.from({ length: LD.LOOM - LD.FORGE - 1 }, (_, i) => LD.FORGE + 1 + i)], ['Машины и дороги', [104, 122, 124, 123, 44, 43, 40, 41, 42, 53]], ['Мебель, свет и уют', [15, 28, 16, 45, 46, 47, 48, 49, 50, 51, 52, 23, 5, 6, 9, 17, 20, 21]], ['Веселье и участок', [99, 19, 8, 18, 100, 101, 102, 103]], ['Клан и торговля', [58, 59, 60]], ['Электричество: провода и сигналы', [61, 82, 62, 63, 72, 64, 73, 74, 71, 75]], ['Электричество: сильный ток', [76, 77, 81]], ['Электричество: логика', [70, 78, 79, 80]], ['Электричество: свет, звук и двери', [65, 83, 85, 69, 86, 93, 66, 67]], ['Электричество: машины и ловушки', [84, 87, 88, 94, 89, 91, 92, 90, 68]], ['Новый год', [54, 55, 56, 57]]];
 const defaultBlocks=[1,0,2,3,4,7,14,12];
 build.slots=defaultBlocks.slice();
 build.k=build.slots[0];
@@ -7092,7 +7094,7 @@ function findContext() {
     ch.rocks.forEach((r, ri) => { if (W.felled.has(r.key)) { if (!cleared.has(r.key)) { const d = Math.hypot(r.x - p.x, r.z - p.z) - r.s * .5; if (d < 2 && (!c.stump || d < c.stump.d)) c.stump = { key: r.key, d, r: 1 }; } return; } const d = Math.hypot(r.x - p.x, r.z - p.z) - r.s; if (d < 2 && d < rd) { rd = d; c.rock = { cx: cx + i, cz: cz + j, i: ri, r }; } });
   }
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) (W.chunk(cx + i, cz + j).bushes || []).forEach(bu => { if (W.felled.has(bu.key)) return; const d = Math.hypot(bu.x - p.x, bu.z - p.z) - .45 * bu.s; if (d < 1.4 && (!c.bush || d < c.bush.d)) c.bush = { o: bu, cx: cx + i, cz: cz + j, d }; });
-  if (!me.cave && !me.riding) { LAND.cands(c.cands, p); PLACE.cands(c.cands, p); }
+  if (!me.cave && !me.riding) { LAND.cands(c.cands, p); PLACE.cands(c.cands, p); LORE.cands(c.cands, p); }
   if (c.grass) c.cands.push({ ...c.grass, d: c.grass.d + .85 });
   if (c.bush) c.cands.push({ k: 'bush', o: c.bush.o, b: c.bush, d: c.bush.d + .2 });
   for (const dr of drops.values()) { const d = Math.hypot(dr.x - p.x, dr.z - p.z); if (d < 2 && Math.abs(dr.y - p.y) < 2.5) c.cands.push({ k: 'drop', o: dr, d: d - .6 }); }
@@ -7161,7 +7163,7 @@ function menuFor(t) {
   if (t.k === 'ride') { const o = mobs.get(me.riding); return { title: 'Верхом: ' + (o ? MOB_NAMES[o.kind].toLowerCase() : ''), opts: [A('Слезть', act('dismount'))] }; }
   if (t.k === 'm') {
     const o = t.o, M = { k: 'm', id: o.id };
-    if (o.kind === 11) return { title: 'Житель ' + (o.name || ''), opts: [A('Поговорить', act('vtalk', M)), A('Задание — что нужно?', act('quest', M)), A('Продать 3 молока → 1 ✦', act('trade', { ...M, op: 'milk' })), A('Продать 3 яйца → 1 ✦', act('trade', { ...M, op: 'egg' })),
+    if (o.kind === 11) return { title: 'Житель ' + (o.name || ''), opts: [A('Поговорить', act('vtalk', M)), ...LORE.ask(A), A('Задание — что нужно?', act('quest', M)), A('Продать 3 молока → 1 ✦', act('trade', { ...M, op: 'milk' })), A('Продать 3 яйца → 1 ✦', act('trade', { ...M, op: 'egg' })),
       A('Продать 3 шерсти → 1 ✦', act('trade', { ...M, op: 'wool' })), A('Обменять 2 рыбы → хлеб', act('trade', { ...M, op: 'fish' })), A('Продать тыкву → 1 ✦', act('trade', { ...M, op: 'pumpkin' })),
       A('Купить 4 семени за 1 ✦', act('trade', { ...M, op: 'seeds' })), A('Купить хлеб за 1 ✦', act('trade', { ...M, op: 'bread' })), A('Обнять', () => { emote(me, 12); net({ t: 'emote', e: 3 }); })] };
     if (o.kind === 40) return { title: guardName(o.v), opts: [A('Ударить', () => strike(), 'F')] };
@@ -7202,7 +7204,7 @@ function menuFor(t) {
       A('Камень-ножницы-бумага: ✊', act('rps', { ...P, c: 0 })), A('Камень-ножницы-бумага: ✌️', act('rps', { ...P, c: 1 })), A('Камень-ножницы-бумага: ✋', act('rps', { ...P, c: 2 })),
       A('Пустить на мой участок / закрыть', act('friend', P)), A('Пощекотать', act('tickle', P)), A('Бой подушками!', act('pillow', P)), A('Пирог в лицо!', act('cake', P), '🥧'), A('Поклониться', act('bow', P)), A('Пожать руку', act('handshake', P)),
       A('Армрестлинг 💪', act('arm', P)), A('Научить (опыт тому, кто младше)', act('teach', P)), A('Рассказать анекдот', act('joke', P)), A('Подарить букет', act('bouquet', P), '💐'), A('Салки — водит он!', act('tag', P)),
-      A('Угостить едой', act('give', P)), A('Подарить кристалл', () => net({ t: 'gift' }), 'B'), A('Толкнуть', () => net({ t: 'push' }), 'Q'));
+      A('Угостить едой', act('give', P)), A('Обменяться вещами', () => { if (HAUL.ask && HAUL.ask.id === o.id) HAUL.accept(); else xnet('tro', { id: o.id }); }, '🤝'), A('Подарить кристалл', () => net({ t: 'gift' }), 'B'), A('Толкнуть', () => net({ t: 'push' }), 'Q'));
     return { title: o.name, opts };
   }
   if (t.k === 'tree') { const tr = ctx.tree, T = { cx: tr.cx, cz: tr.cz, i: tr.i }; return { title: 'Дерево', opts: [A('Потрясти — плоды и кристаллы', () => net({ t: 'shake', ...T })), A('Срубить — дерево для стройки', act('chop', T))] }; }
@@ -7217,10 +7219,13 @@ function menuFor(t) {
   if (t.k === 'cart') return { title: 'Вагонетка', opts: [A('Обыскать вагонетку', () => { net({ t: 'act', a: 'cart', id: me.caveId }); emote(me, 9); }, '⛏')] };
   if (t.k === 'drop') { const d = t.o, L = d.tl ? '' : ' ×' + d.n; return { title: 'На земле', opts: [A('Поднять: ' + (d.nm || 'вещь') + L, () => { net({ t: 'act', a: 'pickup', id: d.id }); emote(me, 17); }, '✋')] }; }
   if (t.k === 'node') return { title: LAND.title(t.o), opts: [A('Добыть', () => LAND.take(t.o))] };
+  if (t.k === 'gift') return { title: itemName(t.o.k), opts: [A('Собрать', () => LORE.take(t.o))] };
   if (t.k === 'pl') return PLACE.menu(t.o, A);
   if (t.k === 'forge') return { title: 'Кузница', opts: [A('Открыть кузницу', openForge, '🔥')] };
   if (t.k === 'loom') return { title: 'Ткацкий станок', opts: [A('Открыть станок', () => openArmor('make'), '🧵')] };
   if (t.k === 'stall') return { title: 'Рыночный прилавок', opts: [
+    A('Грузовой двор: ящики в другие города', () => xnet('try'), '🚚'),
+    A('Старая книга с рецептом — 20 ✦', () => xnet('los'), '📖'),
     ...LAND.stall(A),
     A('Купить хлеб за 1 ✦', act('trade', { stall: true, op: 'bread' })),
     A('Купить 4 семени за 1 ✦', act('trade', { stall: true, op: 'seeds' })),
@@ -7275,6 +7280,7 @@ function openMenu(sub) { // sub — вложенное меню (игрок вн
   ctx = findContext();
   if (!ctx.target) return toast('Рядом нет ничего интересного. Подойди к животному, дереву, камню, воде или игроку');
   if (ctx.target.k === 'sq' && !sub?.k) return storyUse(ctx.target.o);
+  if (ctx.target.k === 'gift' && !sub?.k) return LORE.take(ctx.target.o);
   if (ctx.target.k === 'node' && !sub?.k) return LAND.take(ctx.target.o); // растение или жила — сразу, без меню
   if (ctx.target.k === 'forge' && !sub?.k) return openForge();
   if (ctx.target.k === 'loom' && !sub?.k) return openArmor('make');
@@ -7442,7 +7448,7 @@ addEventListener('keydown', e => {
   const K = {
     Space: () => { e.preventDefault(); if (FT.blk && !e.repeat) return fDodge(0, 0); jump(); }, KeyE: () => { if (me.fish && !inCar()) return net({ t: 'fish' }); openMenu(); }, KeyF: strike, KeyR: roleKey, KeyT: () => net({ t: 'steal' }),
     KeyH: () => net({ t: 'five' }), KeyQ: () => MELEE_C.has(me?.hand) || me?.hand === 'shield' ? fBlk(true) : net({ t: 'push' }), KeyB: () => net({ t: 'gift' }), KeyG: ACT.plant, KeyV: ACT.fw, KeyZ: throwForward,
-    Comma: () => openSettings(), KeyI: openPockets, KeyP: hsKey, KeyK: openRoles, KeyJ: openWorlds, KeyU: openShop, KeyM: openMap, KeyX: toggleBuild, KeyC: toggleView, KeyY: eatBest, KeyO: openEmotes, KeyN: () => gInv.hidden ? openJournal() : gJoin(gInvG), KeyL: () => openBook(),
+    Comma: () => openSettings(), KeyY: () => HAUL.accept(), KeyI: openPockets, KeyP: hsKey, KeyK: openRoles, KeyJ: openWorlds, KeyU: openShop, KeyM: openMap, KeyX: toggleBuild, KeyC: toggleView, KeyY: eatBest, KeyO: openEmotes, KeyN: () => gInv.hidden ? openJournal() : gJoin(gInvG), KeyL: () => openBook(),
   };
   if (!e.repeat && /^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) { const t = performance.now(); if (FT.tap === e.code && t - FT.tapT < 260 && (canBlock() || FT.near || SKILL.has(8))) { FT.tap = ''; if (!SKILL.dash(0, 0) && (canBlock() || FT.near)) fDodge(0, 0); } else { FT.tap = e.code; FT.tapT = t; } }
   if (K[e.code]) K[e.code]();
@@ -7536,7 +7542,7 @@ function showPrompt(now) {
       if (t.k === 'm') nm = t.o.kind === 40 ? guardName(t.o.v) : tr(MOB_NAMES[t.o.kind] || 'Зверёк').toLowerCase();
       if (t.k === 'sq') nm = t.o.nm;
       if (t.k === 'bush') nm = bushName(t.o);
-      if (t.k === 'node') nm = LAND.title(t.o);
+      if (t.k === 'node') nm = LAND.title(t.o); if (t.k === 'gift') nm = tr(itemName(t.o.k));
       if (t.k === 'stump') nm = t.o.r ? 'Щебень' : 'Пень';
       L.push(K('E') + 'действия: ' + nm);
     }
@@ -8140,7 +8146,7 @@ function driveCar(car, ix, iy, dt, now) {
   const nitro=car.kind===28 && (keys.ShiftLeft||keys.ShiftRight) && !empty && throttle>0 && v>=0 && !brake;
   me.carN2=!!nitro;
   const slope=clamp(car.grade||0,-.8,.8), grade=slope*Math.sign(v||throttle);
-  const tu=car.vi?.u, tyre=tu?tu[2]:0, worn=tu&&tu[0]<=0? .3:tu&&tu[0]<35? .8:1;
+  const tu=car.vi?.u, tyre=tu?tu[2]:0, worn=(tu&&tu[0]<=0? .3:tu&&tu[0]<35? .8:1)*HAUL.slow(car);
   const boat=V.boat;
   const terrain=boat?(wet?1:.22):wet? .65:road?(tyre===2?1.34:1.3):tyre===1?1.22:car.kind===28? .6:1;
   const kick=(me.carKick||0)>now && !empty && !wet && !boat;                 // рывок после заноса
@@ -8235,7 +8241,7 @@ function vehMenu(o, A, act, M) {
   const info = (vi.f >= 0 ? ' · ⛽' + vi.f + '%' : '') + (V.cargo ? ' · 📦' + (vi.c | 0) + '/' + V.cargo : '');
   if (!o.rider) opts.push(A(vi.l && !mine ? 'Заперто хозяином' : 'Сесть за руль', act('ride', M), '🚗'));
   if (V.seats) opts.push(A('Сесть пассажиром (' + (vi.p | 0) + '/' + V.seats + ')', act('vseat', M), '🪑'));
-  if (V.cargo) opts.push(A('Загрузить сырьё в кузов', act('vcargo', { ...M, op: 'put' }), '📦'), A('Выгрузить всё из кузова', act('vcargo', { ...M, op: 'take' })));
+  opts.unshift(...HAUL.fixOpt(o, A)); if (V.cargo) opts.push(A('Открыть кузов', () => xnet('trv', { id: o.id }), '📦'), A('Загрузить сырьё в кузов', act('vcargo', { ...M, op: 'put' })), A('Выгрузить всё из кузова', act('vcargo', { ...M, op: 'take' })));
   if (V.fuel) opts.push(A('Заправить (канистра или колонка)', act('vfuel', M), '⛽'));
   if (V.fuel || V.hp) opts.push(A(V.tune ? 'Починка и тюнинг' : 'Починка', () => openTune(o), '🛠'));
   addTrunkOption(opts, o, A, act);
@@ -8249,7 +8255,7 @@ function vehRideMenu(A, act) {
   const opts = [A('Выйти', act('dismount')), A(o.kind === 31 ? 'Цветомузыка' : 'Фары', act('vlight'), 'L'), A(o.kind === 24 || o.kind === 25 ? 'Звонок' : 'Клаксон', act('horn'), 'H')];
   if (V.fuel) opts.push(A('Заправить', act('vfuel', M), '⛽'));
   if (V.fuel || V.hp) opts.push(A(V.tune ? 'Починка и тюнинг' : 'Починка', () => openTune(o), '🛠'));
-  if (V.cargo) opts.push(A('Выгрузить всё из кузова', act('vcargo', { ...M, op: 'take' }), '📦'));
+  opts.unshift(...HAUL.fixOpt(o, A)); if (V.cargo) opts.push(A('Открыть кузов', () => xnet('trv', { id: o.id }), '📦'));
   addTrunkOption(opts, o, A, act);
   if (o.kind === 31) opts.push(...ytOpts(o, A, act, M));
   return { title: V.n + (V.fuel ? ' · ⛽' + carFuel + '%' : ''), opts };
@@ -8739,23 +8745,23 @@ function xMsg(m) {
 const X_TASKS = { wood: ['🪵', 'Добудь дерево'], stone: ['🪨', 'Добудь камень'], kill: ['⚔️', 'Победи чудищ'], fish: ['🐟', 'Поймай рыбу'], gem: ['✦', 'Собери кристаллы'], harvest: ['🥕', 'Собери урожай'], place: ['🧱', 'Поставь блоки'], drive: ['🚗', 'Проедь на машине, м'], quest: ['📜', 'Выполни задания жителей'], game: ['🎮', 'Сыграй в быстрые игры'], drift: ['💨', 'Набери очки заноса'], raid: ['🏰', 'Отбей набег на свой дом'], cook: ['🍲', 'Приготовь еду'], pet: ['🐄', 'Позаботься о животных'] };
 const X_ACH = { wood: ['🪵', 'Дровосек'], stone: ['🪨', 'Каменотёс'], kill: ['⚔️', 'Гроза чудищ'], boss: ['👹', 'Победитель великанов'], fish: ['🐟', 'Рыболов'], gem: ['✦', 'Охотник за кристаллами'], harvest: ['🥕', 'Огородник'], place: ['🧱', 'Строитель'], drive: ['🚗', 'Гонщик, м'], quest: ['📜', 'Друг жителей'], cook: ['🍲', 'Шеф-повар'], pet: ['🐄', 'Друг животных'], sale: ['🛒', 'Торговец'], day: ['📅', 'Каждый день'], gift: ['🎁', 'Любимчик Деда Мороза'], sea: ['⚓', 'Гроза морей'], fly: ['✈️', 'Лётчик, м'] };
 Object.assign(X_ACH, { walk: ['🥾', 'Путешественник, м'], swim: ['🏊', 'Пловец, м'], horse: ['🐎', 'Наездник, м'], taxi: ['🚕', 'Таксист, м'], chute: ['🪂', 'Парашютист'], sky: ['☁️', 'Выше облаков, м'], world: ['🧭', 'Первооткрыватель'],
-  chest: ['🧰', 'Искатель сундуков'], isle: ['🏝', 'Островитянин'], spot: ['🕳️', 'Первооткрыватель'], tmap: ['🗺', 'Кладоискатель'], night: ['🌙', 'Ночной страж'], faint: ['🐱', 'Девять жизней'], win: ['🏆', 'Чемпион мини-игр'], goal: ['⚽', 'Бомбардир'],
+  chest: ['🧰', 'Искатель сундуков'], isle: ['🏝', 'Островитянин'], spot: ['🕳️', 'Первооткрыватель'], haul: ['🚚', 'Перевозчик грузов'], ngift: ['🌛', 'Ночной собиратель'], brew: ['⚗️', 'Алхимик'], tmap: ['🗺', 'Кладоискатель'], night: ['🌙', 'Ночной страж'], faint: ['🐱', 'Девять жизней'], win: ['🏆', 'Чемпион мини-игр'], goal: ['⚽', 'Бомбардир'],
   bug: ['🦋', 'Ловец бабочек'], plant: ['🌳', 'Лесовод'], tame: ['🐕', 'Укротитель'], breed: ['🐣', 'Заводчик'], build: ['🏭', 'Конструктор'], tune: ['🏁', 'Мастер тюнинга'], repair: ['🔧', 'Механик'], el: ['⚡', 'Электрик'],
   buy: ['🛍', 'Покупатель'], emote: ['💃', 'Душа компании'], time: ['⏳', 'Старожил, мин'], level: ['📈', 'Уровень'], star: ['🌟', 'Коллекционер звёзд'] });
 const X_TIER = IslandWorld.ACH;
 // что делать, чтобы получить достижение
-const X_HOW = { wood: 'Руби деревья', stone: 'Добывай камень', kill: 'Побеждай ночных чудищ', boss: 'Побеждай великанов, пиратов и кракена', fish: 'Лови рыбу удочкой', gem: 'Откалывай кристаллы киркой и подбирай выпавшие', harvest: 'Собирай урожай с грядок', place: 'Ставь блоки', drive: 'Езди за рулём и плавай на лодках', quest: 'Выполняй просьбы жителей', cook: 'Готовь еду', pet: 'Гладь, корми и дои животных', sale: 'Продавай товары в своём магазине', day: 'Выполняй все три задания за день', gift: 'Открывай новогодние подарки', sea: 'Топи пиратов и побеждай кракена', fly: 'Летай на самолёте, шаре или санях', walk: 'Ходи пешком', swim: 'Плавай сам, без лодки', horse: 'Катайся верхом на животных', taxi: 'Вози пассажиров на машине', chute: 'Выпрыгивай из самолёта, шара или саней', sky: 'Поднимись как можно выше', world: 'Открывай новые края и поселения', chest: 'Открывай сундуки, которые находишь', isle: 'Забирай клады с островов 🏝', tmap: 'Выкапывай клады по карте сокровищ', spot: 'Находи пещеры, древние города, затонувшие корабли и небесные острова', night: 'Продержись всю ночь и не упади', faint: 'Теряй силы и возвращайся', win: 'Побеждай в мини-играх', goal: 'Забивай мячи в ворота', bug: 'Лови бабочек сачком', plant: 'Сажай саженцы', tame: 'Приручай животных', breed: 'Разводи животных', build: 'Собирай машины, корабли и самолёты', tune: 'Ставь на машину новые детали', repair: 'Чини машины и корабли', el: 'Ставь провода, рычаги и датчики', buy: 'Покупай в магазинах игроков', emote: 'Показывай эмоции', time: 'Проводи время в игре', level: 'Набирай опыт', star: 'Собирай звёзды достижений' };
-const X_GROUPS = [['Добыча и хозяйство', 'wood stone fish harvest cook pet tame breed bug plant'], ['Бой и отвага', 'kill boss sea night faint'], ['Путешествия', 'walk swim horse drive taxi fly sky chute world'], ['Сокровища', 'gem chest isle spot tmap gift'], ['Мастерство', 'place build tune repair el'], ['Друзья и игры', 'quest sale buy goal win emote'], ['Упорство', 'day time level star']];
+const X_HOW = { wood: 'Руби деревья', stone: 'Добывай камень', kill: 'Побеждай ночных чудищ', boss: 'Побеждай великанов, пиратов и кракена', fish: 'Лови рыбу удочкой', gem: 'Откалывай кристаллы киркой и подбирай выпавшие', harvest: 'Собирай урожай с грядок', place: 'Ставь блоки', drive: 'Езди за рулём и плавай на лодках', quest: 'Выполняй просьбы жителей', cook: 'Готовь еду', pet: 'Гладь, корми и дои животных', sale: 'Продавай товары в своём магазине', day: 'Выполняй все три задания за день', gift: 'Открывай новогодние подарки', sea: 'Топи пиратов и побеждай кракена', fly: 'Летай на самолёте, шаре или санях', walk: 'Ходи пешком', swim: 'Плавай сам, без лодки', horse: 'Катайся верхом на животных', taxi: 'Вози пассажиров на машине', chute: 'Выпрыгивай из самолёта, шара или саней', sky: 'Поднимись как можно выше', world: 'Открывай новые края и поселения', chest: 'Открывай сундуки, которые находишь', isle: 'Забирай клады с островов 🏝', tmap: 'Выкапывай клады по карте сокровищ', ngift: 'Собирай лунную росу, громовые камни и другие находки ночи и погоды', brew: 'Вари зелья и вырезай руны в лаборатории', haul: 'Вози ящики в другие города: рыночный прилавок → «Грузовой двор»', spot: 'Находи пещеры, древние города, затонувшие корабли и небесные острова', night: 'Продержись всю ночь и не упади', faint: 'Теряй силы и возвращайся', win: 'Побеждай в мини-играх', goal: 'Забивай мячи в ворота', bug: 'Лови бабочек сачком', plant: 'Сажай саженцы', tame: 'Приручай животных', breed: 'Разводи животных', build: 'Собирай машины, корабли и самолёты', tune: 'Ставь на машину новые детали', repair: 'Чини машины и корабли', el: 'Ставь провода, рычаги и датчики', buy: 'Покупай в магазинах игроков', emote: 'Показывай эмоции', time: 'Проводи время в игре', level: 'Набирай опыт', star: 'Собирай звёзды достижений' };
+const X_GROUPS = [['Добыча и хозяйство', 'wood stone fish harvest cook pet tame breed bug plant ngift brew'], ['Бой и отвага', 'kill boss sea night faint'], ['Путешествия', 'walk swim horse drive taxi fly sky chute world'], ['Сокровища', 'gem chest isle spot haul tmap gift'], ['Мастерство', 'place build tune repair el'], ['Друзья и игры', 'quest sale buy goal win emote'], ['Упорство', 'day time level star']];
 const xnet = (a, o = {}) => net({ t: 'x', a, ...o });
 function openX() { if (document.pointerLockElement) document.exitPointerLock(); closeMenu(); $('xModal').hidden = false; drawJournal(); }
-function openJournal() { if (!me) return; if (!$('xModal').hidden) { $('xModal').hidden = true; return; } if (xTab === 'shop' || xTab === 'tune' || xTab === 'forge' || xTab === 'arm') xTab = 'day'; xnet(xTab); if (xTab === 'day') xnet('games'); openX(); }
+function openJournal() { if (!me) return; if (!$('xModal').hidden) { $('xModal').hidden = true; return; } if (xTab === 'shop' || xTab === 'tune' || xTab === 'forge' || xTab === 'arm' || HAUL.title[xTab] || LORE.title[xTab]) xTab = 'day'; xnet(xTab); if (xTab === 'day') xnet('games'); openX(); }
 const E = (tag, cls = '', text = '', on = null) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== '') e.textContent = text; if (on) { e.type = 'button'; e.onclick = on; } return e; };
 const xInput = (id, ph, max, num, val = '') => { const i = E('input', 'field'); i.id = id; i.placeholder = tr(ph); i.setAttribute('aria-label', tr(ph)); i.maxLength = max; if (num) { i.type = 'number'; i.min = 1; i.max = num; } i.value = val; i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') $('xModal').hidden = true; }; return i; };
 function xItems(have, on, empty) { const g = E('div', 'xitems'); for (const [k, n] of have) { const b = E('button', '', '', () => on(k, n)); b.append(E('i', '', itemIc(k)), E('span', '', itemName(k)), E('b', '', String(n))); g.append(b); } if (!have.length) g.append(E('p', 'xhint', empty)); return g; }
 let xPick = '', xColor = 0;
 function drawJournal() {
-  const box = $('xBody'), y = box.scrollTop, keep = {}; if (xTab === 'forge' || xTab === 'arm') clearIcons(box); for (const i of box.querySelectorAll('input')) keep[i.id] = i.value; const foc = document.activeElement?.id;
-  box.textContent = ''; const shop = xTab === 'shop', tune = xTab === 'tune', forge = xTab === 'forge', arm = xTab === 'arm'; $('xTabs').hidden = shop || tune || forge || arm; $('xTitle').textContent = arm ? 'Снаряжение' : forge ? 'Кузница' : shop ? 'Магазин' : tune ? 'Починка и тюнинг' : 'Задания и клан';
+  const box = $('xBody'), y = box.scrollTop, keep = {}; if (xTab === 'forge' || xTab === 'arm' || LORE.title[xTab]) clearIcons(box); for (const i of box.querySelectorAll('input')) keep[i.id] = i.value; const foc = document.activeElement?.id;
+  box.textContent = ''; const shop = xTab === 'shop', tune = xTab === 'tune', forge = xTab === 'forge', arm = xTab === 'arm'; const lore = LORE.title[xTab], haul = HAUL.title[xTab] || lore; $('xTabs').hidden = shop || tune || forge || arm || !!haul; $('xTitle').textContent = haul ? haul : arm ? 'Снаряжение' : forge ? 'Кузница' : shop ? 'Магазин' : tune ? 'Починка и тюнинг' : 'Задания и клан';
   for (const b of $('xTabs').children) b.setAttribute('aria-pressed', b.value === xTab);
   if (xTab === 'games') drawGames(box);
   if (xTab === 'tw') drawTown(box);
@@ -8770,7 +8776,7 @@ function drawJournal() {
     for (const [t, ks] of X_GROUPS) { const L = ks.split(' '); box.append(E('h3', 'xgr', tr(t) + ' · ' + L.reduce((s, k) => s + lv(k), 0) + ' / ' + L.length * 3 + ' ★')); for (const k of L) { const v = Math.floor(xDay.st[k] || 0), T = X_TIER[k], l = lv(k), n = T[Math.min(l, 2)]; const r = xBar(X_ACH[k], Math.min(v, n), n, '★'.repeat(l) + '☆'.repeat(3 - l), l === 3), q = r.children[1].children[1]; q.textContent = tr(X_HOW[k]) + ' · ' + q.textContent; box.append(r); } }
   }
   if (xTab === 'top') { if (!xTop) box.append(E('p', 'xhint', 'Загружаем…')); else { const c = E('div', 'xcols'); for (const [t, l, f] of [['Опыт', xTop.xp, v => tr('ур.') + ' ' + (1 + Math.floor(Math.sqrt(v / 25)))], ['Достижения', xTop.ach, v => v + ' ★'], ['Богачи', xTop.gems, v => v + ' ✦']]) { const o = E('ol'); o.append(E('h3', '', t)); for (const [n, v] of l) { const r = E('li', n === me.name ? 'me' : ''); r.append(E('span', '', n), E('b', '', f(v))); o.append(r); } c.append(o); } box.append(c); } }
-  if (xTab === 'sk') SKILL.draw(box); if (xTab === 'pt') PETM.draw(box); if (xTab === 'clan') drawClan(box); if (shop) drawShop(box); if (tune) drawTune(box); if (forge) LAND.draw(box); if (arm) ARM.draw(box);
+  if (haul) (lore ? LORE : HAUL).draw(box); if (xTab === 'sk') SKILL.draw(box); if (xTab === 'pt') PETM.draw(box); if (xTab === 'clan') drawClan(box); if (shop) drawShop(box); if (tune) drawTune(box); if (forge) LAND.draw(box); if (arm) ARM.draw(box);
   for (const i of box.querySelectorAll('input')) if (keep[i.id]) i.value = keep[i.id]; if (foc) box.querySelector('#' + CSS.escape(foc))?.focus(); box.scrollTop = y;
 }
 function xRow(ic, a, b, btn) { const r = E('div', 'xrow'), t = E('div'); t.append(E('b', '', a), E('small', '', b)); r.append(E('i', '', ic), t); if (btn) r.append(btn); return r; }
@@ -8803,9 +8809,13 @@ function drawShop(box) {
     f.append(E('b', '', itemIc(xPick) + ' ' + tr(itemName(xPick))), L('Штук в покупке', n), L('Цена, ✦', p), L('Сколько покупок', q), E('button', 'primary', 'Выставить', () => { xnet('shopadd', { ...B, it: xPick, n: +n.value, p: +p.value, q: +q.value }); xPick = ''; })); box.append(f); }
 }
 for (const b of $('xTabs').children) b.onclick = () => { xTab = b.value; $('xBody').scrollTop = 0; xnet(xTab === 'ach' ? 'day' : xTab); if (xTab === 'day') xnet('games'); drawJournal(); };
+let greenAt = null; const WPN_K = new Set(['knife','wsword','club','ssword','spear','isword','hammer','gsword','dsword','dagg','baxe','fsword','salmon'].concat(Object.keys(LD.TOOL).filter(k => LD.TOOL[k][6])));
 function xBlockMenu(b, A) {
+  if (b.k === LORE_D.GREEN) greenAt = { x: b.x, y: b.y, z: b.z };
   const B = { x: b.x, y: b.y, z: b.z }, X = (a, o = {}) => () => xnet(a, { ...B, ...o });
   if (b.k === LD.LOOM) return { title: 'Ткацкий станок', opts: [A('Открыть станок', () => openArmor('make'), '🧵')] };
+  if (b.k === LORE_D.LAB) return { title: 'Лаборатория', opts: [A('Открыть лабораторию', () => LORE.open(), '⚗️')] };
+  if (b.k === LORE_D.GREEN) return { title: 'Теплица', opts: [A('Открыть теплицу', X('loc'), '🌱')] };
   if (b.k === LD.FORGE) return { title: 'Кузница', opts: [A('Открыть кузницу', openForge, '🔥')] };
   if (b.k === 99) return { title: 'Ратуша', opts: [A('Управлять городом', () => { xTab = 'tw'; xnet('tw'); openX(); }, '🏛'), A('Забрать со склада', X('twg'), '📦')] };
   if (b.k === 100) return { title: 'Резиновая утка', opts: [A('Сжать', X('fun'), '🦆')] };
@@ -8875,6 +8885,7 @@ function applyTune(o) {
   G.visible = true; o.body.add(G);
 }
 function animTune(o, dt) {
+  HAUL.look(o);
   if (tuKey(o.vi?.u) !== (o.tuKey || '')) { applyTune(o); if (tuneId === o.id && xTab === 'tune' && !$('xModal').hidden) drawJournal(); }
   const hp = o.vi?.u ? o.vi.u[0] : 100; if (hp >= 35) return; o.smoke = (o.smoke || 0) - dt; if (o.smoke > 0) return; o.smoke = hp <= 0 ? .16 : .34;
   const p = o.g.position, r = o.g.rotation.y, f = o.kind === 28 ? -1.2 : 1.1; if (me && Math.hypot(p.x - me.g.position.x, p.z - me.g.position.z) < 60) burst(p.x + Math.sin(r) * f, p.y + 1.1, p.z + Math.cos(r) * f, { kind: 'g', ch: '☁', colors: hp <= 0 ? ['#2a2a2e', '#4a4a50'] : ['#7a7a80', '#a0a0a8'], n: 1, sp: .4, up: 1.6, g: -1, life: 1.3, size: .7 });
@@ -9166,7 +9177,7 @@ function rideCam(car) { // большой корабль и полёт: каме
 }
 function flyCraft(car, ix, iy, dt, now) {
   me.craftK = car.kind;
-  const V = VEH[car.kind], k = car.kind, p = me.g.position, ok = !typing() && !modalOpen(), up = ok && (keys.Space || flyPad > 0), dn = ok && (keys.ShiftLeft || keys.ShiftRight || flyPad < 0), tu = car.vi?.u, worn = tu && tu[0] <= 0 ? .5 : 1, empty = V.fuel && carFuel <= 0;
+  const V = VEH[car.kind], k = car.kind, p = me.g.position, ok = !typing() && !modalOpen(), up = ok && (keys.Space || flyPad > 0), dn = ok && (keys.ShiftLeft || keys.ShiftRight || flyPad < 0), tu = car.vi?.u, worn = (tu && tu[0] <= 0 ? .5 : 1) * HAUL.slow(car, 1), empty = V.fuel && carFuel <= 0;
   const y = me.rideY ?? W.ground(p.x, p.z), fl = airFloor(p.x, p.z, y), air = y > fl + .12, ap = (a, t, s) => a + clamp(t - a, -s, s); let v = me.carV || 0, vy = me.carVy || 0; const thr = Math.abs(iy) < .08 ? 0 : clamp(iy, -1, 1), max = V.spd * worn;
   if (k === 37) { v = ap(v, empty ? (air ? 9 : 0) : air ? max * (thr > 0 ? 1 : thr < 0 ? .42 : .75) : thr > 0 ? max : thr < 0 ? -3 : 0, (air ? 7 : thr ? 8 : 5) * dt); vy = air ? ap(vy, v < 8 ? -6 : empty ? -3 : up ? 7 : dn ? -7 : 0, 16 * dt) : up && v > 9 ? 4 : 0; }
   else if (k === 38) { v = ap(v, empty ? 0 : thr * max, 4 * dt); vy = ap(vy, empty ? -2 : up ? 4.2 * worn : dn ? -4 : 0, 6 * dt); }
@@ -9275,6 +9286,12 @@ const PETM = Pets({ tr, E, xRow, toast, banner, sfx, burst, xnet, mobs, land: LD
 // ---------- пещеры, древние города, затонувшие корабли и небесные острова — в places.js ----------
 const PLACE = Places({ THREE, scene, tr, E, xnet, toast, banner, sfx, burst, floatAt, lam, part, textSprite, glowSprite, LD, rng: IslandWorld.rng, me: () => me, W: () => W, id: () => myId, now: () => sNow(), model: k => LAND.model(k), itemName, itemIc, emote: e => emote(me, e), leave: () => leavePlace(1),
   enter: (cv, g) => { if (me.cave) leavePlace(); me.cave = cv; me.caveId = ''; me.mine = null; if (caveG) scene.remove(caveG); caveG = g; scene.add(g); closeMenu(); } });
+// ---------- кузов, грузовой двор, поломки и обмен — в trade.js ----------
+const HAUL = Trade({ THREE, tr, E, xRow, xnet, toast, banner, sfx, mobs, VEH, itemName, itemIc, costStr, lam, touch, inv: () => inv, me: () => me, W: () => W, items: () => ITEMS.map(i => i[0]), seats: k => PETS[k] ? PETS[k].s : [], tint: b => [0x6aa85a, 0xc8803a, 0xa8d0e8, 0xd8a860, 0xf09ac8, 0x4a9a4a, 0x8a3a2a, 0x9a6ac8, 0x9ad8f0, 0xf0a8c8, 0x6ac8e8, 0x6a7a4a, 0xc8683a, 0xc8a850, 0xa88ad8][b],
+  dist: mapDist, input: (id, ph, max, num, val) => xInput(id, ph, max, num, val), nav: s => { setNav({ s }); $('xModal').hidden = true; }, tab: () => $('xModal').hidden ? '' : xTab, open: t => { xTab = t; $('xBody').scrollTop = 0; openX(); }, close: t => { if (xTab === t) $('xModal').hidden = true; }, redraw: () => drawJournal() });
+// ---------- лаборатория, теплица, книги рецептов и находки ночи и погоды — в lore.js ----------
+const LORE = Lore({ THREE, scene, tr, E, xRow, xnet, toast, banner, sfx: n => sfx({ craft: 'clang' }[n] || n), burst, floatAt, itemName, itemIc, icon: modelIcon, me: () => me, inv: () => inv, W: () => W, costEl: c => LAND.costEl(c), blockNear: (k, r) => LAND.blockNear(k, r), model: k => LAND.model(k), glow: c => glowSprite(c, 1), found: k => LAND.found(k), tools: () => tools, dur: () => tDur, durMax: DUR_C, toolName: k => TOOLS.find(t => t[0] === k)?.[1] || k,
+  weapon: k => WPN_K.has(k), emote: e => emote(me, e), town: () => W.townAt(me.g.position.x, me.g.position.z), askText, names: () => { lastRow = ''; drawBelt(); }, at: () => greenAt, tab: () => $('xModal').hidden ? '' : xTab, open: t => { xTab = t; $('xBody').scrollTop = 0; openX(); }, redraw: () => drawJournal() });
 // цвет по вершинам, свечение редких пород и общий с миром снег, дождь и сумрак
 function landGlow() { const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); envTint(m); const old = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { old.call(m, sh, r); sh.uniforms.uTime = flameU.uTime; sh.fragmentShader = 'uniform float uTime;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
   if (vColor.r >= 1.99) { vec3 gc = vColor - 2.0; diffuseColor.rgb = gc * .5; totalEmissiveRadiance += gc * (.5 + .3 * sin(uTime * 2.2 + dot(gc, vec3(3.0, 7.0, 11.0)))); }
@@ -9638,7 +9655,7 @@ function drawLog(box) { // сундук за вход: семь дней по к
 
 // ---------- сообщения сервера ----------
 function storyMsg(m) {
-  if (EPIC.msg(m) || TALE.msg(m) || LAND.msg(m) || ARM.msg(m) || SKILL.msg(m) || PETM.msg(m) || PLACE.msg(m)) return; if (['sget', 'shard', 'sagain', 'sfin'].includes(m.k) && !m.lt && EPIC.left()) { m.lt = 1; return void setTimeout(() => storyMsg(m), EPIC.left() + 250); } // награда — после сцены
+  if (EPIC.msg(m) || TALE.msg(m) || LAND.msg(m) || ARM.msg(m) || SKILL.msg(m) || PETM.msg(m) || PLACE.msg(m) || HAUL.msg(m) || LORE.msg(m)) return; if (['sget', 'shard', 'sagain', 'sfin'].includes(m.k) && !m.lt && EPIC.left()) { m.lt = 1; return void setTimeout(() => storyMsg(m), EPIC.left() + 250); } // награда — после сцены
   if (m.k === 'sw') { sW = m; sEv = m.ev || []; sSea = m.sea; sOff = m.now - Date.now(); sRuns = {}; for (const r of m.runs) if (r) { sRuns[r.b] = r; r.endAt = performance.now() + r.end; } storyBuild(); return; }
   if (m.k === 'st') { const was = sSt; sSt = m; storyShards(); if (!$('bookModal').hidden) drawBook(); if (!was && !m.in) setTimeout(() => { if (!modalOpen()) openBook(true); }, 2600); return; }
   if (m.k === 'bags') { sBagL = m.l; storyBags(); return; }
@@ -10341,7 +10358,7 @@ function frame(now) {
       }
     }
     if (me.cave && p.y > -20) me.cave.pl ? leavePlace() : (me.cave = null, me.mine = null, caveG && scene.remove(caveG), caveG = null);
-    PLACE.step(dt, now, p); stepPad();
+    PLACE.step(dt, now, p); HAUL.step(); LORE.step(dt, now); stepPad();
     if (!me.lpx) { me.lpx = p.x; me.lpz = p.z; }
     { const R = IslandWorld.WORLD_R - 5; if (Math.abs(p.x) > R || Math.abs(p.z) > R) { p.x = clamp(p.x, -R, R); p.z = clamp(p.z, -R, R); if (now - (me.edgeT || 0) > 6000) { me.edgeT = now; toast('Край мира! Дальше дороги нет'); } } }
     me.velx = (p.x - me.lpx) / Math.max(dt, 1e-3); me.velz = (p.z - me.lpz) / Math.max(dt, 1e-3); me.lpx = p.x; me.lpz = p.z;
