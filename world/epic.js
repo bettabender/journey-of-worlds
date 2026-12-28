@@ -83,7 +83,7 @@ module.exports = (Room, D) => {
   // ---------- шаг хранителя ----------
   R.stepGuard = function (m, dt, now, players) {
     if (!main(m) || !m.epic) return o.stepGuard.call(this, m, dt, now, players); const r = this.S && this.S.run[m.sKey], s = r && this.sAt(m.sKey); if (!r || r.mob !== m.id || !s) return o.stepGuard.call(this, m, dt, now, players);
-    let t = null, td = 34; for (const p of players) { if (p.sleep || p.jailUntil > now || Math.abs(p.y - m.y) > 7) continue; const d = hyp(p.x - m.x, p.z - m.z); if (d < td && hyp(p.x - m.sx, p.z - m.sz) < 40) { td = d; t = p; } }
+    let t = null, td = 34; for (const p of players) { if (p.sleep || Math.abs(p.y - m.y) > 7) continue; const d = hyp(p.x - m.x, p.z - m.z); if (d < td && hyp(p.x - m.sx, p.z - m.sz) < 40) { td = d; t = p; } }
     if (m.dead) { m.st = 0; if (now > m.dead) { const by = this.byId(m.byId) || people(this, r)[0] || null; m.epic = 0; this.fInfo = null; o.damageMob.call(this, m, 99999, by, 0, 0); } return; }
     if (m.cin > now) { m.st = 0; m.tele = m.wu = null; if (t) m.ry = Math.atan2(t.x - m.x, t.z - m.z); return; }
     if (m.kneel) { m.st = 0; if (now > m.kneel) this.eFall(m, t || people(this, r)[0]); return; }

@@ -28,7 +28,7 @@ ITEMS.push(...Object.keys(LD.RES)); // ресурсы краёв, металлы
 const RECIPES = { icecream: [{ milk: 1, berry: 2 }, 'мороженое'], hcake: [{ honey: 1, wheat: 1, egg: 1 }, 'медовик'], salad: [{ banana: 1, apple: 1, berry: 1 }, 'фруктовый салат'], msoup: [{ mushroom: 2, milk: 1 }, 'грибной суп'], bread: [{ wheat: 2 }, 'хлеб'], soup: [{ carrot: 1, milk: 1 }, 'суп'], cake: [{ wheat: 1, milk: 1, egg: 1 }, 'торт'], kebab: [{ fish: 1, carrot: 1 }, 'шашлык'], ppie: [{ pumpkin: 1, egg: 1 }, 'тыквенный пирог'], stew: [{ beef: 1, carrot: 1, pumpkin: 1 }, 'рагу'], skewer: [{ mutton: 1, carrot: 1 }, 'шашлык из баранины'], jam: [{ berry: 2, honey: 1 }, 'варенье'], pancake: [{ wheat: 1, milk: 1, egg: 1 }, 'блины'], porridge: [{ wheat: 2, milk: 1 }, 'каша'], juice: [{ apple: 2 }, 'яблочный сок'], bpie: [{ blueberry: 2, wheat: 1, egg: 1 }, 'черничный пирог'], cookie: [{ wheat: 1, candy: 1 }, 'печенье'], smoothie: [{ banana: 1, currant: 2, milk: 1 }, 'смузи'] };
 const BUFFS = { icecream: ['speed', 60], hcake: ['strong', 90], salad: ['jump', 60], msoup: ['glow', 120], soup: ['speed', 90], cake: ['jump', 90], ppie: ['glow', 180], kebab: ['strong', 60], stew: ['strong', 120], skewer: ['strong', 90], cbear: ['strong', 60], cvenison: ['speed', 60], bpie: ['glow', 150], pancake: ['jump', 90], juice: ['speed', 60], smoothie: ['speed', 120], porridge: ['strong', 60] };
 const lvlOf = xp => 1 + Math.floor(Math.sqrt((xp | 0) / 25));
-const DAY_LEN = 600;                 // сутки — 10 минут
+const DAY_LEN = 1440;                // сутки — 24 минуты
 const isNightPh = ph => ph > .58 && ph < .97;
 // карманы: инструменты и штуки
 const TOOLS = {
@@ -93,15 +93,15 @@ const VNAMES = ['Фрося', 'Гоша', 'Луша', 'Митя', 'Зина', '�
 const PLOT = 9, PLOT_MIN = 4, PLOT_MAX = 24, PLOT_N = 10; // радиус участка по умолчанию, пределы, сколько замков на игрока
 const plotS = b => (b.s || (b.s = { r: PLOT, b: 1, d: 0 })); // b — кто строит: 0 только я, 1 я и друзья, 2 все; d — двери: 0 как стройка, 1 открыты всем
 // сколько кристаллов в час можно получить за обычные занятия: [предел, «за что», считать случаи]
-const GCAP = { cargo: [12, 'за перевозку груза', 0], fish: [1, 'за рыбалку', 1], trade: [5, 'за торговлю', 0], quest: [12, 'за поручения жителей', 0], dig: [5, 'за раскопки', 0], ore: [10, 'в шахтах', 0], mob: [8, 'за врагов', 0], pet: [3, 'за уход за животными', 0], frog: [3, 'от лягушек', 0], job: [6, 'за работу', 0], cop: [10, 'за аресты', 0],
-  toro: [6, 'за корриду и родео', 0], small: [4, 'за мелкие находки', 0], chest: [8, 'из сундуков', 0], cure: [6, 'за лечение зомби', 0], party: [4, 'за танцы и фото', 0], look: [10, 'за открытия', 0], craft: [21, 'в мастерской', 0], hide: [12, 'за прятки', 0], mini: [24, 'за мини-игры', 0] };
+const GCAP = { cargo: [10, 'за перевозку груза', 0], fish: [1, 'за рыбалку', 1], trade: [4, 'за торговлю', 0], quest: [8, 'за поручения жителей', 0], dig: [4, 'за раскопки', 0], ore: [7, 'в шахтах', 0], mob: [5, 'за врагов', 0], pet: [2, 'за уход за животными', 0], frog: [2, 'от лягушек', 0], job: [4, 'за работу', 0],
+  toro: [4, 'за корриду и родео', 0], small: [3, 'за мелкие находки', 0], chest: [6, 'из сундуков', 0], cure: [4, 'за лечение зомби', 0], party: [3, 'за танцы и фото', 0], look: [8, 'за открытия', 0], craft: [15, 'в мастерской', 0], hide: [8, 'за прятки', 0], mini: [16, 'за мини-игры', 0] };
 const QUESTS = [['milk', 3, 4], ['egg', 3, 4], ['wool', 3, 4], ['honey', 1, 3], ['carrot', 3, 4], ['wheat', 4, 4], ['bread', 1, 4], ['apple', 4, 3], ['pumpkin', 1, 4], ['stone', 6, 3], ['wood', 6, 3]];                    // во что превращаются в прятках
 const DANCES = new Set([2, 32, 33, 41, 42, 43, 44, 45, 56]); // эмоции-танцы
 const FOOD = { apple: 15, candy: 10, coconut: 20, milk: 20, fish: 8, grilled: 35, pie: 60, carrot: 10, pumpkin: 15, egg: 8, bread: 40, soup: 45, cake: 70, kebab: 50, ppie: 60, banana: 20, honey: 25, mushroom: 12, berry: 8, icecream: 40, hcake: 70, salad: 55, msoup: 50, beef: 5, pork: 5, mutton: 5, chicken: 4, venison: 6, rabbit: 4, bearm: 6, game: 3, steak: 45, cpork: 42, cmutton: 40, cchicken: 30, cvenison: 50, crabbit: 30, cbear: 60, cgame: 22, stew: 75, skewer: 55, blueberry: 8, currant: 8, jam: 40, pancake: 50, porridge: 45, juice: 30, bpie: 65, cookie: 25, smoothie: 50 };
 const ITEM_NAMES = { rubber: 'резина', copper: 'медь', oil: 'нефть', wheel: 'колёса', engine: 'мотор', fuel: 'канистра бензина', grass: 'трава', sand: 'песок', blueberry: 'черника', currant: 'смородина', jam: 'варенье', pancake: 'блины', porridge: 'каша', juice: 'яблочный сок', bpie: 'черничный пирог', cookie: 'печенье', smoothie: 'смузи', beef: 'говядина', pork: 'свинина', mutton: 'баранина', chicken: 'курятина', venison: 'оленина', rabbit: 'крольчатина', bearm: 'медвежатина', game: 'дичь', hide: 'шкура', steak: 'стейк', cpork: 'жареная свинина', cmutton: 'жареная баранина', cchicken: 'жареная курица', cvenison: 'жаркое из оленины', crabbit: 'тушёный кролик', cbear: 'медвежий окорок', cgame: 'жареная дичь', stew: 'рагу', skewer: 'шашлык из баранины', snow: 'снежки', sapling: 'саженец', diamond: 'алмаз', fossil: 'окаменелость', arrow: 'стрелы', coal: 'уголь', iron: 'железо', gold: 'золото', clay: 'глина', carrot: 'морковь', wheat: 'пшеница', pumpkin: 'тыква', egg: 'яйцо', wool: 'шерсть', seeds: 'семена', bread: 'хлеб', soup: 'суп', cake: 'торт', kebab: 'шашлык', ppie: 'тыквенный пирог', dirt: 'земля', gems: 'кристаллы', wood: 'дерево', stone: 'камень', apple: 'яблоко', candy: 'конфета', coconut: 'кокос', milk: 'молоко', fish: 'рыба', grilled: 'жареная рыба', pie: 'пирог', banana: 'банан', honey: 'мёд', mushroom: 'гриб', berry: 'ягоды', icecream: 'мороженое', hcake: 'медовик', salad: 'салат', msoup: 'грибной суп', butterfly: 'бабочка' };
 for (const [k, v] of Object.entries(LD.RES)) ITEM_NAMES[k] = v.n.toLowerCase();
 const SKIN_PRICE = [0, 15, 20, 20, 70, 12, 25, 150, 220, 18, 90, 10, 22, 18, 50, 70, 100, 16, 80, 14, 20, 60, 45, 55, 90, 40, 35, 85, 180, 250, 65, 30, 160, 300, 45, 40, 60, 30].map(priceUp).concat(extraSkins.map(v => v.p));
-const ROLE_NAMES = ['мирный житель', 'полицейский', 'вор', 'охотник на зомби', 'фермер', 'врач', 'строитель', 'повар', 'зомби', 'рыбак', 'шахтёр', 'музыкант', 'ковбой', 'садовник', 'почтальон', 'пожарный', 'пират', 'ветеринар', 'рыцарь', 'мэр', 'исследователь'];
+const ROLE_NAMES = ['мирный житель', '', '', 'охотник на зомби', 'фермер', 'врач', 'строитель', 'повар', 'зомби', 'рыбак', 'шахтёр', 'музыкант', 'ковбой', 'садовник', 'почтальон', 'пожарный', 'пират', 'ветеринар', 'рыцарь', 'мэр', 'исследователь'];
 const ROLE_LVL = [1, 2, 2, 3, 1, 3, 2, 1, 5, 1, 3, 2, 4, 2, 2, 4, 3, 3, 6, 8, 5];
 const PREY = { 12: [5, 13, 20], 21: [20, 13], 22: [21, 12], 15: [19] };
 const PETL = { 0: 'Хорошая коровка!', 2: 'Ой, малыш!', 4: 'Какая пушистая овечка!', 5: 'Цып-цып-цып!', 6: 'Хрюша моя!', 7: 'Красавец конь!', 12: 'Ой, лисичка!', 13: 'Зайка!', 14: 'Какие рога!', 16: 'Пингвинчик!', 17: 'Ква? Ква!', 18: 'Горбатый друг!', 19: 'Ах ты проказник!', 20: 'Утя-утя!', 21: 'Кис-кис-кис!', 22: 'Хороший пёс!' };
@@ -184,7 +184,7 @@ const censor = s => s.split(/(\s+)/).map(w => (hasBad(w) ? '*'.repeat(Math.min(w
 const COLORS = ['#ff5d8f', '#ffd166', '#4fc1c6', '#8f7aa8', '#7bd389', '#ff9a5a', '#5b8def', '#ffffff'];
 const FLOWER_COLORS = ['#ff5d8f', '#ffd166', '#ffffff', '#b57bff', '#ff9a5a', '#7af0ff'];
 const send = (ws, msg) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); };
-const pub = p => ({ sleep: !!p.sleep, id: p.id, name: p.name, color: p.color, hat: p.hat, skin: p.skin, x: p.x, y: p.y, z: p.z, ry: p.ry, role: p.role, wanted: p.wanted, gems: p.gems, cuffedBy: p.cuffedBy, jailed: p.jailUntil > Date.now() ? 1 : 0, riding: p.riding, hand: p.hand || '', acc: p.prof ? p.prof.accOn | 0 : 0, worn: p.prof?.worn || [], clan: p.clan || 0, lvl: p.prof ? lvlOf(p.prof.xp) : 1, ...(p.lh ? { lh: 1 } : {}), ...(p.prof?.sx ? { sx: p.prof.sx } : {}), ...(p.room && p.room.armShown(p) ? { arm: p.room.armShown(p) } : {}), ...lookDefs(p) });
+const pub = p => ({ sleep: !!p.sleep, id: p.id, name: p.name, color: p.color, hat: p.hat, skin: p.skin, x: p.x, y: p.y, z: p.z, ry: p.ry, role: p.role, gems: p.gems, riding: p.riding, hand: p.hand || '', acc: p.prof ? p.prof.accOn | 0 : 0, worn: p.prof?.worn || [], clan: p.clan || 0, lvl: p.prof ? lvlOf(p.prof.xp) : 1, ...(p.lh ? { lh: 1 } : {}), ...(p.prof?.sx ? { sx: p.prof.sx } : {}), ...(p.room && p.room.armShown(p) ? { arm: p.room.armShown(p) } : {}), ...lookDefs(p) });
 // чужие облики не из набора: рецепт едет вместе с игроком
 const lookDefs = p => { const ud = atelier.ud(p); return ud.length ? { ud } : {}; };
 const r2 = v => Math.round(v * 100) / 100;
@@ -225,6 +225,7 @@ class Room {
     this.houseLights = new Map(Array.isArray(saved.houseLights) ? saved.houseLights.filter(e => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'boolean') : []);
     // старые кровати: достраиваем изножье, если есть место
     for (const b of [...this.blocks.values()]) if (b.k === 16) { const [fx, fz] = this.bedFoot(b); if (!this.blocks.has(this.bkey(fx, b.y, fz))) this.setBlock(fx, b.y, fz, { k: 36, o: b.o, paid: {}, c: b.c | 0, txt: '', fr: [] }); }
+    if (!saved.wv && saved.blocks.length + (saved.cleared || []).length) this.moveWoods(saved);
     this.savedCars = Array.isArray(saved.cars) ? saved.cars : [];
     this.paths = new Set(saved.paths || []); this.vDark = new Set();
     this.cleared = new Set(saved.cleared || []); for (const k of this.cleared) this.W.felled.add(k);
@@ -242,9 +243,22 @@ class Room {
     this.tors = []; this.torId = 1; this.quakeT = QUAKE_T();
     this.chests = new Map(); this.chestId = 1;
     this.hs = { ph: 'idle', q: new Set(), seek: new Set(), hide: new Map(), end: 0 };
-    this.blocksDirty = false;
+    this.blocksDirty = !!this.blocksMoved;
     this.W.setExtra((x, z) => this.blockObs(x, z));
     this.resetBall();
+  }
+  // Один раз на мир: края стали в 3,5 раза шире, и деревья, камни и кусты встали по-новому.
+  // Вырубленные места остаются пустыми, а на постройках, дорожках, грядках и под машинами ничего не вырастает.
+  moveWoods(saved) {
+    const old = makeWorld(this.seed, false), W = this.W, CH = W.CH, hole = [], out = new Set(), at = (w, x, z, r, f) => {
+      for (let i = Math.floor((x - r) / CH); i <= Math.floor((x + r) / CH); i++) for (let j = Math.floor((z - r) / CH); j <= Math.floor((z + r) / CH); j++) { const c = w.chunk(i, j); for (const l of [c.trees, c.rocks, c.bushes || []]) for (const q of l) if (Math.hypot(q.x - x, q.z - z) < r) f(q); } };
+    for (const k of saved.cleared || []) { const m = /^(r:|bu:)?(-?\d+),(-?\d+),(\d+)$/.exec(k); if (!m) { out.add(k); continue; } const c = old.chunk(+m[2], +m[3]), q = (m[1] === 'r:' ? c.rocks : m[1] ? c.bushes || [] : c.trees)[+m[4]]; if (q) hole.push([q.x, q.z, 3]); }
+    for (const b of this.blocks.values()) hole.push([(b.x + .5) * BS, (b.z + .5) * BS, 3.2]);
+    for (const k of saved.paths || []) { const [i, j] = k.split(',').map(Number); hole.push([(i + .5) * W.DG, (j + .5) * W.DG, 2]); }
+    for (const c of saved.crops || []) hole.push([c[0], c[1], 2]);
+    for (const c of saved.cars || []) hole.push([c[1], c[2], 4]);
+    for (const [x, z, r] of hole) at(W, x, z, r, q => out.add(q.key));
+    console.log(`[мир ${this.seed}] края расширены: убрано с построек и вырубок ${out.size} деревьев, камней и кустов`); saved.cleared = [...out]; this.blocksMoved = true;
   }
   get info() { return { seed: this.seed, name: this.W.name, biome: this.W.biome.name, n: this.players.size }; }
   broadcast(msg, except) {
@@ -289,10 +303,10 @@ class Room {
   }
   addItem(p, k, n) { if (n > 0 && k !== 'dirt') this.addXp(p, 1); p.inv[k] = Math.max(0, (p.inv[k] | 0) + n); profDirty = true; this.sendTo(p, { t: 'inv', inv: p.inv }); }
   sendHp(p) { this.sendTo(p, { t: 'hp', hp: Math.round(p.hp), food: Math.round(p.food) }); }
-  safe(x, z) { return Math.hypot(x, z) < SAFE || this.W.inZone(x, z, this.W.station.zone, 4); }
+  safe(x, z) { return Math.hypot(x, z) < SAFE; }
   dayPh(now = Date.now()) { return ((now - this.dayT0) / 1000 % DAY_LEN) / DAY_LEN; }
   night() { return isNightPh(this.dayPh()); }
-  protectedAt(x, z, pad = 0) { const W = this.W; return Math.hypot(x, z) < 15 + pad || W.inField(x, z, 3 + pad) || W.inZone(x, z, W.station.zone, 3 + pad) || Math.hypot(x - W.portal.x, z - W.portal.z) < 4 + pad; }
+  protectedAt(x, z, pad = 0) { const W = this.W; return Math.hypot(x, z) < 15 + pad || W.inField(x, z, 3 + pad) || Math.hypot(x - W.portal.x, z - W.portal.z) < 4 + pad; }
   hasTool(p, k) { return p.prof.tools.includes(k); }
   wAt(x, z) { const b = this.W.biomeAt(x, z); return { b, lvl: this.weather[b] }; }
 
@@ -302,7 +316,7 @@ class Room {
     for (let i = 0; i < 25; i++) {
       const a = Math.random() * Math.PI * 2, r = minR + Math.random() * (maxR - minR);
       const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
-      if (W.height(x, z) < 0.2 || W.inZone(x, z, W.station.zone, 1)) continue;
+      if (W.height(x, z) < 0.2) continue;
       if (collide(x, z, .6, 0, W.obsNear(x, z).map(o => ({ ...o, top: 99, bot: undefined }))).hit) continue;
       const g = { id: this.gemId++, x: +x.toFixed(2), z: +z.toFixed(2) };
       if (hard) g.h = GEM_HP;
@@ -382,7 +396,7 @@ class Room {
   okSpot(x, z, kind) {
     const W = this.W, h = W.height(x, z);
     if (HOST.has(kind) && !this.night()) return false;
-    if (h < .6 || h > 13 || W.inField(x, z, 4) || W.inZone(x, z, W.station.zone, 4)) return false;
+    if (h < .6 || h > 13 || W.inField(x, z, 4)) return false;
     if (HOST.has(kind) && Math.hypot(x, z) < SAFE + 12) return false;
     const bi = W.biomeAt(x, z);
     if (!HOST.has(kind) && kind !== 11 && kind !== 18 && kind !== 13 && bi === 3) return false;
@@ -428,9 +442,10 @@ class Room {
       }
       break;
     }
-    if (this.night() && zo < Math.min(this.blood ? 26 : 12, (4 + this.wAt(p.x, p.z).lvl * 2) * (this.blood ? 2.5 : 1))) for (let t = 0; t < 8; t++) {
+    // ночь длинная, поэтому враги выходят по одному и с перерывами: в обычную ночь раз в 14–24 с, в кровавую луну раз в 4–7 с
+    if (this.night() && Date.now() > (p.hostT || 0) && zo < Math.min(this.blood ? 16 : 6, (2 + this.wAt(p.x, p.z).lvl) * (this.blood ? 3 : 1))) for (let t = 0; t < 8; t++) {
       const [x, z] = ring(32, 66), r = Math.random(), k = r < .6 ? 3 : r < .82 ? 9 : 8; if (!this.okSpot(x, z, k)) continue;
-      this.spawnMob(k, x, z); break;
+      this.spawnMob(k, x, z); p.hostT = Date.now() + (this.blood ? 4e3 + Math.random() * 3e3 : 14e3 + Math.random() * 10e3); break;
     }
   }
   bodyOf(m) { return mobBody(m.kind, m.baby > Date.now(), !!m.rider); }
@@ -452,9 +467,9 @@ class Room {
   moveMob(m, vx, vz, spd, dt) {
     const W = this.W, pet = !!m.owner, h0 = W.height(m.x, m.z);
     const obs = this.wNear(m.x, m.z), body = this.bodyOf(m);
-    // питомцы идут туда же, куда хозяин (вода, склоны, участок полиции); дикие обходят крутые склоны и воду
+    // питомцы идут туда же, куда хозяин (вода, склоны); дикие обходят крутые склоны и воду
     let dk = null; const bad = (nx, nz) => { let deck = false; const h1 = W.height(nx, nz); if (W.lavaAt(nx, nz)) return true; if (!pet && (h1 < .15 || h1 - h0 > .25)) for (const b of dk || (dk = obs.filter(b => b.blk && b.top > .15 && b.top <= m.y + 1.3 && b.top > m.y - 3 && b.x1 > m.x - 2.5 && b.x0 < m.x + 2.5 && b.z1 > m.z - 2.5 && b.z0 < m.z + 2.5))) if (b.top > h1 && nx > b.x0 - .2 && nx < b.x1 + .2 && nz > b.z0 - .2 && nz < b.z1 + .2) { deck = true; break; } return pet ? h1 - h0 > 1.4 * spd * dt + .7
-      : (!deck && (h1 < .15 || h1 - h0 > .9 * spd * dt + .25)) || (m.kind === 3 && this.safe(nx, nz)) || (m.kind !== 3 && W.inZone(nx, nz, W.station.zone, 1)); };
+      : (!deck && (h1 < .15 || h1 - h0 > .9 * spd * dt + .25)) || (m.kind === 3 && this.safe(nx, nz)); };
     for (const a of m.st === 3 ? [0] : [0, .55, -.55, 1.1, -1.1, 1.6, -1.6]) {
       const c = Math.cos(a), sn = Math.sin(a), ax = vx * c - vz * sn, az = vx * sn + vz * c;
       const q = W.mobTrace(m, m.x + ax * spd * dt, m.z + az * spd * dt, body, obs, undefined, bad, 1.3, null, pet ? 1 : 2);
@@ -551,13 +566,13 @@ class Room {
     if (m.hp <= 0) {
       this.mobs.delete(m.id);
       this.broadcast({ t: 'mdie', id: m.id, x: r2(m.x), z: r2(m.z), k: m.kind });
-      if (HOST.has(m.kind) && by && Math.random() < .12) this.gain(by, 'mob', 1);
+      if (HOST.has(m.kind) && by && Math.random() < .08) this.gain(by, 'mob', 1);
       if (BOSS.has(m.kind)) {
         for (let i = 0; i < 4; i++) this.spawnGemNear(m.x, m.z, 1, 4);
         const names = [];
         for (const id of m.hitters) { const p = this.byId(id); if (p) { this.setGems(p, p.gems + 10); this.addXp(p, 60); names.push(p.name); } }
         this.sys(`${{ 32: 'Снежный великан', 33: 'Кракен', 34: 'Пиратский корабль' }[m.kind] || 'Великан'} ${m.kind === 34 ? 'потоплен' : 'повержен'}! Герои: ${names.join(', ')} — каждому +10 кристаллов`);
-      } else if (by) { if (Math.random() < (by.role === 3 ? .5 : .25)) this.gain(by, 'mob', 1); this.addXp(by, 4); }
+      } else if (by) { if (Math.random() < (by.role === 3 ? .35 : .15)) this.gain(by, 'mob', 1); this.addXp(by, 4); }
     }
   }
   spawnVehicle(kind, x, z, ry = 0, o = {}) {
@@ -634,9 +649,9 @@ class Room {
       m.st = 0;
       if (!m.rider && !own && now > (m.aiT || 0)) { m.aiT = now + 600 + Math.random() * 900; if (!HOST.has(m.kind)) this.thinkMob(m, now); }
       if (HOST.has(m.kind)) {
-        let tgt = null, td = BOSS.has(m.kind) ? 26 : m.kind === 9 ? 20 : 16;
+        let tgt = null, td = BOSS.has(m.kind) ? 26 : m.kind === 9 ? 16 : 12.5;
         if (m.calm < now) for (const p of players) {
-          if (p.role === 8 || p.jailUntil > now || this.safe(p.x, p.z) || this.hs.hide.has(p.id) || (m.calmAll || 0) > now) continue;
+          if (p.role === 8 || this.safe(p.x, p.z) || this.hs.hide.has(p.id) || (m.calmAll || 0) > now) continue;
           const d = Math.hypot(p.x - m.x, p.z - m.z);
           if (d < td && Math.abs(p.y - m.y) < 3) { td = d; tgt = p; }
         }
@@ -652,7 +667,7 @@ class Room {
           m.ry = Math.atan2(dx, dz);
           if (d < 7) { vx = -dx / d; vz = -dz / d; spd = 2.4; m.st = 1; } else if (d > 13 || this.wWallC(m, tgt, now)) { vx = dx / d; vz = dz / d; spd = 2.6; m.st = 2; m.to = tgt; }
           if (d < 16 && now > m.atk && !m.wl) {
-            m.atk = now + 2600; m.st = 3; this.broadcast({ t: 'matk', id: m.id });
+            m.atk = now + 3600; m.st = 3; this.broadcast({ t: 'matk', id: m.id });
             const t = d / 15, ax = dx + (tgt.vx || 0) * t, az = dz + (tgt.vz || 0) * t, l = Math.hypot(ax, az) || 1;
             const pr = { pid: this.projId++, o: 0, bone: 1, x: m.x + ax / l * .6, y: m.y + 1.5, z: m.z + az / l * .6, vx: ax / l * 15, vy: 2 + d * .45, vz: az / l * 15, t: 0 };
             this.proj.push(pr); this.broadcast({ t: 'proj', pid: pr.pid, o: 0, k: 'bone', x: pr.x, y: pr.y, z: pr.z, vx: pr.vx, vy: pr.vy, vz: pr.vz });
@@ -666,7 +681,7 @@ class Room {
           if (boss) { if (d > 2) { spd = 2.3; vx = dx / d; vz = dz / d; m.st = 2; } else m.ry = Math.atan2(dx, dz); }
           else if (d > 1.05 || wall) { spd = 2.7 + this.wAt(m.x, m.z).lvl * .35; vx = dx / d; vz = dz / d; m.st = 2; }
           else m.ry = Math.atan2(dx, dz);
-          if (!boss && d < 1.4 && !wall && now > m.atk) { m.atk = now + 1350; this.fWind(m, tgt, 11, 1.95, 430, 'zombie', 1); }
+          if (!boss && d < 1.4 && !wall && now > m.atk) { m.atk = now + 2400; this.fWind(m, tgt, 11, 1.95, 430, 'zombie', 1); }
         } else {
           let v = m.mt ? this.mobs.get(m.mt) : null;
           if ((m.kind === 3 || m.kind === 10) && m.calm < now && now > (m.aiT2 || 0)) { m.aiT2 = now + 800; v = this.nearMob(m, 13, o => (o.kind === 11 || o.kind === 22) && !this.safe(o.x, o.z) && !this.W.houseAt(o.x, o.z)); m.mt = v ? v.id : 0; }
@@ -956,7 +971,7 @@ class Room {
   // ----- здоровье -----
   hurt(p, dmg, dx, dz, why, knock = 1) {
     if (p.hand === 'shield' && why !== 'hunger' && why !== 'lava' && why !== 'climate') { this.wear(p, 'shield'); dmg = Math.ceil(dmg * .45); knock *= .4; if (Math.random() < .5) this.broadcast({ t: 'fx', k: 'clang', x: p.x, y: p.y + 1.2, z: p.z }); }
-    if (!p || p.jailUntil > Date.now()) return;
+    if (!p) return;
     if (p.role === 18 && ['zombie', 'bite', 'bull', 'ghost', 'bone'].includes(why)) dmg *= .5;
     if (p.role === 15 && (why === 'storm' || why === 'meteor' || why === 'lava')) dmg *= .3;
     dmg = Math.round(this.armCut(p, dmg, why, dx, dz) * 10) / 10; if (!(dmg > 0)) return;
@@ -977,12 +992,10 @@ class Room {
     const lose = Math.min(3, Math.floor(p.gems * .2));
     if (lose) { this.setGems(p, p.gems - lose); for (let i = 0; i < lose; i++) this.spawnGemNear(p.x, p.z, .5, 2); }
     this.unride(p);
-    if (p.cuffedBy) this.uncuff(p, 'faint');
-    if (p.captive) this.uncuff(this.byId(p.captive), 'faint');
     if (p.fish) { p.fish = null; this.broadcast({ t: 'fishing', id: p.id, on: 0 }); }
     let infected = false;
     if (p.role === 8) { p.role = 0; this.broadcast({ t: 'role', id: p.id, r: 0 }); }
-    else if ((why === 'zombie' || why === 'bite') && Math.random() < .35 && !p.wanted && !p.cuffedBy) { p.role = 8; infected = true; this.broadcast({ t: 'role', id: p.id, r: 8 }); }
+    else if ((why === 'zombie' || why === 'bite') && Math.random() < .35) { p.role = 8; infected = true; this.broadcast({ t: 'role', id: p.id, r: 8 }); }
     p.hp = 100; p.food = Math.max(p.food, 50);
     const bd = p.prof.bed && p.prof.bed[this.seed], bb = bd && this.blocks.get(this.bkey(bd[0], bd[1], bd[2]));
     let home = false;
@@ -1004,8 +1017,8 @@ class Room {
 
   add(ws, me) {
     const W = this.W, a = Math.random() * Math.PI * 2;
-    Object.assign(me, { x: Math.cos(a) * 3.2, z: Math.sin(a) * 3.2, room: this, ws, role: 0, wanted: 0, cuffedBy: 0, captive: 0, jailUntil: 0, vx: 0, vz: 0,
-      lastMove: Date.now(), sleep: null, fish: null, struggle: 0, hp: 100, food: 90, foodAcc: 0, riding: 0, gems: me.prof.gems | 0, inv: me.prof.inv, skin: me.prof.skin | 0 });
+    Object.assign(me, { x: Math.cos(a) * 3.2, z: Math.sin(a) * 3.2, room: this, ws, role: 0, vx: 0, vz: 0,
+      lastMove: Date.now(), sleep: null, fish: null, hp: 100, food: 90, foodAcc: 0, riding: 0, gems: me.prof.gems | 0, inv: me.prof.inv, skin: me.prof.skin | 0 });
     me.y = W.ground(me.x, me.z);
     { // вернуть туда, где игрок был в прошлый раз в этом мире
       const sp = me.prof.pos && me.prof.pos[this.seed];
@@ -1035,7 +1048,7 @@ class Room {
     if (me.back) { me.back = 0; setTimeout(() => this.toast(me, "Ты там же, где был в прошлый раз"), 1500); }
   }
   savePos(me) {
-    if (!me || !me.prof || !isFinite(me.x) || !isFinite(me.z) || me.y < -20 || me.jailUntil > Date.now()) return; // в пещере и в камере не запоминаем
+    if (!me || !me.prof || !isFinite(me.x) || !isFinite(me.z) || me.y < -20) return; // в пещере не запоминаем
     const pos = me.prof.pos || (me.prof.pos = {}), old = pos[this.seed];
     if (old && Math.abs(old.x - me.x) < .3 && Math.abs(old.z - me.z) < .3) return;
     delete pos[this.seed]; pos[this.seed] = { x: r2(me.x), y: r2(me.y), z: r2(me.z) };
@@ -1046,8 +1059,6 @@ class Room {
     const me = this.players.get(ws);
     if (!me) return;
     this.savePos(me);
-    if (me.captive) this.uncuff(this.byId(me.captive), 'left');
-    if (me.cuffedBy) this.uncuff(me, 'left');
     this.unride(me);
     this.players.delete(ws);
     this.hsLeave(me);
@@ -1057,34 +1068,6 @@ class Room {
     this.sys(`${me.name} покидает этот мир`);
   }
 
-  // ----- полицейские и воры -----
-  uncuff(p, why) {
-    if (!p || !p.cuffedBy) return;
-    const cop = this.byId(p.cuffedBy);
-    if (cop) cop.captive = 0;
-    p.cuffedBy = 0; p.struggle = 0;
-    this.broadcast({ t: 'uncuff', id: p.id, why });
-  }
-  jail(p, cop) {
-    const S = this.W.station, now = Date.now();
-    const secs = 30 + p.wanted * 5;
-    cop.captive = 0; p.cuffedBy = 0; p.struggle = 0;
-    p.jailUntil = now + secs * 1000;
-    p.x = (S.cell.x0 + S.cell.x1) / 2; p.z = S.cell.z0 + 0.6 + Math.random() * (S.cell.z1 - S.cell.z0 - 1.2); p.y = this.W.ground(p.x, p.z);
-    this.gain(cop, 'cop', 2 + p.wanted);
-    p.wanted = 0;
-    this.broadcast({ t: 'wanted', id: p.id, w: 0 });
-    this.sendTo(p, { t: 'tp', x: p.x, z: p.z });
-    this.broadcast({ t: 'jail', id: p.id, by: cop.id, secs });
-    this.sys(`Полиция: ${p.name} — в камере на ${secs} с. Задержание: ${cop.name}`);
-  }
-  unjail(p, why) {
-    const S = this.W.station;
-    p.jailUntil = 0;
-    p.x = S.out.x; p.z = S.out.z + (Math.random() - .5) * 3; p.y = this.W.ground(p.x, p.z);
-    this.sendTo(p, { t: 'tp', x: p.x, z: p.z });
-    this.broadcast({ t: 'unjail', id: p.id, why });
-  }
 
   bedState(p) {
     this.broadcast({ t: 'rest', id: p.id, on: !!p.sleep, x: p.x, y: p.y, z: p.z, ry: p.ry });
@@ -1108,14 +1091,12 @@ class Room {
   handle(ws, me, m, now) {
     const W = this.W, ball = this.ball;
     const cool = (k, ms) => { if (now - (me.cd[k] || 0) < ms) return false; me.cd[k] = now; return true; };
-    const locked = me.cuffedBy || me.jailUntil > now;
     if (me.sleep && m.t !== 'chat') {
       if (m.t === 'act' && m.a === 'wake' && cool('wake', 150)) this.wakePlayer(me, true);
       return;
     }
     switch (m.t) {
       case 'move': {
-        if (me.cuffedBy) return;
         let x = num(m.x, -LIMIT, LIMIT), z = num(m.z, -LIMIT, LIMIT), y = num(m.y, -95, 120), ry = num(m.ry, -10, 10);
         if (x === null || z === null || y === null || ry === null) return;
         if (me.riding) {
@@ -1147,7 +1128,7 @@ class Room {
               if (V.fuel && mob.fuel > 0 && d > 0) {
                 const before = this.fuelPercent(mob);
                 // За реально пройденное расстояние. 100 единиц на 20 км, нитро расходует в 2,5 раза больше.
-                mob.fuel = Math.max(0, mob.fuel - d * (boost ? .0125 : .005) * (me.skF || 1));
+                mob.fuel = Math.max(0, mob.fuel - d * (boost ? .008 : .0032) * (me.skF || 1));
                 const f = this.fuelPercent(mob);
                 if (f !== before) this.sendTo(me, { t: 'fuel', id: mob.id, f });
                 if (!mob.fuel) this.toast(me, 'Бензин кончился! Заправь канистрой или на бензоколонке');
@@ -1167,7 +1148,7 @@ class Room {
         if (this.ev && this.ev.k === 'ctf') this.ctfMove(me);
         if (now - (me.cd.look || 0) > 2000) { me.cd.look = now; this.lookAround(me, now); }
         // Движение во сне отсечено до обработки координат.
-        if (me.jailUntil > now) { const c = W.station.cell; me.x = Math.max(c.x0, Math.min(c.x1, me.x)); me.z = Math.max(c.z0, Math.min(c.z1, me.z)); }
+
         if (me.fish && Math.hypot(me.x - me.fish.sx, me.z - me.fish.sz) > 1) { me.fish = null; this.broadcast({ t: 'fishing', id: me.id, on: 0 }); }
         if (this.hs.ph !== 'idle' && this.hs.ph !== 'lobby' && (this.hs.hide.has(me.id) || this.hs.seek.has(me.id)) && Math.hypot(me.x, me.z) > 75) { me.x *= .9; me.z *= .9; this.sendTo(me, { t: 'tp', x: me.x, z: me.z }); this.toast(me, 'Прятки идут в радиусе 75 м от костра'); }
         break;
@@ -1184,7 +1165,7 @@ class Room {
         break;
       case 'kick': {
         const dx = num(m.dx, -1, 1), dz = num(m.dz, -1, 1);
-        if (dx === null || dz === null || ball.frozen > 0 || locked || !cool('kick', 250)) return;
+        if (dx === null || dz === null || ball.frozen > 0 || !cool('kick', 250)) return;
         if (Math.hypot(ball.x - me.x, ball.z - me.z) > 2.4 || Math.abs(ball.y - me.y - .6) > 2) return;
         const l = Math.hypot(dx, dz) || 1;
         ball.vx = dx / l * 17 + me.vx * .3; ball.vz = dz / l * 17 + me.vz * .3; ball.vy = 6;
@@ -1194,7 +1175,7 @@ class Room {
       }
       case 'hit': { // удар: зомби, игрок-зомби; зомби-игрок кусает
         const WP = WEAPON[this.hasTool(me, me.hand) && WEAPON[me.hand] ? me.hand : ''];
-        if (locked || me.riding || now - (me.cd.hit || 0) < WP[2] - 80) return; // сеть доставляет удары неровно: чуть раньше срока — не потеря
+        if (me.riding || now - (me.cd.hit || 0) < WP[2] - 80) return; // сеть доставляет удары неровно: чуть раньше срока — не потеря
         me.cd.hit = Math.max(now, (me.cd.hit || 0) + WP[2]);
         const C = this.fCombo(me, !!m.h, now, WP[2]); if (!C) return;
         if (num(m.ry, -10, 10) !== null) me.ry = wrap(m.ry);
@@ -1208,7 +1189,7 @@ class Room {
         }
         if (this.hs.hide.has(me.id)) return;
         if (me.role === 8) {
-          const b = this.nearest(me, 2.4, p => p.role !== 8 && !(p.jailUntil > now));
+          const b = this.nearest(me, 2.4, p => p.role !== 8);
           if (b) { const dx = b.x - me.x, dz = b.z - me.z, d = Math.hypot(dx, dz) || 1; this.hurt(b, 12, dx / d, dz / d, 'bite', 1.2); }
           return;
         }
@@ -1240,7 +1221,7 @@ class Room {
         break;
       }
       case 'plant': {
-        if (locked || !cool('plant', 800) || W.height(me.x, me.z) < 0.1) return;
+        if (!cool('plant', 800) || W.height(me.x, me.z) < 0.1) return;
         const f = [+me.x.toFixed(2), +me.z.toFixed(2), FLOWER_COLORS[Math.floor(Math.random() * FLOWER_COLORS.length)]];
         this.flowers.push(f); if (this.flowers.length > 300) this.flowers.shift();
         this.broadcast({ t: 'flower', f });
@@ -1254,8 +1235,8 @@ class Room {
         break;
       }
       case 'push': {
-        if (locked || me.riding || !cool('push', 1200)) return;
-        const b = this.nearest(me, 2.3, p => !p.cuffedBy && !(p.jailUntil > now) && !p.riding);
+        if (me.riding || !cool('push', 1200)) return;
+        const b = this.nearest(me, 2.3, p => !p.riding);
         if (b) { const dx = b.x - me.x, dz = b.z - me.z, l = Math.hypot(dx, dz) || 1; this.broadcast({ t: 'push', a: me.id, b: b.id, dx: dx / l, dz: dz / l }); return; }
         for (const mob of this.mobs.values()) if (mob.kind !== 3 && !mob.rider && Math.hypot(mob.x - me.x, mob.z - me.z) < 2.6) { this.broadcast({ t: 'anim', id: me.id, e: 6 }); this.damageMob(mob, 0, me, 0, 0); return; }
         break;
@@ -1270,50 +1251,11 @@ class Room {
       }
       case 'role': {
         const r = m.r;
-        if (!Number.isInteger(r) || r < 0 || r >= ROLE_NAMES.length || r === me.role || locked || !cool('role', 4000)) return;
-        if (me.wanted > 0) return this.toast(me, 'Пока тебя разыскивают, сменить роль нельзя');
+        if (!Number.isInteger(r) || r < 0 || r >= ROLE_NAMES.length || r === me.role || r === 1 || r === 2 || !cool('role', 4000)) return; // роли 1 и 2 (полицейский, вор) убраны, номера остальных прежние
         if (lvlOf(me.prof ? me.prof.xp : 0) < ROLE_LVL[r]) return this.toast(me, `Эта роль откроется на уровне ${ROLE_LVL[r]}`);
-        if (me.captive) this.uncuff(this.byId(me.captive), 'role');
         me.role = r;
         this.broadcast({ t: 'role', id: me.id, r });
         this.sys(`${me.name}: роль — ${ROLE_NAMES[r]}`);
-        break;
-      }
-      case 'steal': {
-        if (me.role !== 2 || locked || !cool('steal', 3500)) return;
-        const b = this.nearest(me, 2.3, p => p.role !== 2 && p.gems > 0 && !(p.jailUntil > now));
-        if (!b) return;
-        this.setGems(b, b.gems - 1); this.setGems(me, me.gems + 1);
-        me.wanted = Math.min(5, me.wanted + 1); me.wantedT = now;
-        this.broadcast({ t: 'wanted', id: me.id, w: me.wanted });
-        this.broadcast({ t: 'steal', a: me.id, b: b.id });
-        break;
-      }
-      case 'arrest': {
-        if (me.role !== 1 || locked || me.captive || me.riding || !cool('arrest', 1500)) return;
-        const b = this.nearest(me, 2.4, p => p.role === 2 && !p.cuffedBy && !(p.jailUntil > now));
-        if (!b) return;
-        this.unride(b);
-        this.wakePlayer(b);
-        b.cuffedBy = me.id; b.cuffT = now; b.struggle = 0; me.captive = b.id;
-        if (b.fish) { b.fish = null; this.broadcast({ t: 'fishing', id: b.id, on: 0 }); }
-        this.broadcast({ t: 'cuff', id: b.id, by: me.id });
-        break;
-      }
-      case 'free': {
-        if (me.role === 1 || locked || !cool('free', 1500)) return;
-        const b = this.nearest(me, 2.4, p => p.cuffedBy);
-        if (b) { this.uncuff(b, 'freed'); this.sys(`${me.name} освобождает: ${b.name}`); return; }
-        if (me.x > -27.2 && me.x < -24 && Math.abs(me.z) < 3.6) {
-          for (const p of this.players.values()) if (p.jailUntil > now) { this.unjail(p, 'freed'); this.sys(`${me.name} открывает камеру: ${p.name} на свободе`); return; }
-        }
-        break;
-      }
-      case 'struggle': {
-        if (!me.cuffedBy || !cool('struggle', 70)) return;
-        me.struggle += 7;
-        if (me.struggle >= 100) { this.uncuff(me, 'escaped'); this.sys(`${me.name} вырывается из наручников!`); }
-        else this.sendTo(me, { t: 'struggle', v: me.struggle });
         break;
       }
       case 'hold': { // родео
@@ -1329,7 +1271,7 @@ class Room {
       }
       case 'throw': {
         const dx = num(m.dx, -1, 1), dy = num(m.dy, -1, 1), dz = num(m.dz, -1, 1);
-        if (dx === null || dy === null || dz === null || locked || !cool('throw', 380)) return;
+        if (dx === null || dy === null || dz === null || !cool('throw', 380)) return;
         if (!(me.inv.snow > 0)) return this.toast(me, 'Нет снежков. Их лепят в снежных горах и ледяном краю (E → «Слепить снежки»)');
         this.addItem(me, 'snow', -1);
         const l = Math.hypot(dx, dy, dz) || 1, sp = 19;
@@ -1340,7 +1282,7 @@ class Room {
       }
       case 'shake': {
         const cx = num(m.cx, -9999, 9999), cz = num(m.cz, -9999, 9999);
-        if (cx === null || cz === null || locked || !cool('shake', 600)) return;
+        if (cx === null || cz === null || !cool('shake', 600)) return;
         const t = W.chunk(cx, cz).trees[m.i | 0];
         if (!t || Math.hypot(t.x - me.x, t.z - me.z) > 3.4) return;
         const key = cx + ',' + cz + ',' + t.i;
@@ -1368,7 +1310,7 @@ class Room {
           if (me.fish.bite && now <= me.fish.biteEnd) return this.landFish(me, now);
           me.fish = null; this.broadcast({ t: 'fishing', id: me.id, on: 0 }); return this.toast(me, 'Рано! Дождись, пока поплавок нырнёт');
         }
-        if (locked || me.riding || !cool('fish', 1000)) return;
+        if (me.riding || !cool('fish', 1000)) return;
         const fx = Math.sin(me.ry), fz = Math.cos(me.ry);
         for (const d of [1, 1.6, 2.6, 3.6, 4.6]) {
           const x = me.x + fx * d, z = me.z + fz * d;
@@ -1398,10 +1340,10 @@ class Room {
         this.broadcast({ t: 'anim', id: me.id, e: it === 'milk' ? 73 : 72 });
         break;
       }
-      case 'act': this.act(me, m, now, locked); break;
+      case 'act': this.act(me, m, now); break;
       case 'place': {
         const gx = int(m.x, -40000, 40000), gy = int(m.y, -10, 100), gz = int(m.z, -40000, 40000), k = int(m.k, 0, BLOCKS.length - 1);
-        if (gx === null || gy === null || gz === null || k === null || locked || !cool('place', 110)) return;
+        if (gx === null || gy === null || gz === null || k === null || !cool('place', 110)) return;
         const cx = (gx + .5) * BS, cz = (gz + .5) * BS, cy = gy * BS;
         if (Math.hypot(cx - me.x, cz - me.z) > (me.skR || 9) || Math.abs(cy - me.y) > (me.skR || 9)) return;
         const old = this.blocks.get(this.bkey(gx, gy, gz)); if (old && !(k === 55 && old.k === 55)) return;
@@ -1421,7 +1363,7 @@ class Room {
           if ([...this.blocks.values()].some(b => b.k === 19 && b.o !== me.uid && Math.hypot((b.x + .5) * BS - cx, (b.z + .5) * BS - cz) < PLOT_MIN + plotS(b).r)) return this.toast(me, 'Слишком близко к чужому участку');
         }
         if (this.blocks.size - (this.S ? this.S.n : 0) >= 9000) return this.toast(me, 'В этом мире уже очень много построек');
-        if (Math.hypot(cx, cz) < 7.5 || W.inField(cx, cz, 2.5) || W.inZone(cx, cz, W.station.zone, 2) || Math.hypot(cx - W.portal.x, cz - W.portal.z) < 3.5)
+        if (Math.hypot(cx, cz) < 7.5 || W.inField(cx, cz, 2.5) || Math.hypot(cx - W.portal.x, cz - W.portal.z) < 3.5)
           return this.toast(me, 'Здесь строить нельзя: площадь, поле и участок общие');
         const th = W.height(cx, cz);
         if (cy < th - BS * 1.5 || cy > th + 45) return;
@@ -1474,7 +1416,7 @@ class Room {
       }
       case 'dig': {
         const x = num(m.x, -LIMIT, LIMIT), z = num(m.z, -LIMIT, LIMIT), tool = me.hand, PV = LD.PICK[tool], PICK = Object.fromEntries(Object.entries(LD.PICK).map(([k, v]) => [k, v[1]]));
-        if (x === null || z === null || locked) return;
+        if (x === null || z === null) return;
         if (!(tool === 'shovel' || PICK[tool]) || !this.hasTool(me, tool)) return this.toast(me, 'Возьми в руки лопату или кирку (карман — I)');
         if (!cool('dig', tool === 'shovel' ? 220 : PV ? PV[2] : 290)) return;
         const [i, j] = W.digNode(x, z), nx = i * W.DG, nz = j * W.DG;
@@ -1526,7 +1468,7 @@ class Room {
       }
       case 'shoot': {
         const R = RANGED[me.hand]; let dx = num(m.dx, -1, 1), dy = num(m.dy, -1, 1), dz = num(m.dz, -1, 1);
-        if (!R || !this.hasTool(me, me.hand) || dx === null || dy === null || dz === null || locked || me.riding || !cool('shoot', R.cd)) return;
+        if (!R || !this.hasTool(me, me.hand) || dx === null || dy === null || dz === null || me.riding || !cool('shoot', R.cd)) return;
         if (R.ammo && !(me.inv[R.ammo] > 0)) return this.toast(me, R.ammo === 'arrow' ? 'Нет стрел — сделай в мастерской (дерево + камень)' : R.ammo === 'coal' ? 'Нет угля для ракет' : 'Нет камней для рогатки');
         if (R.ammo) this.addItem(me, R.ammo, -1); this.wear(me); if (R.k) return this.fShoot(me, R, dx, dy, dz);
         const A = this.fAim(me, dx, dy, dz, 30); if (A) { const T = A[3] / R.sp; dx = A[0] / A[3]; dz = A[2] / A[3]; dy = (A[1] - .1 + 7 * T * T - 1.5 * T) / T / R.sp; }
@@ -1539,7 +1481,7 @@ class Room {
       }
       case 'bucket': {
         const tool = me.hand, x = num(m.x, -LIMIT, LIMIT), z = num(m.z, -LIMIT, LIMIT);
-        if ((tool !== 'bucket' && tool !== 'ibucket') || !this.hasTool(me, tool) || x === null || z === null || locked || !cool('bucket', 350)) return;
+        if ((tool !== 'bucket' && tool !== 'ibucket') || !this.hasTool(me, tool) || x === null || z === null || !cool('bucket', 350)) return;
         const DG = W.DG;
         let i = Math.round(x / DG), j = Math.round(z / DG);
         if (Math.hypot(x - me.x, z - me.z) > 6.5) return this.toast(me, 'Слишком далеко');
@@ -1604,7 +1546,7 @@ class Room {
         break;
       }
       case 'net': {
-        if (me.hand !== 'net' || locked || !cool('net', 2500)) return;
+        if (me.hand !== 'net' || !cool('net', 2500)) return;
         this.broadcast({ t: 'anim', id: me.id, e: 85 });
         if (this.night() || W.height(me.x, me.z) < .2) return this.toast(me, 'Бабочки летают днём над травой');
         if (Math.random() < .4) { this.addItem(me, 'butterfly', 1); this.addXp(me, 2); this.toast(me, 'Поймал(а) бабочку! Её можно отпустить в кармане'); } else this.toast(me, 'Мимо! Бабочка улетела');
@@ -1622,7 +1564,7 @@ class Room {
         this.toast(me, n ? `Магнит притянул ${n} крист.` : 'Рядом нет кристаллов'); break;
       }
       case 'play': { // гитара: успокаивает зомби, радует коров и лечит друзей рядом
-        if (!(me.role === 11 || (songs.includes(me.hand) && this.hasTool(me, me.hand))) || locked || !cool('play', 1500)) return;
+        if (!(me.role === 11 || (songs.includes(me.hand) && this.hasTool(me, me.hand))) || !cool('play', 1500)) return;
         const R = me.role === 11 ? 14 : 9;
         this.broadcast({ t: 'note', id: me.id, s: Math.floor(Math.random() * 1e6), i: Math.max(0, songs.indexOf(me.hand)) });
         for (const p of this.players.values()) if (p !== me && Math.hypot(p.x - me.x, p.z - me.z) < R && p.hp < 100) { p.hp = Math.min(100, p.hp + 3); this.sendHp(p); }
@@ -1635,7 +1577,7 @@ class Room {
       case 'hs': this.hsMsg(me, m, now); break;
       case 'chest': {
         const c = this.chests.get(m.id);
-        if (!c || Math.hypot(c.x - me.x, c.z - me.z) > 3 || locked || !cool('chest', 500)) return;
+        if (!c || Math.hypot(c.x - me.x, c.z - me.z) > 3 || !cool('chest', 500)) return;
         this.chests.delete(c.id); this.broadcast({ t: 'chest-', id: c.id, by: me.id });
         if (me.role === 16) { const g = this.gain(me, 'chest', 3); if (g) this.toast(me, `Пиратская удача: +${g} кристалла`); }
         this.broadcast({ t: 'anim', id: me.id, e: 75 });
@@ -1688,7 +1630,7 @@ class Room {
       }
       case 'path': { // тропинка: мотыгой (или лопатой) красим клетку земли 2×2 м под тропу; повторно — убрать
         const x = num(m.x, -LIMIT, LIMIT), z = num(m.z, -LIMIT, LIMIT);
-        if (x === null || z === null || locked || !cool('path', 150)) return;
+        if (x === null || z === null || !cool('path', 150)) return;
         if (!['hoe', 'shovel'].includes(me.hand)) return this.toast(me, 'Тропинку делают мотыгой или лопатой');
         if (Math.hypot(x - me.x, z - me.z) > 6 || W.height(x, z) < .2 || W.townAt(x, z) || !this.canEdit(me, x, z)) return this.toast(me, 'Здесь тропинку не проложить');
         const i = Math.floor(x / W.DG), j = Math.floor(z / W.DG), k = i + ',' + j, on = !this.paths.has(k);
@@ -1699,7 +1641,7 @@ class Room {
       }
       case 'plantc': {
         const x = num(m.x, -LIMIT, LIMIT), z = num(m.z, -LIMIT, LIMIT);
-        if (x === null || z === null || locked || !cool('plantc', 300)) return;
+        if (x === null || z === null || !cool('plantc', 300)) return;
         if (me.hand !== 'hoe') return this.toast(me, 'Возьми мотыгу (карман — I)');
         if (!(me.inv.seeds > 0)) return this.toast(me, 'Нет семян: потряси деревья или купи у жителя');
         if (Math.hypot(x - me.x, z - me.z) > 6 || W.height(x, z) < .4 || this.protectedAt(x, z, 1)) return this.toast(me, 'Здесь не посадить');
@@ -1748,9 +1690,9 @@ class Room {
   }
 
   // ----- взаимодействия из меню (E) -----
-  act(me, m, now, locked) {
+  act(me, m, now) {
     const W = this.W, a = m.a, inv = me.inv;
-    if (typeof a !== 'string' || locked || !(now - (me.cd.act || 0) > 300)) return;
+    if (typeof a !== 'string' || !(now - (me.cd.act || 0) > 300)) return;
     me.cd.act = now;
     const mob = m.k === 'm' ? this.mobs.get(m.id) : null;
     const pl = m.k === 'p' ? this.byId(m.id) : null;
@@ -1961,7 +1903,7 @@ class Room {
       case 'vlight': { const car = this.mobs.get(me.riding); if (!car || !isVeh(car.kind) || !cool('vlight', 250)) return; car.lit = !car.lit; break; }
       case 'horn': { const car = this.mobs.get(me.riding); if (!car || !isVeh(car.kind) || !cool('horn', 600)) return; this.broadcast({ t: 'horn', id: car.id, k: car.kind, ...(car.kind === 31 ? { s: now % 65536 } : {}) }); if (car.kind === 31) for (const id of car.pass) this.broadcast({ t: 'anim', id, e: 3 }); break; }
       case 'vseat': { // пассажиром
-        if (!mob || !isVeh(mob.kind) || me.riding || me.seat || me.cuffedBy) return;
+        if (!mob || !isVeh(mob.kind) || me.riding || me.seat) return;
         if (mob.pass.length >= VEH[mob.kind].seats) return toast(VEH[mob.kind].seats ? 'Все места заняты' : 'Тут нет места для пассажира');
         mob.pass.push(me.id); me.seat = mob.id; this.broadcast({ t: 'seat', pid: me.id, id: mob.id, i: mob.pass.length - 1 }); toast('Едем! E — выйти');
         break;
@@ -2044,8 +1986,7 @@ class Room {
       case 'ride':
         if (mob && isVeh(mob.kind) && mob.lock && mob.cown !== me.uid) return toast('Машина заперта хозяином. Можно сесть пассажиром');
         if (mob && isVeh(mob.kind) && me.seat) this.unseat(me);
-        if (!mob || !RIDE.has(mob.kind) || mob.rider || mob.car || me.riding || me.cuffedBy) return;
-        if (me.captive) return toast('Сначала доведи задержанного');
+        if (!mob || !RIDE.has(mob.kind) || mob.rider || mob.car || me.riding) return;
         const mounted = mobBody(mob.kind, false, true), bare = this.bodyOf(mob); // во что машина уже упёрлась, посадке не мешает
         if (W.obsNear(mob.x, mob.z).some(o => mobHits(mob.x, mob.y, mob.z, mounted, o) && !mobHits(mob.x, mob.y, mob.z, bare, o))) return toast('В проходе кто-то стоит');
         this.ride(me, mob);
@@ -2164,7 +2105,7 @@ class Room {
         }
         if (a === 'sleep' && b.k === 16) {
           const bedY = W.fitBed(b);
-          if (me.riding || me.captive || me.fish || Math.abs(me.y - bedY - .6) > 2.5 || this.hs.hide.has(me.id) || this.hs.seek.has(me.id)) return;
+          if (me.riding || me.fish || Math.abs(me.y - bedY - .6) > 2.5 || this.hs.hide.has(me.id) || this.hs.seek.has(me.id)) return;
           const [fx, fz] = this.bedFoot(b), head = this.bkey(gx, gy, gz), foot = this.bkey(fx, gy, fz);
           const other = this.blocks.get(foot);
           if (other?.k !== 36 || (other.c | 0) !== (b.c | 0)) return;
@@ -2749,8 +2690,8 @@ class Room {
     // утро/день/вечер/ночь
     const night = this.night();
     if (night !== this.wasNight) {
-      this.wasNight = night;
-      this.blood = night && (this.forceBlood || Math.random() < .12); this.forceBlood = false;
+      this.wasNight = night; if (night) for (const p of this.players.values()) p.hostT = now + 25e3 + Math.random() * 25e3; // стемнело: есть время дойти до дома
+      this.blood = night && (this.forceBlood || Math.random() < .1); this.forceBlood = false;
       this.broadcast({ t: 'day', ph: this.dayPh(), blood: this.blood });
       this.sys(night ? (this.blood ? 'КРОВАВАЯ ЛУНА! Зомби втрое больше, а где-то бродит великан' : 'Наступает ночь… Из-под земли лезут зомби, скелеты и призраки! Держись поближе к огню') : 'Рассвет! Ночные чудища сгорают на солнце');
       if (this.blood) this.spawnBoss();
@@ -2814,7 +2755,7 @@ class Room {
       const lv = W.lavaAt(p.x, p.z);
       if (lv && p.role !== 15 && p.y < lv.y + .7 && p.y > -20) { this.hurt(p, 14, 0, 0, 'lava', 0); this.sendTo(p, { t: 'fling', dx: 0, dz: 0, up: 9, k: 'lava' }); if (now - (p.lavaT || 0) > 4000) { p.lavaT = now; this.toast(p, 'Горячо! Это лава'); } continue; }
       const w = this.wAt(p.x, p.z);
-      if (w.lvl >= 3 && [2, 3, 6, 8, 10, 12].includes(w.b) && !p.jailUntil && (p.stormAcc = (p.stormAcc || 0) + 1) % 3 === 0 && !this.sheltered(p) && !this.nearFire(p.x, p.z, 6) && !this.climOk(p, w.b === 2 || w.b === 8 ? 1 : 0)) {
+      if (w.lvl >= 3 && [2, 3, 6, 8, 10, 12].includes(w.b) && (p.stormAcc = (p.stormAcc || 0) + 1) % 3 === 0 && !this.sheltered(p) && !this.nearFire(p.x, p.z, 6) && !this.climOk(p, w.b === 2 || w.b === 8 ? 1 : 0)) {
         if (now - (p.stormToast || 0) > 12000) { p.stormToast = now; this.toast(p, w.b === 2 || w.b === 8 ? 'Мороз! Спрячься под крышу или к костру' : w.b === 6 ? 'Пепел жжёт! Спрячься под крышу' : 'Песок режет глаза! Спрячься под крышу'); }
         this.hurt(p, 2, 0, 0, 'storm', 0); continue;
       }
@@ -2891,24 +2832,12 @@ class Room {
           if (p.y !== y) { p.y = y; this.bedState(p); }
         }
       }
-      if (p.cuffedBy) {
-        const cop = this.byId(p.cuffedBy);
-        if (!cop) { this.uncuff(p, 'left'); continue; }
-        p.struggle = Math.max(0, p.struggle - 12 * dt);
-        const fx = Math.sin(cop.ry), fz = Math.cos(cop.ry);
-        const tx = cop.x - fx * 1.4, tz = cop.z - fz * 1.4, k = Math.min(1, dt * 8);
-        p.x += (tx - p.x) * k; p.z += (tz - p.z) * k; p.y = W.ground(p.x, p.z); p.ry = cop.ry; p.mv = cop.mv;
-        if (W.inZone(cop.x, cop.z, W.station.zone)) this.jail(p, cop);
-        else if (now - p.cuffT > 45000) { this.uncuff(p, 'timeout'); this.sys(`${p.name} отпускают: время вышло`); }
-      }
-      if (p.jailUntil && p.jailUntil <= now) this.unjail(p, 'time');
       if (p.fish && !p.fish.bite && now > p.fish.until) { // клюёт! есть секунда-полторы, чтобы подсечь
         p.fish.bite = 1; p.fish.biteEnd = now + (p.fish.good ? 1900 : 1300) * (this.sk(p, 28) ? 1.5 : 1);
         this.broadcast({ t: 'bite', id: p.id });
       } else if (p.fish && p.fish.bite && now > p.fish.biteEnd + 150) {
         p.fish = null; this.broadcast({ t: 'fishing', id: p.id, on: 0 }); this.broadcast({ t: 'catch', id: p.id, kind: -1 });
       }
-      if (p.wanted > 0 && now - (p.wantedT || 0) > 45000) { p.wanted--; p.wantedT = now; this.broadcast({ t: 'wanted', id: p.id, w: p.wanted }); }
       if (now - p.lastMove > 250) { p.vx = 0; p.vz = 0; }
     }
 
@@ -2920,11 +2849,11 @@ class Room {
     this.flT += dt; if (this.flT >= .25) { this.flT = 0; this.stepFluids(now); }
 
     this.gemTimer += dt;
-    if (this.gemTimer > 60 && this.players.size) {
+    if (this.gemTimer > 110 && this.players.size) {
       this.gemTimer = 0;
       const list = [...this.players.values()], p = list[Math.floor(Math.random() * list.length)];
       let close = 0; for (const g of this.gems.values()) if (Math.hypot(g.x - p.x, g.z - p.z) < 80) close++;
-      if (close < 2) this.spawnGemNear(p.x, p.z, 30, 75, 1);
+      if (close < 2) this.spawnGemNear(p.x, p.z, 45, 110, 1);
     }
 
     if (!this.players.size) return;
@@ -2943,7 +2872,7 @@ class Room {
   saveData() {
     const now = Date.now();
     for (const [key, until] of this.grassT) if (until <= now) this.grassT.delete(key);
-    return { cars: [...this.mobs.values()].filter(m => isVeh(m.kind) && !m.loan).map(m => [m.kind, r2(m.x), r2(m.z), r2(m.ry), m.v, r2(m.fuel), m.cown, m.cname, m.cargo, m.lock ? 1 : 0, m.trunk ? 1 : 0, m.tu || 0]), paths: [...this.paths], grass: [...this.grassT], houseLights: [...this.houseLights], cleared: [...this.cleared], crops: [...this.crops.values()].map(c => [c.x, c.z, c.k, r2(c.g)]), blocks: [...this.blocks.values()].map(b => [b.x, b.y, b.z, b.k, b.o, b.paid, b.c | 0, b.open ? 1 : 0, b.txt || '', b.fr || [], b.s || null, b.frn || null]), digs: [...this.W.digs].map(([k, v]) => [...k.split(',').map(Number), v]), scars: [...this.scars].map(([k, s]) => [...k.split(',').map(Number), s.v0, s.t]), fluids: this.flPub() }; }
+    return { wv: 2, cars: [...this.mobs.values()].filter(m => isVeh(m.kind) && !m.loan).map(m => [m.kind, r2(m.x), r2(m.z), r2(m.ry), m.v, r2(m.fuel), m.cown, m.cname, m.cargo, m.lock ? 1 : 0, m.trunk ? 1 : 0, m.tu || 0]), paths: [...this.paths], grass: [...this.grassT], houseLights: [...this.houseLights], cleared: [...this.cleared], crops: [...this.crops.values()].map(c => [c.x, c.z, c.k, r2(c.g)]), blocks: [...this.blocks.values()].map(b => [b.x, b.y, b.z, b.k, b.o, b.paid, b.c | 0, b.open ? 1 : 0, b.txt || '', b.fr || [], b.s || null, b.frn || null]), digs: [...this.W.digs].map(([k, v]) => [...k.split(',').map(Number), v]), scars: [...this.scars].map(([k, s]) => [...k.split(',').map(Number), s.v0, s.t]), fluids: this.flPub() }; }
 
   // ----- сундуки -----
   spawnChest(cx, cz, r0, r1) {
@@ -2976,7 +2905,7 @@ class Room {
   giveTreasureMap(p) {
     const W = this.W;
     for (let i = 0; i < 40; i++) {
-      const a = Math.random() * 6.28, r = 80 + Math.random() * 140, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+      const a = Math.random() * 6.28, r = 250 + Math.random() * 450, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
       if (W.height(x, z) < .8 || this.protectedAt(x, z, 4)) continue;
       p.prof.treasure = { x: r2(x), z: r2(z), w: this.seed }; profDirty = true;
       this.sendTo(p, { t: 'treasure', tr: p.prof.treasure }); this.toast(p, 'Карта сокровищ! Крестик на карте (M). Копай лопатой'); return;
@@ -3009,9 +2938,9 @@ class Room {
     if (k === 'ctf' && this.players.size < 2) k = 'race';
     if (k === 'snow') for (const p of this.players.values()) { this.addItem(p, 'snow', 15); this.toast(p, 'Снежная битва! Каждому +15 снежков'); }
     const e = { k, end: Date.now() + (k === 'fish' ? 180 : 120) * 1000, sc: new Map(), x: 0, z: 0 };
-    if (k === 'hill') { let best = -1; for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, r = 25 + Math.random() * 50, x = Math.cos(a) * r, z = Math.sin(a) * r, h = W.height(x, z); if (h > best && !this.protectedAt(x, z)) { best = h; e.x = r2(x); e.z = r2(z); } } }
+    if (k === 'hill') { const ps = [...this.players.values()], o = ps[Math.floor(Math.random() * ps.length)] || { x: 0, z: 0 }; let best = -1; for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, r = 50 + Math.random() * 80, x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r, h = W.height(x, z); if (h > best && !this.protectedAt(x, z)) { best = h; e.x = r2(x); e.z = r2(z); } } }
     if (k === 'race') { const ps = [...this.players.values()], cx = ps.reduce((s, p) => s + p.x, 0) / (ps.length || 1), cz = ps.reduce((s, p) => s + p.z, 0) / (ps.length || 1);
-      for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, r = 90 + Math.random() * 60, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (W.height(x, z) > .5) { e.x = r2(x); e.z = r2(z); break; } } }
+      for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, r = 140 + Math.random() * 110, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (W.height(x, z) > .5) { e.x = r2(x); e.z = r2(z); break; } } }
     if (k === 'ctf') {
       const ps = [...this.players.values()].sort(() => Math.random() - .5), cx = ps.reduce((s, p) => s + p.x, 0) / ps.length, cz = ps.reduce((s, p) => s + p.z, 0) / ps.length;
       e.end = Date.now() + 240000; e.team = new Map(ps.map((p, i) => [p.id, i % 2])); e.score = [0, 0]; e.flags = [];
@@ -3078,7 +3007,7 @@ class Room {
       if (t.life <= 0) { this.tors.splice(i, 1); this.spawnGemNear(t.x, t.z, 1, 6); this.broadcast({ t: 'torend', id: t.id, x: r2(t.x), z: r2(t.z) }); continue; }
       for (const p of this.players.values()) {
         const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz);
-        if (d > 6 || p.jailUntil > now || this.indoors(p)) continue;
+        if (d > 6 || this.indoors(p)) continue;
         if (now - (t.hitT.get(p.id) || 0) < 1500) continue;
         t.hitT.set(p.id, now);
         this.unride(p);
@@ -3117,7 +3046,6 @@ class Room {
     const h = this.hs;
     if (m.a === 'join') {
       if (h.q.has(me.id)) return;
-      if (me.cuffedBy || me.jailUntil > now) return;
       h.q.add(me.id); this.sys(`${me.name} хочет играть в прятки (${h.q.size}). Жми P, чтобы присоединиться!`);
       if (h.ph === 'idle' && h.q.size >= 2) { h.ph = 'lobby'; h.end = now + 12000; }
       this.hsSend();
@@ -3159,7 +3087,7 @@ class Room {
     const h = this.hs;
     for (const id of h.q) if (!this.byId(id)) h.q.delete(id);
     if (h.ph === 'lobby' && now > h.end) {
-      const ids = [...h.q].filter(id => { const p = this.byId(id); return p && !p.cuffedBy && !(p.jailUntil > now); });
+      const ids = [...h.q].filter(id => { const p = this.byId(id); return p; });
       if (ids.length < 2) { h.ph = 'idle'; h.end = 0; return this.hsSend(); }
       const sk = ids[Math.floor(Math.random() * ids.length)];
       h.seek = new Set([sk]); h.hide = new Map(ids.filter(i => i !== sk).map(i => [i, Math.floor(Math.random() * PROPS)]));

@@ -12,7 +12,7 @@ module.exports = (Room, D) => {
     if (m.t === 'move') {
       const x = me.x, z = me.z, id = me.riding, c = id && this.mobs.get(id), cx = c && c.x, cz = c && c.z;
       o.handle.call(this, ws, me, m, now);
-      if (me.sleep || me.cuffedBy || me.jailUntil > now) return;
+      if (me.sleep) return;
       if (c && me.riding === id) {
         const d = Math.hypot(c.x - cx, c.z - cz); if (!(d > .01 && d < 20)) return;
         if (!isVeh(c.kind)) far(this, me, 'horse', d); else if (c.pass && c.pass.length) far(this, me, 'taxi', d * c.pass.length);

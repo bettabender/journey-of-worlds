@@ -24,7 +24,7 @@ module.exports = (Room, D) => {
   // ---------- обмен ----------
   R.trPub = function (d) { for (const p of [d.a, d.b]) { const q = p === d.a ? d.b : d.a; this.sendTo(p, { t: 'x', k: 'trd', n: q.name, my: d.i.get(p), his: d.i.get(q), r: d.r.has(p) ? 1 : 0, hr: d.r.has(q) ? 1 : 0, v: d.v }); } };
   R.trEnd = function (d, ok) { for (const p of [d.a, d.b]) { p.deal = null; this.sendTo(p, { t: 'x', k: 'trend', ok: ok ? 1 : 0 }); } };
-  const has = (p, k) => k === 'gems' ? p.gems | 0 : p.inv[k] | 0, fine = p => !p.sleep && !p.game && !p.cuffedBy && !p.captive && !(p.jailUntil > Date.now());
+  const has = (p, k) => k === 'gems' ? p.gems | 0 : p.inv[k] | 0, fine = p => !p.sleep && !p.game;
   R.trSwap = function (d) {
     for (const p of [d.a, d.b]) for (const [k, n] of Object.entries(d.i.get(p))) if (!(n > 0) || has(p, k) < n) return this.trEnd(d, 0);
     // напрямую, без опыта за находку: иначе одну и ту же вещь можно было бы гонять туда-сюда ради уровня

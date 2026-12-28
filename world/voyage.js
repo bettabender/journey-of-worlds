@@ -59,7 +59,7 @@ module.exports = (Room, D) => {
   };
   R.stepSea = function (m, dt, now, players) {
     const W = this.W, kr = m.kind === 33, need = kr ? 1.1 : 1; let t = null, td = 75, any = false;
-    for (const p of players) { const d = Math.hypot(p.x - m.x, p.z - m.z); if (d < 120) any = true; if (p.sleep || p.jailUntil > now || p.y > 12 || !deep(W, p.x, p.z, .8)) continue; if (d < td) { td = d; t = p; } }
+    for (const p of players) { const d = Math.hypot(p.x - m.x, p.z - m.z); if (d < 120) any = true; if (p.sleep || p.y > 12 || !deep(W, p.x, p.z, .8)) continue; if (d < td) { td = d; t = p; } }
     if (!any || now > (m.xEnd || 0)) { this.mobs.delete(m.id); this.broadcast({ t: 'mdie', id: m.id, x: r2(m.x), z: r2(m.z), k: m.kind }); if (any) this.sys(kr ? 'Кракен ушёл на глубину' : 'Пираты уплыли'); return; }
     let want = m.ry, spd = 1.2; const T = t ? Math.atan2(t.x - m.x, t.z - m.z) : 0;
     if (t) { if (kr) { want = T; spd = td > 6 ? 5.2 : 0; } else { m.side = m.side || (Math.random() < .5 ? 1 : -1); want = T + (td > 24 ? 0 : td < 13 ? 2.4 : 1.5) * m.side * (td > 24 ? 0 : 1); spd = 5.6; } }

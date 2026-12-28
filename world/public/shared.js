@@ -111,7 +111,7 @@
     return dx * dx + dz * dz < r * r;
   }
 
-  function makeWorld(seed) {
+  function makeWorld(seed, wide) {
     const WATER = 0, CH = 32;
     const hash = (x, y) => {
       let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 982451653)) | 0;
@@ -130,27 +130,13 @@
     const portal = { x: 0, z: -Math.sign(F.z) * 5.4 };
     const inField = (x, z, pad = 0) => Math.abs(x - F.x) < F.hl + pad && Math.abs(z - F.z) < F.hw + pad;
 
-    // полицейский участок: стены, решётка камеры, проём двери
-    const WH = 3.2, G0 = .6;
-    const station = {
-      x0: -31, x1: -21, z0: -4, z1: 4, door: { x: -21.2, z: 0 },
-      cell: { x0: -30.3, x1: -27.7, z0: -3.2, z1: 3.2 },
-      zone: { x0: -31, x1: -17.5, z0: -4.5, z1: 4.5 },
-      out: { x: -18.5, z: 0 },
-    };
-    const wall = (x0, x1, z0, z1, extra = {}) => ({ b: 1, x0, x1, z0, z1, top: G0 + WH, ...extra });
-    station.boxes = [
-      wall(-31, -30.6, -4, 4), wall(-31, -21, -4, -3.6), wall(-31, -21, 3.6, 4),
-      wall(-21.4, -21, -4, -1.3), wall(-21.4, -21, 1.3, 4),
-      wall(-27.4, -27.2, -3.6, 3.6, { bars: 1 }),
-    ];
+    const G0 = .6, YARD = { x0: -31, x1: -17.5, z0: -4.5, z1: 4.5 }; // ровная площадка у начала мира: здесь был участок, земля и деревья вокруг остались прежними
     const inZone = (x, z, Z, pad = 0) => x > Z.x0 - pad && x < Z.x1 + pad && z > Z.z0 - pad && z < Z.z1 + pad;
 
     // постоянные препятствия у точки появления
     const fixed = [
       { x: 0, z: 0, r: .9, top: G0 + 1.2 },
       { x: portal.x - 1.45, z: portal.z, r: .32, top: 9 }, { x: portal.x + 1.45, z: portal.z, r: .32, top: 9 },
-      ...station.boxes,
     ];
     // ворота: штанги (о них бьётся и мяч) и сетка (мяч сервер обсчитывает отдельно, в 3D)
     for (const side of [-1, 1]) {
@@ -172,12 +158,20 @@
       return d;
     }
     const LF = .0028, LE = .0021, LQ = .0015, LT = .52; // размер краёв: сами края, дальние земли, их виды и порог
-    function biomeW(x, z) {
+    // Мир растянут: края в LK раз шире, а начало пути приходится на середину большого луга. Рельеф, города и дома от этого не меняются.
+    const LK = wide === false ? 1 : 3.5; let LX = 0, LZ = 0;
+    if (LK > 1) { // середина луга на прежней карте: чем больше чистого луга вокруг, тем лучше
+      const RING = [[0, 0]]; for (let i = 0; i < 8; i++) { const a = i * .785; RING.push([Math.cos(a) * 45, Math.sin(a) * 45], [Math.cos(a) * 90, Math.sin(a) * 90]); }
+      let bs = -9; for (let i = -15; i <= 15; i++) for (let j = -15; j <= 15; j++) { let s = -Math.hypot(i, j) * .004; for (const [a, b] of RING) s += nearW(i * 40 + a, j * 40 + b)[0] / 17; if (s > bs) { bs = s; LX = i * 40; LZ = j * 40; } }
+    }
+    function nearW(x, z) { // пять ближних краёв
       const t = fbm2(x * LF + 100, z * LF - 40), w = fbm2(x * LF - 60, z * LF + 90);
       const d = []; for (let i = 0; i < NBASE; i++) d.push((t - BIOMES[i].t) ** 2 + (w - BIOMES[i].w) ** 2);
       const dm = Math.min(...d), bw = d.map(v => Math.exp(-(v - dm) / .004)), s = bw.reduce((a, b) => a + b, 0);
-      for (let i = 0; i < NBASE; i++) bw[i] /= s;
-      const far = sm(clamp((Math.hypot(x, z) - 300) / 120, 0, 1));
+      for (let i = 0; i < NBASE; i++) bw[i] /= s; return bw;
+    }
+    function biomeW(x, z) {
+      const far = sm(clamp((Math.hypot(x, z) / LK - 300) / 120, 0, 1)); x = LX + x / LK; z = LZ + z / LK; const bw = nearW(x, z);
       let e = 0; if (far > 0) e = far * sm(clamp((fbm2(x * LE + 300, z * LE - 200) - LT) / .06, 0, 1));
       let e2 = 0; if (far > 0 && e < 1) e2 = far * (1 - e) * sm(clamp((fbm2(x * LE - 900, z * LE + 400) - LT - .01) / .06, 0, 1));
       const out = bw.map(v => v * (1 - e - e2)), qa = [0, 0, 0, 0], qb = [0, 0, 0, 0, 0, 0];
@@ -274,7 +268,7 @@
       const flat = (k) => { h = G0 + (h - G0) * k; };
       flat(sm(clamp((d - 7) / 7, 0, 1)));                                   // площадь с костром
       flat(sm(clamp(Math.max(Math.abs(x - F.x) - F.hl - 3, Math.abs(z - F.z) - F.hw - 2) / 7, 0, 1))); // поле
-      flat(sm(clamp(Math.max(x - station.zone.x1 - 1, station.zone.x0 - 2 - x, Math.abs(z) - 6) / 6, 0, 1))); // участок
+      flat(sm(clamp(Math.max(x - YARD.x1 - 1, YARD.x0 - 2 - x, Math.abs(z) - 6) / 6, 0, 1))); // площадка
       if (h < -.15) h -= 2.8 * sm(clamp((-h - .15) / 1.3, 0, 1));            // берег круче, вода глубже: корабль встаёт у самого берега
       return h - crackAt(x, z, bw, d);
     }
@@ -465,7 +459,7 @@
       return deco;
     }
     function townsNear(x, z, R) { const out = []; for (let i = Math.floor((x - R) / REG); i <= Math.floor((x + R) / REG); i++) for (let j = Math.floor((z - R) / REG); j <= Math.floor((z + R) / REG); j++) { const t = town(i, j); if (t) out.push(t); } return out; }
-    const blocked = (x, z) => !!townAt(x, z, 6) || Math.hypot(x, z) < 15 || inField(x, z, 4) || inZone(x, z, station.zone, 3) || Math.hypot(x - portal.x, z - portal.z) < 4;
+    const blocked = (x, z) => !!townAt(x, z, 6) || Math.hypot(x, z) < 15 || inField(x, z, 4) || inZone(x, z, YARD, 3) || Math.hypot(x - portal.x, z - portal.z) < 4;
     const treeObs = (k, x, z, s, y) => {
       // толщина ствола и высота, до которой можно влезть, — по моделям из trees.js (вид 0…16)
       const r = k === 5 ? .22 : [.3, .28, .31, .36, .26, 0, .3, .36, .36, .42, .32, .31, .42, .39, .29, .24, .33][k] * s + .1;
@@ -536,7 +530,7 @@
         const rg = rng(Math.imul(cx, 179424673) ^ Math.imul(cz, 961748927) ^ seed ^ 0x37ad9);
         for (let i = 0; i < 36; i++) {
           const x = x0 + rg() * CH, z = z0 + rg() * CH, roll = rg(), s = .82 + rg() * .28;
-          if (inField(x, z, 1) || inZone(x, z, station.zone, 1) || Math.hypot(x, z) < 6.5 ||
+          if (inField(x, z, 1) || Math.hypot(x, z) < 6.5 ||
               houseAtRoof(x, z) || onPath(x, z)) continue;
           const bi = biomeAt(x, z);
           if ([2, 6, 8].includes(bi) || ([3, 12, 13].includes(bi) && roll < .62)) continue;
@@ -690,13 +684,13 @@
       return y;
     }
     function digBlockReason(x, z) {
-      if (Math.hypot(x, z) < 17 || inField(x, z, 5) || inZone(x, z, station.zone, 5) ||
+      if (Math.hypot(x, z) < 17 || inField(x, z, 5) || inZone(x, z, YARD, 5) ||
           Math.hypot(x - portal.x, z - portal.z) < 6 || houseAtRoof(x, z)) return 'protected';
       if (obsNear(x, z).some(o => !o.b && !o.blk && Math.hypot(o.x - x, o.z - z) < o.r + 1.4)) return 'roots';
       return '';
     }
     const biome = BIOMES[biomeAt(0, 0)];
-    return { support, hopOn, setIsles: f => { xisl = f; }, setMemo: v => { memo = v ? new Map() : null; }, rockY, rocksNear, fishable, townAt, townOf, townsNear, houseAt, houseRaw, houseAtRoof, roofHeight, houseLevel, houseInterior, facilityAt, grassHeight, digNode, digBlockReason, onPath, townNet, roadIn, setNoHouse: s => { noHouse = s; nhRev++; cache.clear(); }, noHouse: () => noHouse, REG, setFlood: v => { flood = v; }, water: () => flood, wet, baseHeight, digAt, felled, fluids, fluidNode, pondVertex, pondAt, crackLava, crackAt, waterLevel, waterDepth, isFelled: (cx, cz, i) => felled.has(cx + ',' + cz + ',' + i), lavaAt, mineById, cave, CAVE_Y, NBASE, setExtra: f => { extra = f; }, DG, digs, meshHeight, fireBase, fitFire, fitBed, setDig: (i, j, v) => { digRevision++; if (v) digs.set(i + ',' + j, v); else digs.delete(i + ',' + j); }, seed, name: worldName(seed), biome, F, portal, station, inZone, fixed, CH, WATER, G0, height, ground, biomeW, biomeAt, chunk, obsNear, mobTrace, collide, inField, fbm, rng, BIOMES };
+    return { support, hopOn, setIsles: f => { xisl = f; }, setMemo: v => { memo = v ? new Map() : null; }, rockY, rocksNear, fishable, townAt, townOf, townsNear, houseAt, houseRaw, houseAtRoof, roofHeight, houseLevel, houseInterior, facilityAt, grassHeight, digNode, digBlockReason, onPath, townNet, roadIn, setNoHouse: s => { noHouse = s; nhRev++; cache.clear(); }, noHouse: () => noHouse, REG, setFlood: v => { flood = v; }, water: () => flood, wet, baseHeight, digAt, felled, fluids, fluidNode, pondVertex, pondAt, crackLava, crackAt, waterLevel, waterDepth, isFelled: (cx, cz, i) => felled.has(cx + ',' + cz + ',' + i), lavaAt, mineById, cave, CAVE_Y, NBASE, setExtra: f => { extra = f; }, DG, digs, meshHeight, fireBase, fitFire, fitBed, setDig: (i, j, v) => { digRevision++; if (v) digs.set(i + ',' + j, v); else digs.delete(i + ',' + j); }, seed, name: worldName(seed), biome, F, portal, inZone, fixed, CH, WATER, G0, height, ground, biomeW, biomeAt, chunk, obsNear, mobTrace, collide, inField, fbm, rng, BIOMES };
   }
   // строительство: кубики BS×BS×BS на сетке
   const BS = 1.25;

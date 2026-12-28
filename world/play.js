@@ -76,7 +76,7 @@ module.exports = (Room, D) => {
   };
   R.gRec = function (k) { const q = this.G.rec; if (k === 'run') { const d = this.G.a.run.day; if (!q.run || q.run.d !== d) q.run = { d, l: [] }; return q.run.l; } return q[k] || (q[k] = []); };
   R.gJoin = function (p, g, dbl) {
-    const s = this.G.a[g], now = Date.now(); let r = this.G.run[g]; if (!s || p.sleep || p.cuffedBy || p.captive || p.jailUntil > now) return this.toast(p, 'Сейчас нельзя');
+    const s = this.G.a[g], now = Date.now(); let r = this.G.run[g]; if (!s || p.sleep) return this.toast(p, 'Сейчас нельзя');
     if (p.game) return this.toast(p, p.game === g ? 'Ты уже играешь' : 'Сначала выйди из этой игры');
     if (this.hs && this.hs.ph !== 'idle' && this.hs.ph !== 'lobby') return this.toast(p, 'Сначала закончи прятки'); if (p.y < -8) return this.toast(p, 'Сначала выберись из пещеры');
     if (r && r.ph !== 'wait' && g !== 'run') return this.toast(p, 'Игра уже идёт. Подожди чуть-чуть — скоро следующая');

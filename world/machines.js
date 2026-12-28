@@ -208,7 +208,7 @@ module.exports = (Room, D) => {
     if (b.k === 90 && now > (b.hitT || 0)) { let best = null, bd = 8; for (const q of this.mobs.values()) if (HOST.has(q.kind)) { const d = Math.hypot(q.x - x, q.z - z); if (d < bd && Math.abs(q.y - y) < 6) { bd = d; best = q; } } if (best) { b.hitT = now + 1200; this.broadcast({ t: 'x', k: 'zap', a: [r2(x), r2(y + 2), r2(z)], b: [r2(best.x), r2(best.y + .9), r2(best.z)] }); this.damageMob(best, 18, null, (best.x - x) / (bd || 1), (best.z - z) / (bd || 1)); } }
     if (b.k === 91) for (const q of this.mobs.values()) if (isVeh(q.kind) && VEH[q.kind].fuel && q.fuel < VEH[q.kind].fuel && Math.hypot(q.x - x, q.z - z) < 5 && Math.abs(q.y - y) < 3) { q.fuel = Math.min(VEH[q.kind].fuel, q.fuel + dt * 2.5); this.blocksDirty = true; }
     if (b.k === 92) for (const p of P) {
-      if (!this.elOn(b, p) || p.riding || p.seat || p.sleep || p.cuffedBy || p.jailUntil > now || this.hs.ph !== 'idle' || now < (p.tpT || 0)) continue;
+      if (!this.elOn(b, p) || p.riding || p.seat || p.sleep || this.hs.ph !== 'idle' || now < (p.tpT || 0)) continue;
       const L = [...this.xel].filter(q => q.k === 92 && q.o === b.o && (q.s?.n | 0) === (s.n | 0)).sort((a, c) => a.x - c.x || a.z - c.z || a.y - c.y); if (L.length < 2) { p.tpT = now + 4000; this.toast(p, 'Поставь второй телепорт того же цвета'); continue; }
       const t = L[(L.indexOf(b) + 1) % L.length], tx = (t.x + .5) * BS, tz = (t.z + .5) * BS, ty = Math.max(t.y * BS, this.W.ground(tx, tz)) + .15;
       p.tpT = now + 4000; for (const [ax, ay, az] of [[x, y, z], [tx, ty, tz]]) this.broadcast({ t: 'x', k: 'tport', x: r2(ax), y: r2(ay), z: r2(az) });

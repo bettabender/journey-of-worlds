@@ -159,17 +159,12 @@ const D2 = W.DG, P = S.paths, seg = []; // соседние клетки сое�
       if (seg.length) { g.lineCap = 'round'; for (const [e, c] of [[.7, '#94744a'], [0, '#cba679']]) { if (e && s < 1) continue; g.strokeStyle = c; g.lineWidth = Math.max(1.4, (D2 * 1.05 + e) * s); g.beginPath(); for (const [a, b, c2, d] of seg) { g.moveTo(X(a), Z(b)); g.lineTo(X(c2), Z(d)); } g.stroke(); } }
     }
     const near = W.townsNear(ox + span / 2, oz + span / 2, span / 2 + 80).filter(t => hit(t.x - 80, t.z - 80, t.x + 80, t.z + 80));
-    // площадь, поле и участок у начала мира
+    // площадь и поле у начала мира
     if (hit(-9, -9, 9, 9)) { g.fillStyle = '#e8c79a'; g.beginPath(); g.arc(X(0), Z(0), 6.3 * s, 0, 6.3); g.fill(); }
     const F = W.F; if (hit(F.x - F.hl - 3, F.z - F.hw - 3, F.x + F.hl + 3, F.z + F.hw + 3)) {
       for (let q = 0, x = F.x - F.hl; x < F.x + F.hl - .01; x += 2.6, q++) { g.fillStyle = q & 1 ? '#7cc46a' : '#8bd178'; g.fillRect(X(x), Z(F.z - F.hw), Math.min(2.6, F.x + F.hl - x) * s + .5, F.hw * 2 * s); }
       g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1, .18 * s); g.strokeRect(X(F.x - F.hl), Z(F.z - F.hw), F.hl * 2 * s, F.hw * 2 * s);
       g.beginPath(); g.moveTo(X(F.x), Z(F.z - F.hw)); g.lineTo(X(F.x), Z(F.z + F.hw)); g.moveTo(X(F.x) + F.hw * .35 * s, Z(F.z)); g.arc(X(F.x), Z(F.z), F.hw * .35 * s, 0, 6.3); g.stroke();
-    }
-    const A = W.station, zn = A.zone; if (hit(zn.x0, zn.z0, zn.x1, zn.z1)) {
-      g.fillStyle = '#b8b0c8'; g.fillRect(X(zn.x0), Z(zn.z0), (zn.x1 - zn.x0) * s, (zn.z1 - zn.z0) * s);
-      g.fillStyle = 'rgba(20,10,40,.3)'; g.fillRect(X(A.x0 + .9), Z(A.z0 + .9), (A.x1 - A.x0) * s, (A.z1 - A.z0) * s);
-      g.fillStyle = '#2f58b8'; g.fillRect(X(A.x0), Z(A.z0), (A.x1 - A.x0) * s, (A.z1 - A.z0) * s); if (s > 1) { g.fillStyle = '#4f7ae8'; g.fillRect(X(A.x0 + .4), Z(A.z0 + .4), (A.x1 - A.x0 - .8) * s, (A.z1 - A.z0 - .8) * s); }
     }
     towns(g, W, near, X, Z, s);
     yield;

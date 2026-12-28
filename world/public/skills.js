@@ -37,7 +37,7 @@
     // ---- приёмы ----
     const trail = a => { const p = a.g.position; burst(p.x, p.y + .5, p.z, { kind: 'g', ch: '☁', colors: ['#dff6ff', '#bfe8ff'], n: 7, sp: 1.6, up: .8, g: 0, life: .5, size: .5 }); sfx('swish', p); };
     const boom = a => { const p = a.g.position; for (const [ch, c, n, sp] of [['☁', ['#d8c8a8', '#efe4c8'], 16, 6], ['◆', ['#8a7458', '#6a5844'], 10, 4]]) burst(p.x, p.y + .2, p.z, { kind: 'g', ch, colors: c, n, sp, up: ch === '◆' ? 4 : .6, g: ch === '◆' ? 12 : 0, life: .7, size: ch === '◆' ? .3 : .7 }); sfx('thud', p); if (a === env.me()) env.shake(.3); };
-    const free = () => { const m = env.me(); return m && !m.riding && !m.seat && !m.sleep && !m.cuffedBy && !env.busy(); };
+    const free = () => { const m = env.me(); return m && !m.riding && !m.seat && !m.sleep && !env.busy(); };
     function dash(dx, dz) {
       if (!has.has(8) || !free() || now() < cd.dash) return false; const m = env.me(); if (!(Math.hypot(dx, dz) > .05)) [dx, dz] = env.dir(); const l = Math.hypot(dx, dz) || 1;
       cd.dash = now() + DASH; m.kx = dx / l * 21; m.kz = dz / l * 21; if (m.vy < 1.5) m.vy = Math.max(m.vy, 1.5); trail(m); env.roll(dx / l, dz / l); xnet('skd'); hud(); return true;

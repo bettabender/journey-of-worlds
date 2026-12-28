@@ -12,7 +12,7 @@
 - **Block building** with doors, furniture, lights and electricity; anything without support falls down
 - **Vehicles**: cars, a monster truck, an amphibian, boats, sailing ships, planes, balloons
 - **A story** with trials, bosses and several endings, playable alone or together
-- **Mini-games**: football, hide-and-seek, cops and robbers, sky races, an arena, a daily obstacle course
+- **Mini-games**: football, hide-and-seek, sky races, an arena, a daily obstacle course
 - Keyboard and mouse, touch screens and gamepads; Russian and English
 
 | | |

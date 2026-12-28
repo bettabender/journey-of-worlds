@@ -12,7 +12,7 @@ module.exports = (Room, D) => {
 
   // ---------- задания дня и достижения ----------
   const TASKS = { wood: [[15, 30], 3], stone: [[15, 30], 3], kill: [[4, 8], 4], fish: [[3, 6], 4], gem: [[2, 3], 5], harvest: [[5, 10], 4], place: [[25, 50], 3], drive: [[600, 1500], 4], quest: [[1, 2], 4], cook: [[2, 4], 4], pet: [[4, 8], 3], game: [[1, 2], 5], drift: [[60, 180], 4], raid: [[1, 1], 8] };
-  const ACH_GEMS = [5, 15, 40];
+  const ACH_GEMS = [3, 10, 28];
   // Из каких действий ресурс считается добытым (а не купленным, вынутым из сундука или возвращённым)
   const MINED = new Set(['chop', 'shake', 'mine', 'ore', 'dig', 'harvest', 'grass', 'house', 'fish', 'bush', 'bushcut']);
   const PETS = new Set(['pet', 'brush', 'feed', 'milk', 'shear', 'egg', 'feedgrass']);
@@ -34,7 +34,7 @@ module.exports = (Room, D) => {
       t.h = Math.min(t.n, Math.round((t.h + n) * 10) / 10);
       if (t.h >= t.n) {
         this.xGive(p, t.g); this.sendTo(p, { t: 'x', k: 'task', a: t.k, g: t.g });
-        if (!q.all && q.t.every(z => z.h >= z.n)) { q.all = 1; q.s = (q.s | 0) + 1; const b = 5 + Math.min(10, q.s); this.xGive(p, b); this.sendTo(p, { t: 'x', k: 'all', g: b, s: q.s }); this.xTrack(p, 'day'); }
+        if (!q.all && q.t.every(z => z.h >= z.n)) { q.all = 1; q.s = (q.s | 0) + 1; const b = 4 + Math.min(6, q.s); this.xGive(p, b); this.sendTo(p, { t: 'x', k: 'all', g: b, s: q.s }); this.xTrack(p, 'day'); }
       }
       this.xDirty = this.xDirty || new Set(); this.xDirty.add(p.id);
     }
@@ -73,7 +73,7 @@ module.exports = (Room, D) => {
   // ---------- обёртки методов комнаты ----------
   const o = {}; for (const k of ['handle', 'addItem', 'setGems', 'damageMob', 'add', 'everySecond', 'setBlock', 'canEdit', 'bpub', 'cookLater', 'remove']) o[k] = R[k];
   R.handle = function (ws, me, m, now) {
-    const act = m.t === 'act' ? m.a : m.t, busy = me.sleep || me.cuffedBy || me.jailUntil > now;
+    const act = m.t === 'act' ? m.a : m.t, busy = me.sleep;
     this.curAct = typeof act === 'string' ? act : '';
     try {
       if (m.t === 'x') { if (!me.sleep && typeof m.a === 'string') this.xMsg(me, m, now, busy); return; }
@@ -167,7 +167,7 @@ module.exports = (Room, D) => {
     if (this.nyT) return this.nyT; const W = this.W;
     for (const r of [8.5, 9.5, 10.5, 11.5, 12.5]) for (let i = 0; i < 24; i++) {
       const a = i / 24 * 6.283 + .4, x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (W.inField(x, z, 3) || W.inZone(x, z, W.station.zone, 3) || Math.hypot(x - W.portal.x, z - W.portal.z) < 5 || Math.abs(W.height(x, z) - W.height(0, 0)) > .5) continue;
+      if (W.inField(x, z, 3) || Math.hypot(x - W.portal.x, z - W.portal.z) < 5 || Math.abs(W.height(x, z) - W.height(0, 0)) > .5) continue;
       if (collide(x, z, 2.4, 0, W.obsNear(x, z).map(q => ({ ...q, top: 99, bot: undefined }))).hit) continue;
       return this.nyT = [r2(x), r2(z)];
     }

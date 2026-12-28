@@ -52,7 +52,7 @@ module.exports = (Room, { BS, HOST, mobHits, mobBody, r2 }) => {
   // mode: 0 — к цели, 1 — прогулка, 2 — бегство от точки
   // поиск идёт кусочками, чтобы не задерживать такт сервера
   R.wFind = function* (m, gx, gz, gy, mode, shut) {
-    const W = this.W, B0 = this.bodyOf(m), body = { r: B0.r + .03, h: B0.h }, hop = m.owner || m.probe ? 1 : 2, i0 = Math.round(m.x / C), j0 = Math.round(m.z / C), wild = !m.owner, zom = m.kind === 3, st = W.station.zone;
+    const W = this.W, B0 = this.bodyOf(m), body = { r: B0.r + .03, h: B0.h }, hop = m.owner || m.probe ? 1 : 2, i0 = Math.round(m.x / C), j0 = Math.round(m.z / C), wild = !m.owner, zom = m.kind === 3;
     const all = W.obsNear(m.x, m.z), doors = [], DS = new Set();
     if (mode !== 1) { const may = b => { if (!b.blk || b.k !== 12) return false; if (hyp(b.x0 - m.x, b.z0 - m.z) > 26) return false; const q = doorOf(this, b); if (!q || q.k !== 12 || !this.wMay(m, q)) return false; doors.push([b, this.bkey(q.x, q.y, q.z)]); return true; }; if (m.owner || m.kind === 11) for (const b of all) if (may(b)) DS.add(b); }
     if (!this.wL || Date.now() - this.wLt > 1200) { this.wL = new Map(); this.wLt = Date.now(); } // списки клеток общие для всех поисков
@@ -65,7 +65,7 @@ module.exports = (Room, { BS, HOST, mobHits, mobBody, r2 }) => {
     const gr = (i, j, raw) => { const k = i * 262144 + j; let g = G.get(k); if (g === undefined) {
       if (i & 1 || j & 1) { const a = gr(i - (i & 1), j - (j & 1), 1), b = gr(i + (i & 1), j + (j & 1), 1); if (a > -900 && b > -900 && Math.abs(a - b) < .22) g = (a + b) / 2; } // ровное место: середину не считаем
       if (g === undefined) { const x = i * C, z = j * C; g = W.lavaAt(x, z) ? -999 : W.ground(x, z); } G.set(k, g); }
-      return !raw && g > -900 && (zom ? this.safe(i * C, j * C) : wild && W.inZone(i * C, j * C, st, 1)) ? -999 : g; };
+      return !raw && g > -900 && zom && this.safe(i * C, j * C) ? -999 : g; };
     const R7 = body.r * .7, R1 = body.r + .01;
     // встать в точку, придя с высоты y: новая высота или null — те же правила, что у настоящего шага
     const stand = (x, z, g, y, px, pz, pg, V) => {

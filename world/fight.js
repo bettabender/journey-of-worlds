@@ -45,7 +45,7 @@ module.exports = (Room, D) => {
 
   // ---------- блок, отбив, перекат ----------
   R.fBlock = function (p, on, now) { if (!!p.blk === !!on) return; this.fSta(p, 0, now); p.blk = on ? now : 0; this.broadcast({ t: 'x', k: 'blk', id: p.id, v: on ? 1 : 0 }); };
-  const busy = (p, now) => p.riding || p.seat || p.sleep || p.captive || p.cuffedBy || p.jailUntil > now || p.brk > now || p.game && p.game !== 'arena';
+  const busy = (p, now) => p.riding || p.seat || p.sleep || p.brk > now || p.game && p.game !== 'arena';
   R.hurt = function (p, dmg, dx, dz, why, k = 1) {
     if (p && p.owner !== undefined && p.kind !== undefined) return this.petHurt(p, dmg, dx, dz);
     const now = Date.now(); if (!p || !MEL.has(why)) return o.hurt.call(this, p, dmg, dx, dz, why, k);

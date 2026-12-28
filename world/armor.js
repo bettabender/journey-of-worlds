@@ -30,7 +30,7 @@ module.exports = (Room, D) => {
   const roof = (room, p) => { const W = room.W; return W.houseInterior(W.houseAt(p.x, p.z), p.x, p.y, p.z) || W.inZone(p.x, p.z, { x0: -31, x1: -21, z0: -4, z1: 4 }) || room.blockObs(p.x, p.z).some(q => p.x > q.x0 - .3 && p.x < q.x1 + .3 && p.z > q.z0 - .3 && p.z < q.z1 + .3 && q.bot > p.y + 1.2 && q.bot < p.y + 10); };
   // [погода, сколько нужно] или null, если здесь спокойно
   R.climAt = function (p) {
-    if (p.game || p.sleep || p.captive || p.cuffedBy || p.jailUntil > Date.now() || p.y > 55) return null; if (this.hs && this.hs.ph !== 'idle' && (this.hs.hide.has(p.id) || this.hs.seek.has(p.id))) return null;
+    if (p.game || p.sleep || p.y > 55) return null; if (this.hs && this.hs.ph !== 'idle' && (this.hs.hide.has(p.id) || this.hs.seek.has(p.id))) return null;
     if (p.y < -20) return AR.CAVE; const W = this.W, q = AR.CLIM[W.biomeAt(p.x, p.z)], c = q && q[this.night() ? 1 : 0]; if (!c || this.safe(p.x, p.z) || W.townAt(p.x, p.z, 4) || hyp(p.x, p.z) < 220) return null; // у стартового костра погода не вредит
     const bd = p.prof.bed && p.prof.bed[this.seed]; if (bd && hyp((bd[0] + .5) * BS - p.x, (bd[2] + .5) * BS - p.z) < 45) return null; // и у своей кровати
     if (this.S) for (const k in this.S.sites) { const s = this.S.sites[k]; if (hyp(s.x - p.x, s.z - p.z) < 42) return null; }
