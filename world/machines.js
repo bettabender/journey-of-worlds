@@ -1,10 +1,12 @@
 // Поломки и тюнинг машин, электричество.
 module.exports = (Room, D) => {
-  const { EL, COOKED, ITEMS, BLOCKS, VEH, TUNE, tuneCost, BS, ITEM_NAMES, HOST, isVeh, int, clean, hasBad, censor, r2, blockBox } = D, R = Room.prototype;
+  const { GD, EL, COOKED, ITEMS, BLOCKS, VEH, TUNE, tuneCost, BS, ITEM_NAMES, HOST, isVeh, int, clean, hasBad, censor, r2, blockBox } = D, R = Room.prototype;
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), NM = k => k === 'gems' ? 'кристаллы' : ITEM_NAMES[k] || k;
 
   // ---------- состояние машины ----------
-  R.xTuLoad = (kind, t) => t && typeof t === 'object' ? { hp: cl(Number.isFinite(+t.hp) ? +t.hp : 100, 0, 100), e: cl(t.e | 0, 0, 3), t: cl(t.t | 0, 0, 2), s: cl(t.s | 0, 0, 2), n: cl(t.n | 0, 0, 7), pl: typeof t.pl === 'string' ? t.pl.slice(0, 8) : '' } : null;
+  // внешний вид машины: k — набор деталей, mk — его метка, по которой браузер узнаёт, что вид сменился
+  const xLook = k => Object.keys(k).length ? { k, mk: GD.mark(k) } : {};
+  R.xTuLoad = (kind, t) => t && typeof t === 'object' ? { hp: cl(Number.isFinite(+t.hp) ? +t.hp : 100, 0, 100), e: cl(t.e | 0, 0, 3), t: cl(t.t | 0, 0, 2), s: cl(t.s | 0, 0, 6), n: cl(t.n | 0, 0, 7), pl: typeof t.pl === 'string' ? t.pl.slice(0, 8) : '', ...xLook(GD.clean(t.k, kind)) } : null;
   R.xTu = m => m.tu || (m.tu = { hp: 100, e: 0, t: 0, s: 0, n: 0, pl: '' });
   R.xBench = function (x, z, r = 7) { for (const b of this.xbn || []) if (Math.hypot((b.x + .5) * BS - x, (b.z + .5) * BS - z) < r) return b; return null; };
   R.xPay = function (me, cost) { // отрицательное количество — возврат
@@ -22,6 +24,7 @@ module.exports = (Room, D) => {
       const car = this.mobs.get(me.riding), V = car && VEH[car.kind]; if (!V || !(V.fuel || V.hp) || !cool('crash', 600)) return true;
       this.xCrash(car, cl(((+m.v || 0) - 7) * 1.7, 0, 30) * (car.kind === 29 ? .5 : 1), me); return true;
     }
+    if (a === 'vlook') { const car = this.mobs.get(m.id); if (car && car.tu && car.tu.k) this.sendTo(me, { t: 'x', k: 'vlook', m: car.tu.mk, l: car.tu.k }); return true; }
     if (a === 'tune') {
       const car = this.mobs.get(m.id), V = car && isVeh(car.kind) && VEH[car.kind]; if (busy || !V || !(V.fuel || V.hp) || Math.hypot(car.x - me.x, car.z - me.z) > 7 || !cool('tune', 250)) return true;
       const t = this.xTu(car), w = m.w, mine = car.cown === me.uid;
@@ -30,7 +33,14 @@ module.exports = (Room, D) => {
       if (w === 'fix') { const n = Math.ceil((100 - t.hp) / 20); if (!n) return toast('Машина целая'), true; if (this.xPay(me, { iron: n })) { t.hp = 100; toast('Машина как новая!'); this.xFix(car); } return true; }
       if (!mine) return toast('Тюнинг делает только хозяин машины'), true; if (!V.tune) return true;
       if (w === 'pl') { const s = censor(clean(m.v, 8)); if (hasBad(clean(m.v, 8))) return toast('Такой номер нельзя'), true; t.pl = s; this.blocksDirty = true; return true; }
-      const max = { e: 3, t: 2, s: 2, n: 7 }[w], v = int(m.v, 0, 7); if (!max || v === null || v > max || v === t[w] || (w === 'e' && v !== t.e + 1)) return true;
+      if (w === 'k') { // всё сразу из окна гаража
+        const text = s => { const q = clean(s, 12); return hasBad(q) ? '' : censor(q); }, raw = m.v && typeof m.v === 'object' ? m.v : {}, k = GD.clean(raw, car.kind, text), P = Array.isArray(m.p) ? m.p : [], pick = (q, i, b) => { const v = int(P[i], 0, b); return v === null ? t[q] : v; };
+        if (Array.isArray(raw.st) && raw.st.slice(0, GD.MAX_ST).some(q => Array.isArray(q) && typeof q[7] === 'string' && hasBad(clean(q[7], 12)))) return toast('Такую надпись нельзя'), true;
+        const next = { ...t, e: Math.max(t.e, pick('e', 0, 3)), t: pick('t', 1, 2), s: pick('s', 2, 6), n: pick('n', 3, 7) }; delete next.k; delete next.mk; Object.assign(next, xLook(k));
+        const d = {}, was = tuneCost(t); for (const [r, n] of Object.entries(tuneCost(next))) d[r] = n; for (const [r, n] of Object.entries(was)) d[r] = (d[r] || 0) - n; if (!this.xPay(me, d)) return true;
+        delete t.k; delete t.mk; Object.assign(t, next); this.xFix(car); toast('Готово! Машина преобразилась'); return true;
+      }
+      const max = { e: 3, t: 2, s: 6, n: 7 }[w], v = int(m.v, 0, 7); if (!max || v === null || v > max || v === t[w] || (w === 'e' && v !== t.e + 1)) return true;
       const next = { ...t, [w]: v }, d = {}, was = tuneCost(t); for (const [k, n] of Object.entries(tuneCost(next))) d[k] = n; for (const [k, n] of Object.entries(was)) d[k] = (d[k] || 0) - n;
       if (!this.xPay(me, d)) return true; t[w] = v; this.xFix(car); toast({ e: 'Мотор стал мощнее!', t: 'Шины поставлены', s: v ? 'Спойлер поставлен' : 'Спойлер снят', n: v ? 'Неон светится!' : 'Неон снят' }[w]); return true;
     }

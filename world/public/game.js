@@ -1964,7 +1964,7 @@ function updateBeams(p, nt, dt) {
     const [bx, by, bz] = o.beam;
     const at = (v, x, y, z) => v.set(x, y, z).applyQuaternion(o.body.quaternion).applyQuaternion(o.rig.quaternion).add(o.rig.position).applyQuaternion(o.g.quaternion).add(o.g.position);
     at(l.position, bx, by, bz); at(beamV, bx, by - .6 - by * .45, bz + 10); l.target.position.copy(beamV);
-    l.intensity = 2.6 * (.3 + .7 * nt) * u.f;
+    l.intensity = 2.6 * (.3 + .7 * nt) * u.f; if (o.lc) l.color.setHex(o.lc); else l.color.setHex(0xfff0c8);
   }
 }
 
@@ -4036,11 +4036,7 @@ function addMob(id, kind, v) {
 }
 function removeMob(o) {
   scene.remove(o.g); dropSprite(o.bubble); mobs.delete(o.id);
-  if (o.veh) {
-    const resources=new Set();
-    o.rig.traverse(m=>{ if (m.isMesh) { resources.add(m.geometry); resources.add(m.material); } });
-    for (const r of resources) r.dispose();
-  }
+  if (o.veh) freeVeh(o);
 }
 const hpCol = f => f > .5 ? '#7bd389' : f > .25 ? '#ffd166' : '#ff3b5c';
 // полоска над головой; txt — число поверх полоски (у игроков и боссов). Холст один на всю жизнь полоски
@@ -7627,16 +7623,19 @@ function packChassis(group, keep) {
   if (parts.length) part(group, mergeGeos(parts), lam(0xffffff, { vertexColors: true }), 0, 0, 0);
 }
 
-function makeVehicle(kind, v) {
+// l — внешний вид из гаража, u — тюнинг [прочность, мотор, шины, спойлер, неон, номер, метка]
+function makeVehicle(kind, v, l, u) {
   const g = new THREE.Group(), body = new THREE.Group(), rig = new THREE.Group();
   g.add(rig); rig.add(body);
   const col = lam(VCOL[v & 7]), dark = lam(0x2a2a30), metal = lam(0xb8bcc4), wood = lam(0xa8743e), wood2 = lam(0x6a4224), white = lam(0xf4f4f4);
-  const glass = new THREE.MeshLambertMaterial({ color: 0x9fd8ff, transparent: true, opacity: .4 });
+  const glass = new THREE.MeshLambertMaterial({ color: 0x9fd8ff, transparent: true, opacity: .4 }), seatM = lam(0x2a2a30);
+  const T = VEH[kind].tune && (l && Object.keys(l).length || u && (u[2] || u[3])) ? { l: l || {}, s: u ? u[3] | 0 : 0, t: u ? u[2] | 0 : 0 } : null, tg = (t, ...ms) => { for (const m of ms) m.userData.tag = t; };
   const lampMat = new THREE.MeshBasicMaterial({ color: 0x665f40 }), tailMat = new THREE.MeshBasicMaterial({ color: 0x5a1010 });
   const B = (m, w, h, d, x, y, z, p = body) => part(p, new THREE.BoxGeometry(w, h, d), m, x, y, z);
-  const steerW = (x, y, z, r, t = .55) => { const w = new THREE.Group(), q = new THREE.Group(); w.position.set(x, y, z); w.rotation.x = t; w.add(q); body.add(w); part(q, mergeGeos([new THREE.TorusGeometry(r, .02, 6, 18), ...[0, 2.09, 4.19].map(u => new THREE.BoxGeometry(.028, r, .014).translate(0, -r / 2, 0).rotateZ(u)), new THREE.CylinderGeometry(.034, .034, .03, 10).rotateX(Math.PI / 2)].map(g => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; })), dark, 0, 0, 0); part(w, new THREE.CylinderGeometry(.018, .024, .2, 6).rotateX(Math.PI / 2), metal, 0, 0, .1); o.sw = q; o.swP = [x, y, z, r, t]; };
+  const steerW = (x, y, z, r, t = .55) => { const w = new THREE.Group(), q = new THREE.Group(); w.userData.stiff = 1; w.position.set(x, y, z); w.rotation.x = t; w.add(q); body.add(w); part(q, mergeGeos([new THREE.TorusGeometry(r, .02, 6, 18), ...[0, 2.09, 4.19].map(u => new THREE.BoxGeometry(.028, r, .014).translate(0, -r / 2, 0).rotateZ(u)), new THREE.CylinderGeometry(.034, .034, .03, 10).rotateX(Math.PI / 2)].map(g => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; })), dark, 0, 0, 0); part(w, new THREE.CylinderGeometry(.018, .024, .2, 6).rotateX(Math.PI / 2), metal, 0, 0, .1); o.sw = q; o.swP = [x, y, z, r, t]; };
   const wheels = [], wheelParts = new Map(), rubber = lam(0x20232b), alloy = lam(0xe4e9ef), black = lam(0x12161d);
   const wheel = (r, w, x, y, z, front, rim = metal) => {
+    if (T) { const k = [1, .92, 1.09, 1.18][T.l.wz | 0], wk = T.t === 2 ? 1.18 : T.t === 1 ? 1.08 : 1; y += r * (k - 1); r *= k; w *= wk * (k > 1 ? k : 1); x += Math.sign(x) * w * (1 - 1 / wk) * .5; }
     const key = r + ':' + w;
     let wg = wheelParts.get(key);
     if (wg) wg = wg.clone();
@@ -7646,31 +7645,44 @@ function makeVehicle(kind, v) {
       const shape = [[bore,-.5],[.93,-.5],[1,-.34],[1,.34],[.93,.5],[bore,.5],[bore,-.5]];
       const tire = new THREE.LatheGeometry(shape.map(([a,b]) => new THREE.Vector2(a*r,b*w)), 20).rotateZ(-Math.PI/2);
       part(wg, tire, kind === 24 ? wood2 : rubber, 0, 0, 0);
+      if (kind === 29 || kind === 27) for (let i=0; i<16; i++) {
+        const a = i*Math.PI/8;
+        B(black,w*1.035,r*.085,r*.18,0,Math.cos(a)*r*.99,Math.sin(a)*r*.99,wg).rotation.x=a;
+      }
+      if (T && GAR.wheel(wg, r, w, T.l, T.t, M, kind)) { pack(wg, true); wheelParts.set(key, wg); } else {
+      const rimC = T ? M.rim : alloy;
       if (!slim) part(wg, new THREE.CylinderGeometry(r*bore,r*bore,w*.96,16).rotateZ(Math.PI/2),black,0,0,0);
       const n = kind === 28 ? 5 : 6;
       for (let i=0; i<n; i++) {
         const a = i*Math.PI/n;
-        B(slim ? rim : alloy, w+.012, r*bore*1.86, r*(slim ? .05 : .12), 0,0,0,wg).rotation.x=a;
+        B(slim ? rim : rimC, w+.012, r*bore*1.86, r*(slim ? .05 : .12), 0,0,0,wg).rotation.x=a;
       }
       if (!slim) for (const side of [-1,1]) {
         part(wg, new THREE.TorusGeometry(r*bore,r*.052,4,16).rotateY(Math.PI/2), kind === 28 ? col : rim,side*w*.5,0,0);
       }
       part(wg,new THREE.CylinderGeometry(r*.2,r*.2,w+.048,10).rotateZ(Math.PI/2),slim ? metal : col,0,0,0);
-      if (kind === 29 || kind === 27) for (let i=0; i<16; i++) {
-        const a = i*Math.PI/8;
-        B(black,w*1.035,r*.085,r*.18,0,Math.cos(a)*r*.99,Math.sin(a)*r*.99,wg).rotation.x=a;
-      }
-      packChassis(wg, new Set());
+      pack(wg, true);
       wheelParts.set(key, wg);
+      }
     }
-    wg.position.set(x,y,z); wg.rotation.order='YXZ'; rig.add(wg);
+    wg.position.set(x,y,z); wg.rotation.order='YXZ'; if (T && T.l.cb) { wg.rotation.order='YZX'; wg.rotation.z=Math.sign(x)*T.l.cb*.085; } rig.add(wg);
     Object.assign(wg, { r, front, rest:y }); wheels.push(wg);
   };
   const amber = lam(0xffa731), trim = lam(0x313947);
-  const lamp = (x, y, z, s = .16) => B(lampMat, s * 1.5, s, .06, x, y, z);
-  const tail = (x, y, z) => B(tailMat, .2, .12, .05, x, y, z);
+  const M = T && { col, white, metal, dark, black, rubber, wood, glass, seat: seatM, lampMat, tailMat, glow: new THREE.MeshBasicMaterial({ color: NEON[u && u[4]] || 0x5ae8ff }), red: lam(0xd8343a), yellow: lam(0xffd23a), orange: lam(0xff8a2a), pink: lam(0xff9ac0), gold: lam(0xf2c03a), cloth: lam(0x4a4238) };
+  if (T) GAR.mats(kind, T.l, M);
+  const coat = T && (T.l.pt || T.l.st || T.l.fi) ? GAR.coat(kind, T.l, col.color.getHex()) : null;
+  // у машины с тюнингом крашеные детали собираются отдельно и получают картинку кузова, светящиеся — по одной сетке на цвет
+  const pack = (grp, plain) => {
+    if (!T) return packChassis(grp, new Set());
+    if (coat && !plain) { const list = [], off = grp === body ? null : grp.position; for (const m of [...grp.children]) if (m.isMesh && m.material === col) { m.updateMatrix(); const q = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix); if (off) q.translate(off.x, off.y, off.z); GAR.uvs(q, kind); if (off) q.translate(-off.x, -off.y, -off.z); q.setAttribute('color', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * 3).fill(1), 3)); list.push(q); grp.remove(m); } if (list.length) part(grp, mergeGeos(list), coat, 0, 0, 0); }
+    packChassis(grp, new Set([coat]));
+    for (const mt of [M.glow, lampMat, tailMat]) { const L = grp.children.filter(m => m.isMesh && m.material === mt); if (L.length < 2) continue; part(grp, mergeGeos(L.map(m => { m.updateMatrix(); grp.remove(m); return (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix); })), mt, 0, 0, 0); }
+  };
+  const lamp = (x, y, z, s = .16) => { const m = B(lampMat, s * 1.5, s, .06, x, y, z); if (y < 2.5) tg('hl', m); };
+  const tail = (x, y, z) => tg('tl', B(tailMat, .2, .12, .05, x, y, z));
   const o = { g, body, wheels, lampMat, tailMat, veh: true, steer: 0, bubbleY: 2.2, lpF: 3, lpY: .9 };
-  const seat = (y, z) => { B(dark, .6, .1, .5, 0, y, z); B(dark, .6, .5, .1, 0, y + .28, z - .25); };
+  const seat = (y, z) => { B(seatM, .6, .1, .5, 0, y, z); B(seatM, .6, .5, .1, 0, y + .28, z - .25); };
   if (kind === 24) { // тележка
     B(wood, 1.3, .12, 1.7, 0, .62, -.75); for (const x of [-.65, .65]) B(wood2, .08, .35, 1.7, x, .82, -.75); B(wood2, 1.3, .35, .08, 0, .82, -1.6); B(wood2, 1.3, .35, .08, 0, .82, .1);
     for (const x of [-.45, .45]) B(wood2, .08, .08, 1.4, x, .6, .8); B(wood2, 1, .08, .08, 0, .6, 1.48);
@@ -7691,25 +7703,24 @@ function makeVehicle(kind, v) {
     B(col,1.52,.48,2.52,0,.62,0);
     B(col,1.43,.17,.74,0,.91,.89).rotation.x=.12;
     B(col,1.44,.2,.56,0,.91,-.99).rotation.x=-.14;
-    B(white,1.39,.11,1.16,0,1.77,-.08);
-    B(white,1.24,.06,.98,0,1.84,-.08);
+    tg('roof',B(white,1.39,.11,1.16,0,1.77,-.08),B(white,1.24,.06,.98,0,1.84,-.08));
     B(glass,1.29,.8,.034,0,1.33,.565).rotation.x=-.29;
-    B(glass,1.29,.8,.034,0,1.33,-.725).rotation.x=.29;
+    { const q=B(glass,1.29,.8,.034,0,1.33,-.725); q.rotation.x=.29; tg('rear',q); }
     for (const x of [-1,1]) {
       B(col,.078,.86,.08,x*.66,1.32,.56).rotation.x=-.29;
-      B(col,.09,.86,.08,x*.66,1.32,-.72).rotation.x=.29;
+      { const q=B(col,.09,.86,.08,x*.66,1.32,-.72); q.rotation.x=.29; tg('rear',q); }
       B(col,.09,.18,1.6,x*.692,.93,-.04);
       B(metal,.04,.04,.19,x*.75,.95,-.35);
       B(trim,.18,.12,.1,x*.79,1.11,.48);
       B(metal,.14,.08,.02,x*.79,1.11,.425);
-      B(dark,.56,.14,.53,x*.325,.82,-.1);
-      B(dark,.56,.52,.11,x*.325,1.04,-.42).rotation.x=-.12;
+      B(seatM,.56,.14,.53,x*.325,.82,-.1);
+      B(seatM,.56,.52,.11,x*.325,1.04,-.42).rotation.x=-.12;
       for (const z of [-.85,.85]) B(col,.27,.12,.75,x*.765,.769,z);
-      part(body,new THREE.CylinderGeometry(.164,.164,.1,14).rotateX(Math.PI/2),metal,x*.52,.767,1.277);
-      part(body,new THREE.CylinderGeometry(.126,.126,.04,14).rotateX(Math.PI/2),lampMat,x*.52,.767,1.34);
+      tg('hl',part(body,new THREE.CylinderGeometry(.164,.164,.1,14).rotateX(Math.PI/2),metal,x*.52,.767,1.277));
+      tg('hl',part(body,new THREE.CylinderGeometry(.126,.126,.04,14).rotateX(Math.PI/2),lampMat,x*.52,.767,1.34));
       tail(x*.54,.76,-1.28);
       B(amber,.13,.06,.04,x*.52,.87,-1.28);
-      B(metal,1.52,.11,.14,0,.475,x*1.3);
+      tg(x>0?'fb':'rb',B(metal,1.52,.11,.14,0,.475,x*1.3));
       wheel(.34,.22,x*.78,.34,.85,true); wheel(.34,.22,x*.78,.34,-.85,false);
     }
     B(black,.67,.22,.07,0,.7,1.27);
@@ -7719,7 +7730,7 @@ function makeVehicle(kind, v) {
   } else if (kind === 27) { // грузовик
     B(dark, 1.6, .25, 4.6, 0, .58, -.6); B(col, 1.6, .6, .85, 0, .98, 1.45); B(metal, 1.3, .4, .04, 0, .95, 1.88);
     B(col, 1.7, .55, .1, 0, .98, 1.0); B(glass, 1.6, .91, .04, 0, 1.725, 1.0); for (const x of [-.85, .85]) B(col, .1, .55, 1.45, x, .98, .28);
-    for (const x of [-.82, .82]) for (const z of [.98, -.42]) B(col, .08, .95, .08, x, 1.72, z); B(col, 1.83, .14, 1.62, 0, 2.22, .28); B(col, 1.7, 1.53, .1, 0, 1.43, -.45);
+    for (const x of [-.82, .82]) for (const z of [.98, -.42]) tg(z < 0 ? 'rear' : '', B(col, .08, .95, .08, x, 1.72, z)); tg('roof', B(col, 1.83, .14, 1.62, 0, 2.22, .28)); B(col, 1.7, 1.53, .1, 0, 1.43, -.45);
     seat(1.08, -.1); steerW(0, 1.45, .3, .15);
     B(wood, 1.7, .12, 2.5, 0, .97, -1.78); for (const x of [-.85, .85]) B(wood2, .08, .45, 2.5, x, 1.22, -1.78); B(wood2, 1.7, .45, .08, 0, 1.22, -3.0);
     lamp(-.6, 1.02, 1.88); lamp(.6, 1.02, 1.88); tail(-.7, .85, -3.05); tail(.7, .85, -3.05); B(metal, .1, .5, .1, .7, 2.2, -.38);
@@ -7730,7 +7741,7 @@ function makeVehicle(kind, v) {
   } else if (kind === 28) { // болид
     B(col, 1.1, .28, 2.8, 0, .42, 0); B(col, .7, .18, 1.0, 0, .38, 1.7); B(white, .12, .29, 2.82, 0, .425, 0);
     for (const x of [-.55, .55]) B(col, .32, .34, 1.3, x, .5, -.25); B(dark, .7, .25, .9, 0, .62, -.05);
-    B(dark, 1.6, .06, .42, 0, 1.02, -1.45); for (const x of [-.5, .5]) B(dark, .06, .44, .1, x, .8, -1.45); B(dark, 1.6, .05, .32, 0, .2, 2.1);
+    tg('sp', B(dark, 1.6, .06, .42, 0, 1.02, -1.45)); for (const x of [-.5, .5]) tg('sp', B(dark, .06, .44, .1, x, .8, -1.45)); tg('fb', B(dark, 1.6, .05, .32, 0, .2, 2.1));
     B(metal, .2, .2, .35, 0, .55, -1.5);
     o.flame = part(body, new THREE.ConeGeometry(.16, .9, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6ad0ff, transparent: true, opacity: .85 }), 0, .55, -2.05); o.flame.visible = false;
     lamp(-.3, .42, 2.2, .12); lamp(.3, .42, 2.2, .12); tail(0, .7, -1.68);
@@ -7738,7 +7749,7 @@ function makeVehicle(kind, v) {
     o.bubbleY = 1.8; o.lpF = 3.6; o.lpY = .7;
   } else if (kind === 29) { // монстр-трак
     B(dark, 1.4, .3, 2.6, 0, 1.3, 0); B(col, 1.9, .16, 2.9, 0, 1.55, 0); for (const x of [-.92, .92]) B(col, .1, .5, 2.9, x, 1.85, 0);
-    B(col, 1.9, .55, .95, 0, 1.85, 1.0); B(col, 1.9, .5, .6, 0, 1.85, -1.15); for (const x of [-.39,.39]) { B(dark,.64,.1,.5,x,1.66,-.1); B(dark,.64,.48,.12,x,1.92,-.38); }
+    B(col, 1.9, .55, .95, 0, 1.85, 1.0); B(col, 1.9, .5, .6, 0, 1.85, -1.15); for (const x of [-.39,.39]) { B(seatM,.64,.1,.5,x,1.66,-.1); B(seatM,.64,.48,.12,x,1.92,-.38); }
     for (const x of [-.75, .75]) B(dark, .08, .95, .08, x, 2.3, -.5); B(dark, 1.58, .08, .08, 0, 2.76, -.5);
     for (const x of [-.95, .95]) for (const z of [-1.1, 1.1]) B(metal, .12, .6, .12, x, 1.15, z);
     lamp(-.6, 1.95, 1.48); lamp(.6, 1.95, 1.48); lamp(-.35, 2.84, -.48, .12); lamp(0, 2.84, -.48, .12); lamp(.35, 2.84, -.48, .12); tail(-.7, 1.85, -1.46); tail(.7, 1.85, -1.46);
@@ -7758,8 +7769,8 @@ function makeVehicle(kind, v) {
     B(disco[2], 1.4, .02, 2.4, 0, .12, 0);
     // Два ряда сидений перед акустической перегородкой.
     for (const x of [-.35, .35]) for (const z of [.21, -.56]) {
-      B(dark, .61, .1, .49, x, .62, z);
-      B(dark, .60, .51, .1, x, .90, z - .25).rotation.x = -.09;
+      B(seatM, .61, .1, .49, x, .62, z);
+      B(seatM, .60, .51, .1, x, .90, z - .25).rotation.x = -.09;
       B(col, .46, .06, .105, x, 1.06, z - .267);
     }
     steerW(.35, 1.02, .5, .14);
@@ -7771,7 +7782,7 @@ function makeVehicle(kind, v) {
     const paint = lam(0x211c33), cone = lam(0x464057), silver = lam(0xc0cfdd);
     B(paint, 1.54, .22, .52, 0, .45, -1.54);
     B(col, 1.56, .09, .78, 0, 1.36, -1.28);
-    B(col, 1.61, .095, .18, 0, .43, -1.76);
+    tg('rb', B(col, 1.61, .095, .18, 0, .43, -1.76));
     B(black, 1.40, .79, .58, 0, .94, -1.21);
     B(paint, 1.39, .74, .055, 0, .94, -1.518);
     B(col, 1.39, .79, .071, 0, -.401, 0, hatch);
@@ -7782,7 +7793,7 @@ function makeVehicle(kind, v) {
     B(silver, .31, .035, .039, 0, -.50, -.068, hatch);
     B(disco[2], 1.14, .025, .02, 0, -.65, .063, hatch);
     for (const x of [-.49,.49]) B(metal, .145, .063, .095, x, 0, 0, hatch);
-    packChassis(hatch, new Set());
+    pack(hatch);
     const cabinet = o.cabinet = new THREE.Group(); body.add(cabinet);
     const circles = [], accents = [];
     function speaker(x, y, r) {
@@ -7797,7 +7808,7 @@ function makeVehicle(kind, v) {
     for (const sign of [-1,1]) {
       B(col, .101, .8, .40, sign*.752, .94, -1.5);
       B(black, .118, .44, .07, sign*.753, .85, -1.72);
-      B(tailMat, .079, .32, .073, sign*.753, .88, -1.733);
+      tg('tl', B(tailMat, .079, .32, .073, sign*.753, .88, -1.733));
       B(white, .079, .05, .073, sign*.753, .69, -1.733);
       B(disco[1], .112, .06, .39, sign*.752, .86, -1.50);
       B(disco[0], .112, .06, .39, sign*.752, .62, -1.50);
@@ -7806,7 +7817,7 @@ function makeVehicle(kind, v) {
       for (const y of [.625,1.255]) B(metal, .034, .034, .025, sign*.64, y, -1.559, cabinet);
       for (let i=0; i<5; i++) accents.push(new THREE.BoxGeometry(.061, .031, .025).translate(sign*.047, .715+i*.058, -1.567));
     }
-    packChassis(cabinet, new Set());
+    pack(cabinet);
     part(cabinet, mergeGeos(circles.map(g=>g.toNonIndexed())), disco[0], 0,0,0);
     part(cabinet, mergeGeos(accents.map(g=>g.toNonIndexed())), disco[2], 0,0,0);
     lamp(-.5, .68, 1.34); lamp(.5, .68, 1.34);
@@ -7818,27 +7829,26 @@ function makeVehicle(kind, v) {
       if (sign===1) {
       B(dark,1.08,.32,.06,0,.98,1.91);
       for (let j=0;j<4;j++) B(metal,1,.028,.03,0,.87+.07*j,1.95);
-      B(metal,1.83,.16,.23,0,.61,1.83);
+      tg('fb',B(metal,1.83,.16,.23,0,.61,1.83));
       }
       B(black,.22,.33,.13,sign*1.02,1.72,.92);
       B(metal,.24,.055,.06,sign*.91,1.68,.92);
-      B(amber,.19,.075,.08,sign*.65,2.24,1.024);
+      tg('roof',B(amber,.19,.075,.08,sign*.65,2.24,1.024));
       B(col,.36,.15,1.1,sign*.84,1.06,1.35);
       B(trim,.34,.12,2.04,sign*.85,1.04,-1.9);
       B(metal,.33,.1,.84,sign*.85,.51,.28);
       for (const z of [-.61,-1.78,-2.93]) B(metal,.06,.5,.085,sign*.904,1.22,z);
       B(wood,.045,.06,2.5,sign*.89,1.3,-1.78);
     } else if (kind === 28) {
-      B(col,.085,.26,.56,sign*.79,1,-1.45);
-      B(white,.07,.07,.51,sign*.807,1.04,-1.45);
-      B(col,.08,.2,.4,sign*.806,.25,2.1);
+      tg('sp',B(col,.085,.26,.56,sign*.79,1,-1.45),B(white,.07,.07,.51,sign*.807,1.04,-1.45));
+      tg('fb',B(col,.08,.2,.4,sign*.806,.25,2.1));
       B(black,.24,.16,.055,sign*.55,.51,.42);
       B(metal,.82,.055,.08,sign*.44,.41,1.09);
       B(col,.17,.1,.11,sign*.56,.82,.31);
       B(white,.05,.05,1.24,sign*.718,.56,-.25);
     } else if (kind === 29) {
       if (sign===1) {
-      B(trim,1.55,.19,.21,0,1.5,1.51);
+      tg('fb',B(trim,1.55,.19,.21,0,1.5,1.51));
       B(black,.82,.32,.1,0,1.89,1.47);
       for (const x of [-.29,-.145,0,.145,.29]) B(metal,.055,.26,.045,x,1.89,1.53);
       }
@@ -7853,7 +7863,7 @@ function makeVehicle(kind, v) {
     } else if (kind === 30 || kind === 31) {
       B(trim,.055,.42,.06,sign*.694,1.12,.62).rotation.x=-.29;
       B(metal,.1,.08,.34,sign*.835,.99,.1);
-      B(trim,.29,.12,.17,sign*.46,.46,kind===30?1.77:1.35);
+      tg('fb',B(trim,.29,.12,.17,sign*.46,.46,kind===30?1.77:1.35));
       if (kind === 30) {
         B(dark,.14,.18,2.72,sign*.806,.67,0);
         B(amber,.086,.055,.55,sign*.43,.919,1.5);
@@ -7868,7 +7878,11 @@ function makeVehicle(kind, v) {
   }
   if (kind === 30 || kind === 31) B(glass,1.35,.4,.04,0,1.119,.62).rotation.x=-.29;
   if (kind === 28) B(glass,.65,.16,.05,0,.79,.41).rotation.x=-.43;
-  packChassis(body, new Set());
+  if (T) {
+    const hide = t => { for (const m of [...body.children]) if (m.userData.tag === t) body.remove(m); }; o.wheels = wheels;
+    if (T.l.rf === 1 || T.l.rf === 4) hide('rear'); GAR.dress(o, kind, T.l, T.s, M, hide);
+  }
+  pack(body); if (coat) o.coat = coat;
   if (o.cargoG) packChassis(o.cargoG, new Set());
   if (kind === 28) steerW(0, .86, .24, .13); if (kind === 29) steerW(.39, 2.02, .24, .15); if (kind === 30) steerW(0, .98, .28, .15);
   o.rig=rig; o.contacts=wheels.slice();
@@ -7877,6 +7891,7 @@ function makeVehicle(kind, v) {
   // где у машины фары: середина между ними, чуть перед стеклом
   o.beam = { 25: [0, .95, .62], 26: [0, .767, 1.38], 27: [0, 1.02, 1.93], 28: [0, .42, 2.25], 29: [0, 1.95, 1.53], 30: [0, .78, 1.78], 31: [0, .68, 1.39] }[kind];
   if (o.beam) [, o.lpY, o.lpF] = o.beam;
+  if (T) { GAR.bend(o, kind, T.l); if (o.bendF && o.beam) { const q = o.bendF(new THREE.Vector3(...o.beam)); o.beam = [q.x, q.y, q.z]; [, o.lpY, o.lpF] = o.beam; } }
   if (kind === 24) { o.lpX = .62; o.lpY = 1.62; o.lpF = .22; } // фонарь на шесте
   if (kind === 31) { o.lpY = 2.75; o.lpF = -1.08; } // цветной свет идёт от шара, белый — от фар
   return o;
@@ -7995,11 +8010,11 @@ function animVeh(o, dt, now) {
     const spring=(key,x,to,st,da)=>{ o[key]=(o[key]||0)+((to-x)*st-(o[key]||0)*da)*h; return x+o[key]*h; };
     o.body.rotation.x=clamp(spring('pitchV',o.body.rotation.x,-o.accS*(driving?.0055:.003)*soft,150,15),-.2,.2);
     o.body.rotation.z=clamp(spring('rollV',o.body.rotation.z,clamp(o.steer*sp*(o.kind===25?-.058:.013*soft),-.26,.26),150,16),-.3,.3);
-    o.body.position.y=clamp(spring('bobV',o.body.position.y,0,170,14),-.16*soft,.12);
+    o.body.position.y=clamp(spring('bobV',o.body.position.y,o.lift||0,170,14),-.16*soft+(o.lift||0),.12+(o.lift||0));
   }
   if (o.prop) o.prop.rotation.z+=Math.min(sp,15)*dt*3;
   const braking=driving ? me.carBrake : v*accel < -40;
-  o.lampMat.color.setHex(lit?0xfff6c0:0xc2b994);
+  o.lampMat.color.setHex(lit?o.lc||0xfff6c0:0xc2b994);
   o.tailMat.color.setHex(braking?0xff4834:lit?0xd9231b:0x831616);
   animTune(o, dt);
   if (o.flame) { o.flame.visible = !!(o.st & 4); if (o.flame.visible) o.flame.scale.set(1, 1, .7 + Math.random() * .7); }
@@ -8186,11 +8201,11 @@ function driveCar(car, ix, iy, dt, now) {
   const rate=car.kind===25?2.7:car.kind===27?1.36:car.kind===28?2.35:car.kind===24?1.6:car.kind===35?1.9:car.kind===36?1.05:car.kind===41?1.35:2.04;
   const turn=-me.carSteer*rate*dt*clamp(v/4,-1,1)/(1+Math.max(0,speed-9)*.033)*(boat?1:wet? .76:me.carFly? .25:drift?1.45:1);
   const h=wrap(me.g.rotation.y+turn);
-  const grip=(boat?3.2:wet?5:road?17:car.kind===28?6:10)*(tyre===2?1.4:tyre===1&&!road?1.35:1)*(1+.18*(tu?tu[3]:0))*(drift? .16:me.carFly?0:Math.abs(me.carSlip||0)>.26? .45:1);
+  const grip=(boat?3.2:wet?5:road?17:car.kind===28?6:10)*(tyre===2?1.4:tyre===1&&!road?1.35:1)*(1+.18*(tu?GARAGE_D.GRIP[tu[3]]||0:0))*(drift? .16:me.carFly?0:Math.abs(me.carSlip||0)>.26? .45:1);
   const slipMax=drift||slipping?.86:.25;
   me.carSlip=clamp(((me.carSlip||0)-turn)*Math.exp(-dt*grip),-slipMax,slipMax);
   if (Math.abs(me.carSlip)>.26 && !me.carFly) v=approach(v,0,Math.abs(me.carSlip)*(onGas?3.4:7)*dt); // боком едет — теряет ход
-  if (!me.carFly && !wet && !boat && speed>5 && (Math.abs(me.carSlip)>.22 || me.carBrake) && Math.random()<dt*22) { const sd=Math.random()<.5?-1:1; burst(p.x-Math.sin(me.g.rotation.y)*1.2+Math.cos(me.g.rotation.y)*sd*.8, foot+.15, p.z-Math.cos(me.g.rotation.y)*1.2-Math.sin(me.g.rotation.y)*sd*.8, { kind:'g', ch:'☁', colors: road?['#d8d8dc','#b8b8c0']:['#cdbfa6','#a89a80'], n:1, sp:.7, up:.6, g:-.2, life:.8, size:.55 }); }
+  if (!me.carFly && !wet && !boat && speed>5 && (Math.abs(me.carSlip)>.22 || me.carBrake) && Math.random()<dt*22) { const sd=Math.random()<.5?-1:1; burst(p.x-Math.sin(me.g.rotation.y)*1.2+Math.cos(me.g.rotation.y)*sd*.8, foot+.15, p.z-Math.cos(me.g.rotation.y)*1.2-Math.sin(me.g.rotation.y)*sd*.8, { kind:'g', ch:'☁', colors: car.look?.sm?GAR.smoke(car.look.sm):road?['#d8d8dc','#b8b8c0']:['#cdbfa6','#a89a80'], n:1, sp:.7, up:.6, g:-.2, life:.8, size:.55 }); }
   driftStep(p,foot,speed,wet||boat||me.carFly,dt,now);
   if (speed<.1) me.carSlip=0;
   me.g.rotation.y=h; me.carV=v;
@@ -8424,6 +8439,7 @@ function getCarBus(o) {
   }
   return bus;
 }
+function hornSnd(i, k, s) { if (i === 4 || !i && k === 31) playTune(s ?? (Date.now() & 65535), .32); else if (i === 3) sfx('quack'); else sfx(['', 'hornT', 'bell', '', '', 'crow', 'siren'][i] || (k === 27 ? 'hornT' : 'horn')); }
 function carHorn(m) {
   const o = mobs.get(m.id), c = SND.ctx;
   if (!me || !o?.veh || !c || !SND.vol || document.hidden) return;
@@ -8433,7 +8449,7 @@ function carHorn(m) {
   const prev = SND.spat;
   SND.spat = bus.input;
   try {
-    if (o.kind === 31) playTune(m.s ?? 1, .32);
+    if (o.look?.hn) hornSnd(o.look.hn, o.kind, m.s); else if (o.kind === 31) playTune(m.s ?? 1, .32);
     else sfx(o.kind === 25 ? 'bell' : o.kind === 27 ? 'hornT' : o.kind === 24 ? 'creak' : 'horn');
   } finally { SND.spat = prev; }
 }
@@ -8742,6 +8758,7 @@ function xTreeMesh() {
 }
 function xMsg(m) {
   if (m.k === 'init') { NYS.on = !!m.ny; NYS.tree = m.tree; NYS.gift = !!m.gift; NYS.end = Date.now() + m.left; xTreeMesh(); if (NYS.on && NYS.gift) setTimeout(() => toast('🎄 Под ёлкой на площади тебя ждёт подарок дня!'), 4000); }
+  if (m.k === 'vlook') { LOOKS.set(m.m, m.l); for (const o of mobs.values()) if (o.vi?.u?.[6] === m.m) o.tuKey = '?'; return; }
   if (m.k === 'nyg') { NYS.gift = false; sfx('pop'); }
   if (m.k === 'day') { xDay = m; xLeft = Date.now() + m.left; if (!$('xModal').hidden && (xTab === 'day' || xTab === 'ach')) drawJournal(); }
   if (m.k === 'task') { const t = X_TASKS[m.a]; banner('Задание выполнено', tr(t[1]) + ' · +' + m.g + ' ✦'); sfx('pop'); }
@@ -8857,7 +8874,7 @@ function xLights(src, p) {
 }
 
 // ================= тюнинг машин =================
-const NEON = [0, 0xff3a4a, 0xffb02a, 0x3aff6a, 0x2ad4ff, 0x4a6aff, 0xb04aff, 0xff5ad0], TYRES = ['Обычные шины', 'Вездеходные шины', 'Гоночные шины'], SPOIL = ['Без спойлера', 'Малый спойлер', 'Гоночное антикрыло'];
+const NEON = [0, 0xff3a4a, 0xffb02a, 0x3aff6a, 0x2ad4ff, 0x4a6aff, 0xb04aff, 0xff5ad0], TYRES = ['Обычные шины', 'Вездеходные шины', 'Гоночные шины'];
 let neonTex = null, tuneId = 0;
 const tuKey = u => u ? u.join('|') : '';
 // высота кузова в точке: луч сверху вниз по деталям машины (в её собственных осях)
@@ -8867,28 +8884,36 @@ function bodyHit(o, from, dirv) {
 }
 // место номера: [высота сзади, z сзади, высота спереди, z спереди, ширина спереди]
 const PLATE = { 26: [.65, -1.3, .475, 1.37], 27: [1.2, -3.04, .61, 1.95], 28: [.87, -1.51, .3, 2.2, .4], 29: [1.85, -1.45, 1.5, 1.62], 30: [.78, -1.45, .62, 2], 31: [.45, -1.85, .72, 1.33] };
+// Модель собирается заново, когда меняется набор деталей. Сам набор приходит отдельно от движения машин: по метке u[6]
+const LOOKS = new Map(), lookAsk = new Map();
+function lookOf(o) { const m = o.vi?.u?.[6]; if (!m) return null; const l = LOOKS.get(m); if (!l && !(lookAsk.get(m) > performance.now())) { lookAsk.set(m, performance.now() + 3000); xnet('vlook', { id: o.id }); } return l || null; }
+function reTune(o, u) {
+  if (!VEH[o.kind]?.tune || o.preview) return; const l = lookOf(o); if (u[6] && !l) { o.tuKey = '?'; return; } const key = (u[6] || 0) + '/' + u[3] + '/' + u[2] + '/' + (l && l.sk === 4 || l && l.ws === 8 ? u[4] : 0); if (key === (o.lookK || '0/0/0/0')) return; o.lookK = key;
+  const n = makeVehicle(o.kind, o.v, l, u), old = o.rig; n.rig.position.copy(old.position); n.rig.rotation.copy(old.rotation); n.body.position.y = o.body.position.y; n.body.rotation.copy(o.body.rotation); freeVeh(o); o.g.remove(old); n.rig.traverse(m => { if (m.isMesh) m.receiveShadow = true; }); o.g.add(n.rig);
+  for (const k of ['coat', 'lc', 'lift', 'pipes', 'top', 'roofY', 'siren', 'plate', 'bendF', 'look']) delete o[k]; for (const k in n) if (!['g', 'lp', 'steer', 'veh'].includes(k)) o[k] = n[k]; o.tuneG = o.crG = null; o.crK = undefined; o.dent = 0; o.sampleX = null; o.sampleNext = 0;
+}
+function freeVeh(o) { const R = new Set(); o.rig.traverse(m => { if (m.isMesh) { R.add(m.geometry); R.add(m.material); } }); if (o.coat) o.coat.map.dispose(); for (const r of R) r.dispose(); }
 function applyTune(o) {
   const u = o.vi?.u || [100, 0, 0, 0, 0, '']; if (o.tuHp > u[0] + 2 && performance.now() - (o.sparkT || 0) > 900) sparks(o, 16); o.tuHp = u[0]; o.tuKey = tuKey(o.vi?.u);
+  reTune(o, u);
   if (o.tuneG) { o.tuneG.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.map && m.material.map !== neonTex && m.material.map.dispose(); m.material.dispose(); } }); o.tuneG.parent.remove(o.tuneG); o.tuneG = null; }
   // вмятины: точки кузова сдвигаются тем сильнее, чем меньше прочность
   const lv = Math.min(4, Math.floor((100 - u[0]) / 20));
   if (lv !== (o.dent | 0)) { o.dent = lv; o.body.traverse(m => { if (!m.isMesh || !m.geometry?.attributes.position || m === o.ball) return; const g = m.geometry, P = g.attributes.position, b = g.userData.base || (g.userData.base = P.array.slice());
-    for (let i = 0; i < P.count; i++) { const x = b[i * 3], y = b[i * 3 + 1], z = b[i * 3 + 2], n = q => { const s = Math.sin(Math.round(x * 5) * 12.9 + Math.round(y * 5) * 78.2 + Math.round(z * 5) * 37.7 + q) * 43758.5; return s - Math.floor(s) - .5; }, k = lv * .034, nose = clamp((z - .7) / 1.3, 0, 1) * lv * .055; P.setXYZ(i, x + n(1) * k, y + n(2) * k * .8 + nose * .25, z + n(3) * k - nose * (1 + n(4))); }
+    for (let i = 0; i < P.count; i++) { const x = b[i * 3], y = b[i * 3 + 1], z = b[i * 3 + 2], n = q => { const s = Math.sin(Math.round(x * 5) * 12.9 + Math.round(y * 5) * 78.2 + Math.round(z * 5) * 37.7 + q) * 43758.5; return s - Math.floor(s) - .5; }, k = lv * .034 * (o.roofY && y > o.roofY ? .3 : 1), nose = clamp((z - .7) / 1.3, 0, 1) * lv * .055; P.setXYZ(i, x + n(1) * k, y + n(2) * k * .8 + nose * .25, z + n(3) * k - nose * (1 + n(4))); }
     P.needsUpdate = true; if (g.attributes.normal && !g.index) g.computeVertexNormals(); }); }
-  if (!(u[3] || u[4] || u[5])) return;
+  if (!(u[4] || u[5])) return;
   const G = o.tuneG = new THREE.Group(); G.visible = false; o.g.updateMatrixWorld(true);
   // у монстр-трака кузов высоко над землёй: на обычной высоте луч проходит под ним
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z), hi = o.kind === 29;
   const probe = (x, y, s) => bodyHit(o, V3(x, y, s * 6), V3(0, 0, -s));
   const rear = probe(0, hi ? 1.85 : .72, -1) || V3(0, .7, -1.8), front = probe(0, hi ? 1.85 : .62, 1) || V3(0, .6, 1.8), side = bodyHit(o, V3(4, hi ? 1.55 : .62, -.2), V3(-1, 0, 0)), hw = side ? Math.min(1.2, side.x) : .8;
-  if (u[3]) { const z = rear.z + .22, top = bodyHit(o, V3(o.disco ? .45 : 0, 5, z), V3(0, -1, 0)) || V3(0, 1, z), big = u[3] === 2, h = big ? .46 : .2, c = lam(big ? 0x16181e : 0xd8343a), w = hw * (big ? 2.05 : 1.7);
-    part(G, new THREE.BoxGeometry(w, .06, big ? .42 : .3), c, 0, top.y + h, z).rotation.x = -.14; for (const s of [-1, 1]) { part(G, new THREE.BoxGeometry(.06, h, .16), lam(0x3a3e48), s * w * .32, top.y + h / 2, z); if (big) part(G, new THREE.BoxGeometry(.05, .3, .5), lam(0xd8343a), s * w / 2, top.y + h, z); } }
   if (u[4]) { const col = NEON[u[4]], L = front.z - rear.z, zc = (front.z + rear.z) / 2;
     if (!neonTex) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 10, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(.55, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); neonTex = new THREE.CanvasTexture(c); }
-    const gl = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 + 1.7, L + 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: neonTex, color: col, transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false })); gl.position.set(0, .07, zc); G.add(gl);
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 + 1.7, L + 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: neonTex, color: col, transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false })); gl.position.set(0, .07 - (o.lift || 0), zc); G.add(gl);
     const m = new THREE.MeshBasicMaterial({ color: col }); for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, L * .62), m); b.position.set(s * (hi ? hw - .08 : hw + .02), hi ? 1.44 : .34, zc); G.add(b); } }
   if (u[5]) { const c = document.createElement('canvas'); c.width = 256; c.height = 72; const g = c.getContext('2d'); g.fillStyle = '#f6f6f0'; g.fillRect(0, 0, 256, 72); g.strokeStyle = '#1a1a22'; g.lineWidth = 6; g.strokeRect(4, 4, 248, 64); g.fillStyle = '#1a1a22'; g.font = '700 46px system-ui,"Segoe UI",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(u[5], 128, 39, 232);
-    const t = new THREE.CanvasTexture(c), m = new THREE.MeshLambertMaterial({ map: t }); const [ry, rz, fy, fz, fw = .66] = PLATE[o.kind] || [rear.y, rear.z, front.y, front.z];
+    const t = new THREE.CanvasTexture(c), m = new THREE.MeshLambertMaterial({ map: t }); let [ry, rz, fy, fz, fw = .66] = PLATE[o.kind] || [rear.y, rear.z, front.y, front.z]; if (o.plate) { rz += o.plate[0]; fz += o.plate[1]; } if (o.bendF) { const p = o.bendF(V3(0, ry, rz)), q = o.bendF(V3(0, fy, fz)); ry = p.y; rz = p.z; fy = q.y; fz = q.z; }
     for (const [y, z0, s, w] of [[ry, rz, -1, .66], [fy, fz, 1, fw]]) {
       const h = w * .288; let z = z0; // помятый кузов выпирает: берём самую дальнюю точку под номером
       if (!(o.kind === 28 && s < 0)) for (const x of [-.48, -.31, -.15, 0, .15, .31, .48]) for (const v of [-.45, -.15, .15, .45]) { const q = probe(x * w, y + v * h, s); if (q && Math.abs(q.z - z0) < .2) z = s * Math.max(s * z, s * q.z); }
@@ -8897,7 +8922,8 @@ function applyTune(o) {
 }
 function animTune(o, dt) {
   HAUL.look(o);
-  if (tuKey(o.vi?.u) !== (o.tuKey || '')) { applyTune(o); if (tuneId === o.id && xTab === 'tune' && !$('xModal').hidden) drawJournal(); }
+  if (o.look || o.coat) GAR.frame3(o, dt, performance.now(), nt); if (o.pipes && o.rider && !(o.vi && o.vi.f === 0) && (o.puff = (o.puff || 0) - dt) <= 0) { o.puff = .16; const a = clamp(Math.abs(o.prevV || 0) / 9, 0, 1); if (Math.random() < .25 + a * .5 && camera.position.distanceToSquared(o.g.position) < 1500) for (const q of o.pipes) { tireOffset.set(...q).applyMatrix4(o.body.matrixWorld); burst(tireOffset.x, tireOffset.y, tireOffset.z, { kind: 'g', ch: '☁', colors: ['#9a9aa2', '#c4c4cc'], n: 1, sp: .25, up: .5, g: -.5, life: .7, size: .24 }); } }
+  if (tuKey(o.vi?.u) !== (o.tuKey || '')) { applyTune(o); GAR.sync(o); if (tuneId === o.id && xTab === 'tune' && !$('xModal').hidden) drawJournal(); }
   const hp = o.vi?.u ? o.vi.u[0] : 100; if (hp >= 35) return; o.smoke = (o.smoke || 0) - dt; if (o.smoke > 0) return; o.smoke = hp <= 0 ? .16 : .34;
   const p = o.g.position, r = o.g.rotation.y, f = o.kind === 28 ? -1.2 : 1.1; if (me && Math.hypot(p.x - me.g.position.x, p.z - me.g.position.z) < 60) burst(p.x + Math.sin(r) * f, p.y + 1.1, p.z + Math.cos(r) * f, { kind: 'g', ch: '☁', colors: hp <= 0 ? ['#2a2a2e', '#4a4a50'] : ['#7a7a80', '#a0a0a8'], n: 1, sp: .4, up: 1.6, g: -1, life: 1.3, size: .7 });
 }
@@ -8905,21 +8931,19 @@ const myTu = () => { const o = me && mobs.get(me.riding); return o?.vi?.u || [10
 function openArmor(t = 'me') { if (!me) return; $('pocketModal').hidden = $('shopModal').hidden = true; xTab = 'arm'; ARM.tab = t; openX(); }
 function openForge() { xTab = 'forge'; LAND.tab = 'melt'; openX(); }
 function openTune(o) { tuneId = o.id; xTab = 'tune'; openX(); }
-const partCost = c => costStr(Object.fromEntries(Object.entries(c).filter(([, n]) => n > 0)));
+const nearBench = o => { const V = VEH[o.kind]; return [...blockData.values()].some(b => b.k === 44 && Math.hypot((b.x + .5) * BS - o.g.position.x, (b.z + .5) * BS - o.g.position.z) < (V.boat ? 34 : V.air ? 15 : 7)); };
 function drawTune(box) {
   const o = mobs.get(tuneId), V = o && VEH[o.kind]; if (!V) { box.append(E('p', 'xhint', 'Машина уехала')); return; }
-  const vi = o.vi || {}, u = vi.u || [100, 0, 0, 0, 0, ''], mine = !!vi.o && vi.o === me.name, t = { e: u[1], t: u[2], s: u[3], n: u[4] }, base = IslandWorld.tuneCost(t), go = (w, v) => { xnet('tune', { id: o.id, w, v }); };
-  const diff = q => { const d = { ...IslandWorld.tuneCost({ ...t, ...q }) }; for (const [k, n] of Object.entries(base)) d[k] = (d[k] || 0) - n; return partCost(d); };
-  const near = [...blockData.values()].some(b => b.k === 44 && Math.hypot((b.x + .5) * BS - o.g.position.x, (b.z + .5) * BS - o.g.position.z) < (V.boat ? 34 : V.air ? 15 : 7));
+  const vi = o.vi || {}, u = vi.u || [100, 0, 0, 0, 0, ''], mine = !!vi.o && vi.o === me.name, go = (w, v) => { xnet('tune', { id: o.id, w, v }); };
+  const near = nearBench(o);
   if (!near) box.append(E('p', 'xhint', 'Подгони машину к верстаку: там полный ремонт и тюнинг. Подлатать можно и на месте'));
   const hp = xBar(['🔧', 'Прочность'], u[0], 100, '', u[0] >= 100); if (u[0] < 100) hp.append(near ? E('button', 'primary', tr('Починить') + ' — ' + costStr({ iron: Math.ceil((100 - u[0]) / 20) }), () => go('fix')) : u[0] < 50 ? E('button', 'primary', tr('Подлатать') + ' — ' + costStr({ iron: 2 }), () => go('patch')) : ''); box.append(hp);
   if (!V.tune) return; if (!mine) { box.append(E('p', 'xhint', 'Тюнинг делает только хозяин машины')); return; }
-  box.append(xRow('🏎', tr('Мотор') + ' +' + u[1] * 10 + '%', tr(u[1] < 3 ? 'Быстрее разгон и выше скорость' : 'Мощнее уже некуда'), u[1] < 3 ? E('button', 'primary', '+10% — ' + diff({ e: u[1] + 1 }), () => go('e', u[1] + 1)) : null));
-  const choice = (ic, w, names, notes, cur) => { box.append(xRow(ic, names[cur], tr(notes[cur]))); const r = E('div', 'xcol'); names.forEach((n, i) => { if (i === cur) return; const c = diff({ [w]: i }); r.append(E('button', 'ghost xw', tr(n) + (c ? ' — ' + c : ''), () => go(w, i))); }); box.append(r); };
-  choice('🛞', 't', TYRES, ['Ровный ход по любой земле', 'Не вязнут на траве и песке', 'Цепкие: быстрее на дороге и лучше держат поворот'], u[2]); choice('🪽', 's', SPOIL, ['Можно поставить для красоты и устойчивости', 'Чуть устойчивее на скорости', 'Крепко держит машину в поворотах'], u[3]);
-  box.append(xRow('💡', 'Неон под днищем', u[4] ? '' : costStr(IslandWorld.TUNE.n))); const cs = E('div', 'xcol'); NEON.forEach((c, i) => { const b = E('button', '', i ? '' : '×', () => go('n', i)); if (i) b.style.background = '#' + c.toString(16).padStart(6, '0'); b.setAttribute('aria-label', i ? tr('Цвет') + ' ' + i : tr('Снять неон')); b.setAttribute('aria-pressed', i === u[4]); cs.append(b); }); box.append(cs);
-  const f = E('div', 'xform'), pl = xInput('xPlate', 'Номер, до 8 знаков', 8, 0, u[5]); f.append(pl, E('button', 'primary', 'Повесить номер', () => go('pl', pl.value))); box.append(f);
+  box.append(E('button', 'primary', 'Открыть гараж', () => GAR.open(o)));
 }
+const GAR = Garage({ THREE, tr, E, part, renderer, mobs, VEH, TUNE: IslandWorld.TUNE, tuneCost: IslandWorld.tuneCost, NEON, TYRES, small: smallGPU, toast, xnet, lookOf, cost: c => costStr(c), vcol: v => VCOL[v & 7], me: () => me, root: () => $('studio'),
+  have: k => k === 'gems' ? me.gems | 0 : inv[k] | 0, bench: nearBench, horn: (i, k) => hornSnd(i, k), close: () => { for (const m of document.querySelectorAll('.modal')) if (m.id !== 'join') m.hidden = true; closeMenu(); }, dispose: o => { if (o.tuneG) o.tuneG.traverse(m => { if (m.isMesh) { m.geometry.dispose(); if (m.material.map && m.material.map !== neonTex) m.material.map.dispose(); m.material.dispose(); } }); freeVeh(o); },
+  make: (kind, v, l, u) => { const o = makeVehicle(kind, v, l, u); Object.assign(o, { kind, v, preview: true, vi: { u }, g: o.g }); applyTune(o); return o; } });
 
 // ================= электричество =================
 const EL_NOTES = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24], NOTE_N = window.LANG === 'en' ? ['C', 'D', 'E', 'F', 'G', 'A', 'B'] : ['До', 'Ре', 'Ми', 'Фа', 'Соль', 'Ля', 'Си'], elSet = new Set(), elT = new Map(); let elBox = null, elGlow = null, elDirty = false, elAnim = false;
@@ -10642,7 +10666,7 @@ function frame(now) {
   fStep(dt, now); EPIC.step(rdt, now); stepStory(dt, now); stepGames(dt, now); stepFoes(dt, now); stepTown(dt, now);
   if (me) updateBeams(me.g.position, nt, dt); // после движения машин: луч не отстаёт на скорости
   warmUp();
-  if (Studio.on) Studio.frame(dt, now); else if ($('mapModal').hidden) drawFrame(); // карта закрывает весь экран — мир под ней не рисуем
+  if (Studio.on) Studio.frame(dt, now); else if (GAR.on) GAR.frame(dt, now); else if ($('mapModal').hidden) drawFrame(); // карта закрывает весь экран — мир под ней не рисуем
 }
 // Пока человек в меню, по две за кадр собираем программы видеокарты для всего, что встретится в мире: на входе нет рывка.
 let warmQ = null, warmOn = [];

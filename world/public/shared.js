@@ -3,6 +3,7 @@
 (function (root) {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const LD = typeof module !== 'undefined' && module.exports ? require('./lands.js') : root.LANDS_D; // ресурсы краёв
+  const GD = typeof module !== 'undefined' && module.exports ? require('./garage.js') : root.GARAGE_D; // детали тюнинга
   const sm = t => t * t * (3 - 2 * t);
 
   function rng(a) {
@@ -101,8 +102,8 @@
   });
   for (const k of [26, 27, 28, 29, 30, 31]) VEH[k].tune = 1;
   // тюнинг: цена полного набора деталей машины t = { e мотор, t шины, s спойлер, n неон }
-  const TUNE = { e: [{}, { iron: 4, copper: 3 }, { iron: 10, copper: 7, coal: 6 }, { iron: 16, copper: 10, coal: 12, gold: 6 }], t: [{}, { rubber: 6, iron: 2 }, { rubber: 6, copper: 4 }], s: [{}, { iron: 3 }, { iron: 3, gold: 3 }], n: { copper: 3, sand: 3 } };
-  const tuneCost = t => { const c = {}; for (const p of [TUNE.e[t.e | 0], TUNE.t[t.t | 0], TUNE.s[t.s | 0], t.n ? TUNE.n : {}]) for (const [k, n] of Object.entries(p)) c[k] = (c[k] || 0) + n; return c; };
+  const TUNE = { e: [{}, { iron: 4, copper: 3 }, { iron: 10, copper: 7, coal: 6 }, { iron: 16, copper: 10, coal: 12, gold: 6 }], t: [{}, { rubber: 6, iron: 2 }, { rubber: 6, copper: 4 }], s: [{}, { iron: 3 }, { iron: 3, gold: 3 }, { iron: 3 }, { iron: 5, gold: 2 }, { iron: 4, gold: 4 }, { iron: 3, copper: 1 }], n: { copper: 3, sand: 3 } };
+  const tuneCost = t => { const c = {}; for (const p of [TUNE.e[t.e | 0], TUNE.t[t.t | 0], TUNE.s[t.s | 0], t.n ? TUNE.n : {}, t.k ? GD.cost(t.k) : {}]) for (const [k, n] of Object.entries(p)) c[k] = (c[k] || 0) + n; return c; };
   const PARTS = { wheel: { n: 'Колесо', cost: { rubber: 2, iron: 1 } }, engine: { n: 'Мотор', cost: { iron: 3, copper: 2, coal: 2 } }, fuel: { n: 'Канистра бензина', cost: { oil: 2 } } };
   function mobHits(x, y, z, body, o) {
     if (o.top <= y + (FLAT.has(o.k) ? .22 : .012) || o.bot >= y + body.h) return false;
@@ -894,6 +895,6 @@
     chest: [5, 50, 300], spot: [1, 8, 30], haul: [5, 50, 300], ngift: [10, 100, 500], brew: [3, 30, 150], isle: [1, 10, 50], tmap: [1, 10, 40], night: [3, 25, 100], faint: [3, 25, 100], win: [1, 10, 50], goal: [3, 30, 150],
     bug: [3, 30, 150], plant: [5, 50, 300], tame: [1, 5, 20], breed: [2, 20, 100], build: [1, 5, 20], tune: [3, 15, 60], repair: [3, 25, 100], el: [10, 100, 500],
     buy: [5, 50, 300], emote: [10, 100, 500], time: [60, 600, 3000], level: [5, 15, 30], star: [15, 50, 100] };
-  const api = { LD, WORLD_R: 5e4, ACH, VEH, PARTS, TUNE, tuneCost, priceUp, costUp, ACC, outfit, extraSkins, instruments, songs, makeWorld, mobBody, mobHits, seatHeight, worldInfo, rng, BIOMES, collide, BS, BLOCKS, EL, STAIRS, blockBox };
+  const api = { LD, GD, WORLD_R: 5e4, ACH, VEH, PARTS, TUNE, tuneCost, priceUp, costUp, ACC, outfit, extraSkins, instruments, songs, makeWorld, mobBody, mobHits, seatHeight, worldInfo, rng, BIOMES, collide, BS, BLOCKS, EL, STAIRS, blockBox };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.IslandWorld = api;
 })(this);

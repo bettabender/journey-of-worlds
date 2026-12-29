@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
-const { LD, ACH, VEH, PARTS, TUNE, tuneCost, priceUp, costUp, ACC, outfit, extraSkins, instruments, songs, makeWorld, rng, mobBody, mobHits, seatHeight, collide, BS, BLOCKS, EL, STAIRS, blockBox, BIOMES } = require('./public/shared.js');
+const { LD, GD, ACH, VEH, PARTS, TUNE, tuneCost, priceUp, costUp, ACC, outfit, extraSkins, instruments, songs, makeWorld, rng, mobBody, mobHits, seatHeight, collide, BS, BLOCKS, EL, STAIRS, blockBox, BIOMES } = require('./public/shared.js');
 
 const PORT = process.env.PORT || 3000;
 const TICK = 1 / 20;
@@ -151,7 +151,7 @@ const FILES = {
   '/paws.js': 'public/paws.js',
   '/epic.js': 'public/epic.js',
   '/tale.js': 'public/tale.js',
-  '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js', '/skills.js': 'public/skills.js', '/pets.js': 'public/pets.js', '/places.js': 'public/places.js', '/trade.js': 'public/trade.js', '/lore.js': 'public/lore.js',
+  '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js', '/skills.js': 'public/skills.js', '/pets.js': 'public/pets.js', '/places.js': 'public/places.js', '/trade.js': 'public/trade.js', '/lore.js': 'public/lore.js', '/garage.js': 'public/garage.js',
   '/studio.js': 'public/studio.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
@@ -604,7 +604,7 @@ class Room {
     return car?.kind === 31 && !!player && (car.rider === player.id || (!!car.cown && car.cown === player.uid));
   }
   vinfo(m, player) {
-    return { f: this.fuelPercent(m), o: m.cname, l: m.lock ? 1 : 0, c: this.cargoN(m), p: m.pass.length, ...(m.tu ? { u: [m.tu.hp, m.tu.e, m.tu.t, m.tu.s, m.tu.n, m.tu.pl] } : {}),
+    return { f: this.fuelPercent(m), o: m.cname, l: m.lock ? 1 : 0, c: this.cargoN(m), p: m.pass.length, ...(m.tu ? { u: [m.tu.hp, m.tu.e, m.tu.t, m.tu.s, m.tu.n, m.tu.pl, m.tu.mk | 0 ? m.tu.mk : 0] } : {}),
       ...(m.kind === 31 ? { trunk: m.trunk ? 1 : 0, canTrunk: this.canTrunk(m, player), mv: m.mvol ?? 100, dj: this.canDJ(m, player) ? 1 : 0, da: m.djAll ? 1 : 0 } : {}),
       ...(m.radioT ? { radio: Math.max(0, Date.now() - m.radioT) } : carAudio.info(m, player)) };
   }
@@ -1973,7 +1973,7 @@ class Room {
         if (driver) this.sendTo(driver, { t: 'fuel', id: mob.id, f: this.fuelPercent(mob) });
         this.broadcast({ t: 'fx', k: 'steam', x: r2(mob.x), y: r2(mob.y + 1), z: r2(mob.z) }); break;
       }
-      case 'vpaint': { if (!mob || !isVeh(mob.kind) || (mob.cown !== me.uid) || !cool('vpaint', 500)) return; this.blocksDirty = true; mob.v = (mob.v + 1) & 7; fx('hearts', mob.x, mob.y + 1.2, mob.z); break; }
+      case 'vpaint': { if (!mob || !isVeh(mob.kind) || (mob.cown !== me.uid) || !cool('vpaint', 500)) return; this.blocksDirty = true; mob.v = (mob.v + 1) & 7; if (mob.tu && mob.tu.k && mob.tu.k.c1 !== undefined) { delete mob.tu.k.c1; mob.tu.mk = GD.mark(mob.tu.k); } fx('hearts', mob.x, mob.y + 1.2, mob.z); break; }
       case 'vlock': { if (!mob || !isVeh(mob.kind) || mob.cown !== me.uid) return; this.blocksDirty = true; mob.lock = !mob.lock; toast(mob.lock ? 'Заперто: рулить можешь только ты' : 'Открыто: рулить может любой'); break; }
       case 'vtake': { // разобрать — вернуть детали и груз
         if (!mob || !isVeh(mob.kind) || mob.cown !== me.uid || mob.rider || !cool('vtake', 1500)) return; if (Object.keys(mob.cargo).some(k => k[0] === '#')) return toast('Сначала сдай или выбрось ящики из кузова');
@@ -1981,7 +1981,7 @@ class Room {
         for (const id of [...mob.pass]) this.unseat(this.byId(id));
         for (const [r, v] of Object.entries(VEH[mob.kind].cost)) r === 'gems' ? this.setGems(me, me.gems + v) : this.addItem(me, r, v);
         for (const [r, v] of Object.entries(mob.cargo)) this.addItem(me, r, v);
-        if (mob.tu) for (const [r, v] of Object.entries(tuneCost(mob.tu))) this.addItem(me, r, v);
+        if (mob.tu) for (const [r, v] of Object.entries(tuneCost(mob.tu))) r === 'gems' ? this.setGems(me, me.gems + v) : this.addItem(me, r, v);
         this.blocksDirty = true; this.mobs.delete(mob.id); this.broadcast({ t: 'mdie', id: mob.id, x: r2(mob.x), z: r2(mob.z), k: mob.kind }); toast('Разобрано: детали вернулись в карман');
         break;
       }
@@ -3114,7 +3114,7 @@ class Room {
 
 const rooms = new Map(), extras = require('./extras')(Room, { ACH, BLOCKS, BS, VEH, ITEMS, ITEM_NAMES, HOST, BOSS, isVeh, num, int, clean, censor, hasBad, r2, wrap, collide, plotS, readJSON, writeJSON, profiles, rooms: () => rooms,
   accounts, markProf: () => { profDirty = true; }, dataPath: f => path.join(DATA, f), mobHits, blockBox, lvlOf, seatHeight, mobBody });
-require('./machines')(Room, { EL, COOKED, ITEMS, BLOCKS, VEH, TUNE, tuneCost, BS, ITEM_NAMES, HOST, isVeh, int, num, clean, hasBad, censor, r2, wrap, blockBox, mobHits, seatHeight, mobBody, collide, EL_N: Math.max(1, Math.round(.2 / TICK)) });
+require('./machines')(Room, { GD, EL, COOKED, ITEMS, BLOCKS, VEH, TUNE, tuneCost, BS, ITEM_NAMES, HOST, isVeh, int, num, clean, hasBad, censor, r2, wrap, blockBox, mobHits, seatHeight, mobBody, collide, EL_N: Math.max(1, Math.round(.2 / TICK)) });
 require('./level')(Room, { BS, blockBox, EL, OWN: '~story' });
 require('./voyage')(Room, { VEH, BS, isVeh, num, r2, wrap, mobHits, seatHeight, mobBody, MAXHP, TICK });
 require('./feats')(Room, { VEH, isVeh, lvlOf, markProf: () => { profDirty = true; } });
