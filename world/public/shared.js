@@ -621,10 +621,10 @@
     let extra = null; // постройки игроков подключает сервер/клиент
     let xisl = null; // небесные острова
     let memo = null; // на время одного обхода зверей список препятствий куска собирается один раз
-    function obsNear(x, z) {
+    function obsNear(x, z, ext = extra) { // ext: клиент для своего шага подаёт короткий список блоков
       const cx = Math.floor(x / CH), cz = Math.floor(z / CH), mk = memo ? cx * 1e6 + cz : 0; if (memo) { const q = memo.get(mk); if (q) return q; }
       const out = fixed.slice();
-      if (extra) { const e = extra(x, z); for (let k = 0; k < e.length; k++) out.push(e[k]); }
+      if (ext) { const e = ext(x, z); for (let k = 0; k < e.length; k++) out.push(e[k]); }
       if (xisl) { const e = xisl(x, z); for (let k = 0; k < e.length; k++) out.push(e[k]); }
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const o = chunk(cx + i, cz + j).obs; for (let k = 0; k < o.length; k++) if (!(o[k].tr && felled.has(o[k].tr))) out.push(o[k]); }
       if (memo) memo.set(mk, out); return out;

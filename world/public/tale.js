@@ -102,7 +102,7 @@
       const p = part(g, new THREE.TorusGeometry(1.5, .16, 9, 30), glow(0x7af0ff), 0, 1.7, 13.4), t = textSprite(tr('Вниз, к костру'), { size: 26 }); p.castShadow = false; t.position.set(0, 3.9, 13.4); g.add(t); const s = textSprite(G.ic + ' ' + tr(G.isle), { size: 34 }); s.position.set(0, 9.6, -13); g.add(s); scene.add(g); return g;
     }
     // ---------- метки дел ----------
-    const beamG = new THREE.CylinderGeometry(.16, .3, 10, 10, 1, true), beamM = new THREE.MeshBasicMaterial({ color: 0xffd86a, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const beamG = new THREE.CylinderGeometry(.16, .3, 10, 10, 1, true), beamM = new THREE.MeshBasicMaterial({ color: 0xffd86a, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending });
     function mark(q, D, j) {
       const g = new THREE.Group(), [x, z] = q.p[j], t = D.t; g.position.set(x, tall(x, z), z); const ring = (r, c) => { const m = part(g, new THREE.TorusGeometry(r, .06, 6, 40), glow(c), 0, .1, 0); m.rotation.x = PI / 2; m.castShadow = false; return m; };
       const icon = (ic, y, s = 62) => { const e = textSprite(ic, { size: s, bg: 'rgba(0,0,0,0)', pad: 8 }); e.position.y = y; g.add(e); g.ic = e; g.iy = y; };

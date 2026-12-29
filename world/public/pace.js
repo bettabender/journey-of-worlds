@@ -52,8 +52,9 @@ window.Pace = env => {
   };
   function show(res) {
     const a = res[0][1], half = res[1][1], n = v => v.toFixed(v < 10 ? 1 : 0), b = panel('Замер скорости'), v = renderer.getDrawingBufferSize(env.v2());
-    const why = half.fps > a.fps * 1.15 ? 'Больше всего занят видеочип: помогут чёткость пониже, эффекты и тени' : a.js > 700 / a.fps ? 'Больше всего занят процессор: помогут графика пониже и меньше зверей вдали' : 'Запас есть: скорость упирается в экран, а не в игру';
-    const lines = [Math.round(a.fps) + ' FPS · ' + tr('в тяжёлые моменты') + ' ' + Math.round(a.low) + ' · ' + tr('худший кадр') + ' ' + n(a.worst) + ' ms', tr(why)];
+    const top = Math.max(...res.map(r => r[1].fps)), full = a.fps > top * .93; // выше top не поднялось ни разу, даже без картинки: это потолок экрана или браузера
+    const why = half.fps > a.fps * 1.15 ? 'Больше всего занят видеочип: помогут чёткость пониже, эффекты и тени' : full && a.js > 700 / top ? 'Всё хорошо: быстрее не даёт экран или браузер. Но запас у процессора небольшой' : !full ? 'Больше всего занят процессор: помогут графика пониже и меньше зверей вдали' : 'Запас есть: скорость упирается в экран, а не в игру';
+    const lines = [Math.round(a.fps) + ' FPS · ' + tr('в тяжёлые моменты') + ' ' + Math.round(a.low) + ' · ' + tr('худший кадр') + ' ' + n(a.worst) + ' ms', tr(why)]; lines[0] += ' · ' + tr('потолок') + ' ' + Math.round(top);
     b.append(E('h3', '', lines[0]), E('p', '', lines[1])); const T = E('table'), row = (t, c) => { const r = E('tr'); for (const x of c) r.append(E(t, '', x)); T.append(r); };
     row('th', ['', 'FPS', tr('код'), tr('кадр')]); for (const [name, r] of res) row('td', [tr(name), n(r.fps), n(r.js) + ' ms', n(r.draw) + ' ms']); b.append(T);
     const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : '', nav = performance.getEntriesByType('navigation')[0];

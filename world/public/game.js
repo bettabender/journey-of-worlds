@@ -890,7 +890,7 @@ function mergeInto(obj, pos, col, low) { // low — туда же для дал�
 }
 // Вода в ямах идёт по треугольникам рельефа. Лава использует отдельный материал.
 const fluidG = new THREE.Group(), fluidPieces = new Map(), fluidQueue = new Set();
-const pondMat = new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: .8,
+const pondMat = new THREE.MeshPhongMaterial({ forceSinglePass: true, vertexColors: true, transparent: true, opacity: .8,
   shininess: 70, specular: 0xb9e8ef, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 function dropFluid(key) {
   const part = fluidPieces.get(key); if (!part) return;
@@ -1328,14 +1328,14 @@ function gwNext(need, t) { // какой участок собирать: бли
   if (GW.got.size > 40 || GW.no.size > 400) { const near = new Set(need.map(n => n[1] + ',' + n[2])); for (const m of [GW.got, GW.no]) for (const k of m.keys()) if (!near.has(k)) m.delete(k); }
   return pick;
 }
-let chunkT = 0;
+let chunkT = 0, chunkFull = '';
 function updateChunks(px, pz, budget) {
-  const ccx = Math.floor(px / CH), ccz = Math.floor(pz / CH);
+  const ccx = Math.floor(px / CH), ccz = Math.floor(pz / CH), full = ccx + ',' + ccz + ',' + VIEW + ',' + chunks.size; if (full === chunkFull) return; // всё уже построено, и мы на том же участке
   for (const [k, c] of chunks) { const [x, z] = k.split(',').map(Number); if (Math.max(Math.abs(x - ccx), Math.abs(z - ccz)) > VIEW + 1) { dropChunk(c); dropFluid(k); fluidQueue.delete(k); chunks.delete(k); } }
   const need = [];
   for (let i = -VIEW; i <= VIEW; i++) for (let j = -VIEW; j <= VIEW; j++) { const k = (ccx + i) + ',' + (ccz + j); if (!chunks.has(k)) need.push([i * i + j * j, ccx + i, ccz + j]); }
   if (pend && !need.some(n => n[1] + ',' + n[2] === pend.key)) stalePend(); // ушли далеко — участок уже не нужен
-  if (!need.length) return;
+  if (!need.length) { chunkFull = ccx + ',' + ccz + ',' + VIEW + ',' + chunks.size; return; } chunkFull = '';
   need.sort((a, b) => a[0] - b[0]);
   // Близкие (вход, телепорт) — сразу. Дальние — порциями по 3 мс за кадр (при низком FPS чуть больше, чтобы успевать за машиной).
   if (need[0][0] > 9) {
@@ -1356,16 +1356,30 @@ const blockData = new Map(), bchunks = new Map(), blkMeshes = [], blkIndex = [],
 let blkVer = 0;
 const bkey = (x, y, z) => x + ',' + y + ',' + z;
 const bck = (gx, gz) => Math.floor((gx + .5) * BS / CH) + ',' + Math.floor((gz + .5) * BS / CH);
+// У большой постройки рядом тысячи блоков, а за кадр о них спрашивают десятки раз. Список вокруг участка собираем один раз,
+// из него — короткие списки для клеток 2,5 м. Всё сбрасывается, когда блок, посадка или ёлка меняются, и само обновляется раз в 0,4 с.
+const obsC = new Map(), obsDrop = () => obsC.clear();
 function blockObsNear(x, z) {
-  const cx = Math.floor(x / CH), cz = Math.floor(z / CH), out = [];
+  const cx = Math.floor(x / CH), cz = Math.floor(z / CH), key = cx * 1e6 + cz, t = performance.now(), was = obsC.get(key); if (was && t - was.t < 400) return was;
+  const out = []; out.t = t; out.near = new Map(); out.wide = new Map();
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const s = bchunks.get((cx + i) + ',' + (cz + j)); if (s) for (const b of s.values()) if (b.obs) {
       if (b.k === 6) W.fitFire(b, blockData.get(bkey(b.x, b.y - 1, b.z)));
       if (b.k === 16 || b.k === 36) W.fitBed(b);
-      if (Array.isArray(b.obs)) out.push(...b.obs); else out.push(b.obs); } }
-  if (NYS.g && Math.abs(NYS.obs.x - x) < CH && Math.abs(NYS.obs.z - z) < CH) out.push(NYS.obs);
-  for (const c of crops.values()) if (c.k === 3 && c.st >= 2 && Math.abs(c.x - x) < CH && Math.abs(c.z - z) < CH) out.push(c.obs || (c.obs = { x: c.x, z: c.z, r: c.st === 3 ? .42 : .25, top: W.height(c.x, c.z) + (c.st === 3 ? 6 : 3) }));
-  return out;
+      if (Array.isArray(b.obs)) for (const o of b.obs) out.push(o); else out.push(b.obs); } }
+  const by = o => Math.abs(Math.floor(o.x / CH) - cx) < 2 && Math.abs(Math.floor(o.z / CH) - cz) < 2;
+  if (NYS.g && by(NYS.obs)) out.push(NYS.obs);
+  for (const c of crops.values()) if (c.k === 3 && c.st >= 2 && by(c)) out.push(c.obs || (c.obs = { x: c.x, z: c.z, r: c.st === 3 ? .42 : .25, top: W.height(c.x, c.z) + (c.st === 3 ? 6 : 3) }));
+  if (obsC.size > 40) obsC.clear(); obsC.set(key, out); return out;
 }
+// Только то, что рядом с точкой: near — для вопросов «что над и под точкой» (запас 0,8 м), wide — для шага, зверя и машины (запас 8 м)
+function obsCell(x, z, wide) {
+  const L = blockObsNear(x, z); if (L.length < 24) return L;
+  const m = wide ? 8 : .8, C = wide ? L.wide : L.near, i = Math.floor(x / 2.5), j = Math.floor(z / 2.5), key = i * 1e6 + j; let q = C.get(key); if (q) return q;
+  const x0 = i * 2.5 - m, x1 = i * 2.5 + 2.5 + m, z0 = j * 2.5 - m, z1 = j * 2.5 + 2.5 + m; q = [];
+  for (const o of L) if (o.x0 === undefined ? o.x + o.r > x0 && o.x - o.r < x1 && o.z + o.r > z0 && o.z - o.r < z1 : o.x1 > x0 && o.x0 < x1 && o.z1 > z0 && o.z0 < z1) q.push(o);
+  C.set(key, q); return q;
+}
+const obsWide = (x, z) => obsCell(x, z, true), stepObs = (x, z) => W.obsNear(x, z, obsWide);
 // Сглаживание сетевых координат не должно срезать углы стен.
 function cutsBlock(o, x, y, z) {
   const b = o.collisionBody || (o.collisionBody = IslandWorld.mobBody(o.kind, o.baby)), r = b.r;
@@ -1384,7 +1398,7 @@ function setBlockLocal(x, y, z, k, c = 0, open = 0, txt = '', pr = 0) {
   const key = bkey(x, y, z), ck = bck(x, z), old = blockData.get(key);
   for (const l of lightPool) if (Math.hypot((x + .5) * BS - l.position.x, (z + .5) * BS - l.position.z) < l.distance + 2) l.userData.stamp = '';
   flash.userData.stamp = '';
-  let set = bchunks.get(ck); if (!set) bchunks.set(ck, set = new Map()); blkTouch(x, z);
+  obsDrop(); let set = bchunks.get(ck); if (!set) bchunks.set(ck, set = new Map()); blkTouch(x, z);
   if (old) { blkDirty.add(old.k); blockData.delete(key); set.delete(key); ofKind(old.k).delete(old); roofCols.add(x + ',' + z); pwSet.delete(old); if (elSet.delete(old) || elSet.size) elDirty = true; }
   const sp = signSpr.get(key); if (sp) { scene.remove(sp); dropSprite(sp); signSpr.delete(key); }
   const rg = plotRing.get(key); if (rg) { scene.remove(rg); rg.geometry.dispose(); plotRing.delete(key); }
@@ -1649,13 +1663,13 @@ function groundAt(x, z, y, m = .25) { // m — запас по краю блок
     if (y >= roof - .78 && y > h.roof.eave - .35) g = Math.max(g, roof);
     else if (W.houseAt(x, z) && W.houseLevel(h, y)) g = Math.max(g, h.upper);
   }
-  const L = blockObsNear(x, z); for (const o of L) if (x > o.x0 - m && x < o.x1 + m && z > o.z0 - m && z < o.z1 + m && o.top <= y + (o.blk ? .7 : .6) && o.top > g && (o.top <= y + .05 || headFree(x, z, o.top, L))) g = o.top;
+  const L = obsCell(x, z); for (const o of L) if (x > o.x0 - m && x < o.x1 + m && z > o.z0 - m && z < o.z1 + m && o.top <= y + (o.blk ? .7 : .6) && o.top > g && (o.top <= y + .05 || headFree(x, z, o.top, L))) g = o.top;
   if (y > 40) g = Math.max(g, PLACE.isle(x, z, y));
   return g;
 }
 // на ступеньку можно встать, только если над ней помещается рост: иначе голова оказывалась внутри потолка
 function headFree(x, z, top, L) { for (const o of L) if (o.bot > top - .05 && o.bot < top + 1.78 && x > o.x0 - .25 && x < o.x1 + .25 && z > o.z0 - .25 && z < o.z1 + .25) return false; return true; }
-function blockUnder(x, z, y) { for (const o of blockObsNear(x, z)) if (x > o.x0 - .25 && x < o.x1 + .25 && z > o.z0 - .25 && z < o.z1 + .25 && Math.abs(o.top - y) < .05) return o; return null; }
+function blockUnder(x, z, y) { for (const o of obsCell(x, z)) if (x > o.x0 - .25 && x < o.x1 + .25 && z > o.z0 - .25 && z < o.z1 + .25 && Math.abs(o.top - y) < .05) return o; return null; }
 let caveG = null, oreUntil = new Map();
 function enterCave(mn) {
   const cv = W.cave(mn); me.cave = cv; me.caveId = mn.id; me.mine = mn;
@@ -1718,15 +1732,15 @@ function ceilingAt(x, z, y) {
   const h = W.houseAt(x, z);
   if (h && y < h.roof.eave - .3)
     c = h.fl === 2 && !W.houseLevel(h, y) ? h.upper - .16 : h.roof.eave - .1;
-  for (const o of blockObsNear(x, z)) if (x > o.x0 - .5 && x < o.x1 + .5 && z > o.z0 - .5 && z < o.z1 + .5 && o.bot > y + 1.5 && o.bot < c) c = o.bot;
+  for (const o of obsCell(x, z)) if (x > o.x0 - .5 && x < o.x1 + .5 && z > o.z0 - .5 && z < o.z1 + .5 && o.bot > y + 1.5 && o.bot < c) c = o.bot;
   return c;
 }
 function indoors(x, z, y) {
   if (y < -20) return true;
   if (W.houseInterior(W.houseAt(x, z), x, y, z)) return true;
   if (ceilingAt(x, z, y) < Infinity) return true;
-  const obs = blockObsNear(x, z), yy = y + 1; let walls = 0;
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let d = .5; d <= 6; d += .5) { const px = x + dx * d, pz = z + dz * d; if (obs.some(o => px > o.x0 && px < o.x1 && pz > o.z0 && pz < o.z1 && yy > o.bot && yy < o.top + .6)) { walls++; break; } }
+  const yy = y + 1; let walls = 0;
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let d = .5; d <= 6; d += .5) { const px = x + dx * d, pz = z + dz * d; if (obsCell(px, pz).some(o => px > o.x0 && px < o.x1 && pz > o.z0 && pz < o.z1 && yy > o.bot && yy < o.top + .6)) { walls++; break; } }
   return walls >= 3;
 }
 const changedCells = new Map(), changedSamples = new Set();
@@ -2396,7 +2410,7 @@ function assignLights(src, night) {
   }
   glowTargets(src, night);
 }
-function nearFire(x, z, r = 3.5) { return Math.hypot(x, z) < r + .5 || blockObsNear(x, z).some(o => o.fire && Math.hypot((o.x0 + o.x1) / 2 - x, (o.z0 + o.z1) / 2 - z) < r); }
+function nearFire(x, z, r = 3.5) { return Math.hypot(x, z) < r + .5 || (r > 7 ? blockObsNear(x, z) : obsWide(x, z)).some(o => o.fire && Math.hypot((o.x0 + o.x1) / 2 - x, (o.z0 + o.z1) / 2 - z) < r); }
 
 // ================= постройки у точки появления =================
 let fireLight, flame, flame2, flies, portal = null;
@@ -4116,7 +4130,7 @@ function rideStep(o, mx, mz, ml, sp, dt, free) {
 // зверь без всадника: снимки с сервера сглаживаются пружиной, скорость не обрывается; голова смотрит туда, куда он бежит
 const damp = (o, k, c, to, T, dt, lim = 1e9) => { const w = 2 / T, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), d = clamp(c - to, -lim * T, lim * T), q = ((o[k] || 0) + w * d) * dt; o[k] = ((o[k] || 0) - w * q) * e; return c - d + (d + q) * e; };
 function beastYaw(o, ry, dt) { const v = Math.hypot(o.dvx || 0, o.dvz || 0), h = o.legs[0].position.y * o.g.scale.x; if (v > 1.1) { const a = Math.atan2(o.dvx, o.dvz); if (Math.abs(wrap(a - ry)) < 1.3) ry = a; } const c = o.g.rotation.y; o.g.rotation.y = wrap(damp(o, 'dvr', c, c + wrap(ry - c), .15 + h * .05, dt, clamp(9.5 - h * 3.6, 4.5, 9))); }
-const PAWE = { wall: (x, z, y) => { if (y > -20) for (const o of blockObsNear(x, z)) if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && o.bot < y + .25 && o.top > y + .1) return true; return false; }, h: (x, z, y, m) => groundAt(x, z, y, m), wet: p => { const l = p.y > -20 ? W.waterLevel(p.x, p.z) : null; return l !== null && p.y < l - .1 && l - p.y < W.waterDepth(p.x, p.z) - .15 ? l - p.y : 0; } };
+const PAWE = { wall: (x, z, y) => { if (y > -20) for (const o of obsCell(x, z)) if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && o.bot < y + .25 && o.top > y + .1) return true; return false; }, h: (x, z, y, m) => groundAt(x, z, y, m), wet: p => { const l = p.y > -20 ? W.waterLevel(p.x, p.z) : null; return l !== null && p.y < l - .1 && l - p.y < W.waterDepth(p.x, p.z) - .15 ? l - p.y : 0; } };
 function mobGround(o, dt, now) {
   if (o.kind === 8 || o.kind === 23 || o.kind === 33 || o.kind === 34 || !o.legs || o.legs.length < 2) return; const p = o.g.position, r = o.g.rotation; if (r.order !== 'YXZ') r.reorder('YXZ');
   const four = o.legs.length > 3 && o.legs[2] !== o.legs[0], G = o.gr || (o.gr = { on: 0, n: 0, y: 0, a: 0, b: 0, ta: 0, tb: 0, L: four ? [] : [{ d: 0, t: 0 }, { d: 0, t: 0 }] }), d = camera.position.distanceToSquared(p);
@@ -4249,7 +4263,7 @@ function setCrop([id, x, z, k, st]) {
     }
     g.position.set(x, y, z); scene.add(g);
     if (old && old.st !== st) { g.scale.setScalar(.6); grow.push({ g, t: 0 }); burst(x, y + 1, z, { kind: 'g', ch: '✿', colors: ['#7bc47a', '#ffffff'], n: 6, sp: 1, up: 1.5, g: 0, life: 1, size: .4 }); }
-    crops.set(id, { id, x, z, k, st, g });
+    crops.set(id, { id, x, z, k, st, g }); obsDrop();
     return;
   }
   const g = new THREE.Group(), y = W.ground(x, z), sc = .35 + st * .22;
@@ -4258,7 +4272,7 @@ function setCrop([id, x, z, k, st]) {
   if (k === 1) for (let i = 0; i < 6; i++) { part(g, new THREE.CylinderGeometry(.02, .02, .9 * sc, 3), st === 3 ? CROP_M.wheat : CROP_M.leaf, Math.cos(i) * .2, .45 * sc, Math.sin(i * 1.7) * .2); if (st === 3) part(g, new THREE.BoxGeometry(.07, .2, .07), CROP_M.wheat, Math.cos(i) * .2, .9 * sc, Math.sin(i * 1.7) * .2); }
   if (k === 2) { part(g, new THREE.ConeGeometry(.25, .3, 5), CROP_M.leaf, 0, .2, 0).scale.setScalar(sc); if (st >= 2) part(g, new THREE.SphereGeometry(.38, 10, 8), CROP_M.pump, .2, .28, 0).scale.set(sc, sc * .8, sc); }
   if (st === 3) { const s = textSprite('✓', { size: 22, bg: 'rgba(123,211,137,.9)' }); s.position.y = 1.2; g.add(s); }
-  g.position.set(x, y, z); scene.add(g); crops.set(id, { id, x, z, k, st, g });
+  g.position.set(x, y, z); scene.add(g); crops.set(id, { id, x, z, k, st, g }); obsDrop();
 }
 let ctfFlags = [];
 function updateCtf() {
@@ -4304,7 +4318,7 @@ function showRainbow() {
 let aurora = null;
 { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64);
   gr.addColorStop(0, 'rgba(180,100,255,0)'); gr.addColorStop(.4, 'rgba(120,255,180,.8)'); gr.addColorStop(1, 'rgba(60,255,160,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
-  aurora = new THREE.Mesh(new THREE.PlaneGeometry(420, 50, 60, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  aurora = new THREE.Mesh(new THREE.PlaneGeometry(420, 50, 60, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }));
   aurora.userData.base = aurora.geometry.attributes.position.array.slice(); aurora.visible = false; scene.add(aurora); }
 // чайки, крабы и рыбы — для живости
 const critters = [];
@@ -4370,7 +4384,7 @@ let roofT = 0; const roofC = new Map();
 function roofAt(x, z) {
   const k = Math.floor(x / 1.25) + ',' + Math.floor(z / 1.25); let v = roofC.get(k); if (v !== undefined) return v;
   v = -1e9; const h = W.houseAtRoof ? W.houseAtRoof(x, z) : W.houseAt(x, z); if (h) { const r = h.roof && W.roofHeight ? W.roofHeight(h, x, z) : null; v = r !== null ? r : h.fy + (h.H || 3) + .15; }
-  for (const o of blockObsNear(x, z)) if (o.blk && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && o.top > v) v = o.top;
+  for (const o of obsCell(x, z)) if (o.blk && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && o.top > v) v = o.top;
   roofC.set(k, v); return v;
 }
 for (let i = 0; i < NR; i++) { const x = (Math.random() - .5) * 60, y = Math.random() * 30, z = (Math.random() - .5) * 60; rainPos.set([x, y, z, x, y - .6, z], i * 6); }
@@ -4772,7 +4786,7 @@ function addChest(c) {
   const glow = glyph('✦', '#ffd166', .5); glow.position.y = 1.3; g.add(glow); g.userData.glow = glow; glue(g);
   g.position.set(c.x, W.ground(c.x, c.z), c.z); g.rotation.y = c.ry; scene.add(g); chests.set(c.id, { ...c, g });
 }
-const torGeo = new THREE.CylinderGeometry(5, .7, 28, 18, 6, true).translate(0, 14, 0), torMat = new THREE.MeshBasicMaterial({ color: 0x6a6070, transparent: true, opacity: .5, side: THREE.DoubleSide, depthWrite: false });
+const torGeo = new THREE.CylinderGeometry(5, .7, 28, 18, 6, true).translate(0, 14, 0), torMat = new THREE.MeshBasicMaterial({ color: 0x6a6070, transparent: true, opacity: .5, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
 function addTor(id, x, z) {
   const g = new THREE.Group(), layers = [];
   for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(torGeo, torMat); m.scale.setScalar(1 - i * .18); g.add(m); layers.push(m); }
@@ -5273,7 +5287,7 @@ const handlers = {
     mapInit();
     if (m.nh) W.setNoHouse(new Set(m.nh));
     if (m.tag) setTimeout(() => handlers.tag({ it: m.tag[0] }), 800);
-    W.setExtra(blockObsNear); W.setIsles(() => PLACE.near());
+    obsDrop(); W.setExtra(blockObsNear); W.setIsles(() => PLACE.near());
     for (const [i, j, v] of m.digs || []) W.setDig(i, j, v);
     if (m.levs) W.setLevs(m.levs);
     digT.clear(); for (const [i, j, s] of m.digAge || []) digT.set(i + ',' + j, Date.now() - s * 1000);
@@ -5360,7 +5374,7 @@ const handlers = {
   crop(m) { setCrop(m.c); },
   'crop-'(m) { const c = crops.get(m.id);
     if (c && m.fell && c.g.userData.tree) { const p = whoNear(c, 5), a = p ? Math.atan2(c.x - p.x, c.z - p.z) : Math.random() * 6.28; TREES.fell({ ...c.g.userData.tree, x: c.x, y: W.ground(c.x, c.z), z: c.z }, Math.sin(a), Math.cos(a)); scene.remove(c.g); c.g.userData.own?.dispose(); crops.delete(m.id); return; }
-    if (c) { burst(c.x, W.ground(c.x, c.z) + .5, c.z, { kind: 'g', ch: '✿', colors: ['#7bd389', '#ffd166'], n: 6, sp: 1, up: 2, g: 6, life: .8, size: .4 }); scene.remove(c.g); crops.delete(m.id); } },
+    if (c) { burst(c.x, W.ground(c.x, c.z) + .5, c.z, { kind: 'g', ch: '✿', colors: ['#7bd389', '#ffd166'], n: 6, sp: 1, up: 2, g: 6, life: .8, size: .4 }); scene.remove(c.g); crops.delete(m.id); obsDrop(); } },
   buff(m) { buffs[m.k] = performance.now() + m.s * 1000; toast({ speed: 'Ты бегаешь быстрее!', jump: 'Ты прыгаешь выше!', glow: 'Ты светишься в темноте!', strong: 'Ты сильнее: удары вдвое мощнее!' }[m.k] + ` (${m.s} с)`); },
   lvl(m) { const a = avatarById(m.id); if (a) { a.lvl = m.l; refreshTag(a); burst(a.g.position.x, a.g.position.y + 2, a.g.position.z, { n: 30, sp: 3, up: 5, g: 6, life: 1.6 }); } if (m.id === myId) { myLvl = m.l; renderHp();renderShop();renderEmotes(); renderPockets(); banner('Уровень ' + m.l + '!', 'новые эмоции и одежда'); } },
   sx(m) { const a = avatarById(m.id); if (a) { a.sx = m.v; restyle(a); } if (m.id === myId) { pickSx(m.v); try { localStorage.setItem('isle-sx', m.v); } catch (e) {} drawDoll(); renderShop(); } },
@@ -5523,7 +5537,7 @@ const handlers = {
   lev(m) { // земля выровнялась под постройкой: деревья и кусты рядом встают на новую высоту
     digPatch.userData.dirty = true; const moved = W.setLevs(m.l); for (const [i, j] of m.l) { rebuildDig(i, j); if (W.fluids.size) dirtyFluid(i, j); }
     for (const key of moved) if (chunks.has(key)) bushRe.set(key, performance.now() + 500);
-    for (const c of crops.values()) if (c.g && m.l.some(q => Math.abs(q[0] * W.DG - c.x) < W.DG && Math.abs(q[1] * W.DG - c.z) < W.DG)) { c.g.position.y = W.height(c.x, c.z); c.obs = null; }
+    for (const c of crops.values()) if (c.g && m.l.some(q => Math.abs(q[0] * W.DG - c.x) < W.DG && Math.abs(q[1] * W.DG - c.z) < W.DG)) { c.g.position.y = W.height(c.x, c.z); c.obs = null; obsDrop(); }
     const p = me && me.g.position, q = p && m.l.find(q => Math.abs(q[2]) > .15 && Math.hypot(q[0] * W.DG - p.x, q[1] * W.DG - p.z) < 14); if (q) burst(q[0] * W.DG, W.height(q[0] * W.DG, q[1] * W.DG) + .2, q[1] * W.DG, { kind: 'g', ch: '•', colors: ['#7a5236', '#8a6a3a', '#8bbf6a'], n: 6, sp: 1.6, up: 2, g: 9, life: .6, size: .3 });
   },
   dig(m) {
@@ -6594,7 +6608,7 @@ $('mapFollow').onclick = () => { MV.follow = true; closeMapPop(); };
 $('mapLay').onclick = () => { renderMapLayers(); $('mapLayers').hidden = !$('mapLayers').hidden; }; $('mapMore').onclick = () => mapSideOpen($('mapSide').classList.contains('shut')); $('mapFind').oninput = renderMapSide; $('mapFind').onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); const b = $('mapFind').value.trim() && $('mapList').querySelector('.mrow .mto'); if (b) b.click(); };
 setInterval(() => { if (!$('mapModal').hidden && me) renderMapSide(); }, 500);
 // стрелка-навигатор и луч в мире
-const navBeam = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 70, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: .35, depthWrite: false, side: THREE.DoubleSide }));
+const navBeam = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 70, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: .35, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
 navBeam.visible = false; scene.add(navBeam);
 function updateNav() {
   const np = navPos(), el = $('navHint');
@@ -6726,7 +6740,7 @@ const digPatch = (() => {
   for (let i = 0; i < 8; i++) indices.push(0, i + 1, (i + 1) % 8 + 1);
   geo.setIndex(indices);
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-    transparent: true, opacity: .31, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true,
+    transparent: true, opacity: .31, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, polygonOffset: true,
     polygonOffsetFactor: -1, polygonOffsetUnits: -2
   }));
   const rim = new THREE.BufferGeometry();
@@ -6977,7 +6991,7 @@ function act(a, n, d) { // удар, перекат, отбив: пока идё
 const arcGeo = (r0, A) => { const N = 28, P = [], I = []; for (let i = 0; i <= N; i++) { const a = -A + 2 * A * i / N, q = 1 - (1 - r0) * Math.cos(a / A * 1.5); P.push(Math.sin(a) * q, 0, Math.cos(a) * q, Math.sin(a), 0, Math.cos(a)); if (i < N) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g; };
 const slashM = [], slashG = [arcGeo(.7, 1.25), arcGeo(.55, 1.75)];
 function fSlash(a, n, h) {
-  let s = slashM.find(q => !q.on); if (!s) { if (slashM.length > 11) return; const q = s = { m: new THREE.Mesh(slashG[0], new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false })), i0: 0, i1: 1 }; s.m.renderOrder = 5; s.m.rotation.order = 'YXZ'; s.m.onBeforeRender = () => q.m.geometry.setDrawRange(q.i0 * 6, (q.i1 - q.i0) * 6); slashM.push(s); }
+  let s = slashM.find(q => !q.on); if (!s) { if (slashM.length > 11) return; const q = s = { m: new THREE.Mesh(slashG[0], new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false })), i0: 0, i1: 1 }; s.m.renderOrder = 5; s.m.rotation.order = 'YXZ'; s.m.onBeforeRender = () => q.m.geometry.setDrawRange(q.i0 * 6, (q.i1 - q.i0) * 6); slashM.push(s); }
   const hs = a.hs || 1, m = s.m; m.geometry = slashG[n > 2 ? 1 : 0]; m.material.color.setHex(WCOL[h] || (n === 4 ? 0xfff0b8 : 0xffffff)); s.on = 1; s.t = 0; s.d = n > 2 ? .27 : .2; s.dir = (n === 2 ? -1 : 1) * hs;
   m.position.copy(a.g.position); m.position.y += wCls(h) === 'fist' ? 1.2 : 1.1; m.rotation.set(0, a.g.rotation.y, (n === 3 ? -1.3 : n === 4 ? -.12 : -.34) * hs); m.scale.setScalar((h ? WRE[h] || 3.1 : 1.6) * (n > 2 ? .9 : .78)); scene.add(m);
 }
@@ -7406,7 +7420,7 @@ for (const [id, fn, bfn] of [['actBtn', () => me && openMenu(), () => buildAim(f
 
 // ================= ввод =================
 $('wakeBed').onclick = () => { if (me?.sleep) net({ t: 'act', a: 'wake' }); };
-const PAD = { on: false, gp: null, id: '', x: 0, y: 0, gas: 0, cam: 0, t: 0, slot: -1, slotT: -1e9, sel: null, aim: [0, 0], prev: Array(16).fill(false), own: [], held: {}, first: {}, live: {}, wiz: null, sprint: false, zoom: 0, hap: null, next: 0, rep: 0, dir: '' };
+const PAD = { on: false, idle: 0, gp: null, id: '', x: 0, y: 0, gas: 0, cam: 0, t: 0, slot: -1, slotT: -1e9, sel: null, aim: [0, 0], prev: Array(16).fill(false), own: [], held: {}, first: {}, live: {}, wiz: null, sprint: false, zoom: 0, hap: null, next: 0, rep: 0, dir: '' };
 const keys = {}; let camYaw = 0, camPitch = .38, camDist = 10, fp = false, fpPitch = 0;
 const typing = () => ['actionFind', 'msg', 'nick', 'seedIn', 'pocketFind', 'mapFind', 'shopFind', 'blockFind', 'askIn', 'stName', 'stPrice', 'folkPrice'].includes(document.activeElement?.id) || !!(document.activeElement?.tagName === 'INPUT' && document.activeElement.closest('#xModal'));
 const modalOpen = () => [...document.querySelectorAll('.modal')].some(m => !m.hidden && m.id !== 'join');
@@ -8313,7 +8327,7 @@ function carWall(car, body, obs, dt, now) {
   const k = Math.sign(D.u || 1) * 1.1, s = Math.sin(me.g.rotation.y), c = Math.cos(me.g.rotation.y); carKickBy(nx, nz, -vn * (vn < -4 ? 1.26 : 1.02), s * k, c * k); const f = 1 - Math.min(.3, -vn * .02); D.u *= f; D.w *= f; me.carV = D.pu = D.u; crashFx(car, -vn, now);
 }
 const FALL = PHYS.Falls({ THREE, ground: (x, z, y) => me && me.cave ? groundAt(x, z, y) : Math.max(groundAt(x, z, y), carTop(x, z, y)), end: limbEnd, arm: rigArm, leg: rigLeg,
-  wall: (x, z, y) => W.collide(x, z, .34, y + .3, me.cave ? me.cave.solid || me.cave.pillars : W.obsNear(x, z), .38),
+  wall: (x, z, y) => W.collide(x, z, .34, y + .3, me.cave ? me.cave.solid || me.cave.pillars : stepObs(x, z), .38),
   thud: (p, v) => { sfx('thud', p); burst(p.x, p.y + .15, p.z, { kind: 'g', ch: '☁', colors: ['#cdbfa6', '#e6dcc8'], n: 5, sp: 1.4, up: .7, g: 0, life: .7, size: .5 }); } });
 function knocked(m) { // кого-то сбила машина
   const car = mobs.get(m.by), a = m.p && avatarById(m.p), o = m.m && mobs.get(m.m), q = a ? a.g.position : o ? o.g.position : null;
@@ -8328,7 +8342,7 @@ function carCars(car, dt, now) { // машины толкают друг дру�
   for (const o of mobs.values()) {
     if (!o.veh || o === car || Math.abs(o.g.position.x - A.x) > 9 || Math.abs(o.g.position.z - A.z) > 9) continue; const q = PHYS.clash(car.kind, A, o.kind, poseOf(o)); if (!q) continue;
     const [nx, nz, pen, cx, cz] = q, mB = PHYS.HULL[o.kind].m, vx = me.carDx / dt - (o.vel?.x || 0), vz = me.carDz / dt - (o.vel?.z || 0), vn = vx * nx + vz * nz, V = VEH[car.kind], step = Math.min(pen, .5);
-    const t = W.mobTrace({ x: A.x, y: A.y, z: A.z }, A.x + nx * step, A.z + nz * step, IslandWorld.mobBody(car.kind), W.obsNear(A.x, A.z).filter(b => !IslandWorld.mobHits(A.x, A.y, A.z, IslandWorld.mobBody(car.kind), b)), undefined, null, V.step || 1.3, V, 0); me.g.position.x = A.x = t.x; me.g.position.z = A.z = t.z; me.rideY = A.y = t.y;
+    const t = W.mobTrace({ x: A.x, y: A.y, z: A.z }, A.x + nx * step, A.z + nz * step, IslandWorld.mobBody(car.kind), stepObs(A.x, A.z).filter(b => !IslandWorld.mobHits(A.x, A.y, A.z, IslandWorld.mobBody(car.kind), b)), undefined, null, V.step || 1.3, V, 0); me.g.position.x = A.x = t.x; me.g.position.z = A.z = t.z; me.rideY = A.y = t.y;
     if (vn >= -.05) continue; const j = -vn * (vn < -3 ? 1.3 : 1) / (1 / mA + 1 / mB); carKickBy(nx, nz, j / mA, cx - A.x, cz - A.z);
     const r = ramQ.get(o.id) || [0, 0, cx, cz]; r[0] -= nx * j / mB; r[1] -= nz * j / mB; r[2] = cx; r[3] = cz; ramQ.set(o.id, r); crashFx(car, -vn * mB / (mA + mB) * 1.4, now); if (vn < -4) sparks(o, 6);
   }
@@ -8346,7 +8360,7 @@ function carExit(o) { // выходим туда, где свободно: сн�
   const H = o && o.veh && PHYS.HULL[o.kind]; if (!H || !me || VEH[o.kind].air) return false; const c = poseOf(o), w = H.w + .55;
   for (const [x, z] of [[w, 0], [-w, 0], [w, -1], [-w, -1], [0, H.z0 - .6], [0, H.z1 + .6]]) {
     const [dx, dz] = PHYS.world(c, x, z), X = c.x + dx, Z = c.z + dz, g = groundAt(X, Z, c.y + .6); if (Math.abs(g - c.y) > 1.6 || !me.cave && g < -.3 && W.ground(c.x, c.z) > -.3) continue;
-    const q = W.collide(X, Z, .32, g, me.cave ? me.cave.solid || me.cave.pillars : W.obsNear(X, Z), .38); if (Math.hypot(q.x - X, q.z - Z) > .12 || vehL().some(b => b !== o && PHYS.push(b.kind, poseOf(b), X, Z, g, .32, 1.7))) continue;
+    const q = W.collide(X, Z, .32, g, me.cave ? me.cave.solid || me.cave.pillars : stepObs(X, Z), .38); if (Math.hypot(q.x - X, q.z - Z) > .12 || vehL().some(b => b !== o && PHYS.push(b.kind, poseOf(b), X, Z, g, .32, 1.7))) continue;
     me.g.position.set(X, Math.max(g, Math.min(me.g.position.y, g + .35)), Z); me.vy = 2; return true;
   }
   return false;
@@ -8919,7 +8933,7 @@ function xTreeMesh() {
   for (const [w, h] of [[.9, .22], [.22, .9], [.5, .5]]) P.push([w, h, .2, 0, 9.1 + BS / 2, 0, 0xffe066, 1]);
   for (const [a, s, c] of [[.4, .7, 0xd8343a], [1.6, .55, 0x3a7ad8], [2.7, .8, 0x3aa85a], [3.9, .6, 0xffb02a], [5.2, .7, 0x9a5ad8]]) { const px = Math.cos(a) * 2, pz = Math.sin(a) * 2; P.push([s, s * .8, s, px, s * .4 + BS / 2, pz, c], [s * .2, s * .84, s * 1.04, px, s * .42 + BS / 2, pz, 0xffe066], [s * 1.04, s * .84, s * .2, px, s * .42 + BS / 2, pz, 0xffe066]); }
   const m = new THREE.Mesh(vcGeo(P), blkMat[54]); m.castShadow = true; g.add(m);
-  g.position.set(x, W.height(x, z), z); g.traverse(q => { if (q.isMesh) { q.castShadow = q.receiveShadow = true; } }); scene.add(glue(g)); NYS.g = g; NYS.obs = { x, z, r: .9, top: g.position.y + 8 };
+  g.position.set(x, W.height(x, z), z); g.traverse(q => { if (q.isMesh) { q.castShadow = q.receiveShadow = true; } }); scene.add(glue(g)); NYS.g = g; obsDrop(); NYS.obs = { x, z, r: .9, top: g.position.y + 8 };
 }
 function xMsg(m) {
   if (m.k === 'kn') return knocked(m);
@@ -9257,7 +9271,7 @@ function elNote(b) {
 }
 function xMsgB(m) {
   if (m.k === 'el') for (const [x, y, z, on] of m.l) { const b = blockData.get(bkey(x, y, z)); if (!b) continue; if (PW.has(b.k)) { setPw(b, on === 4 ? 0 : on); continue; } if (!!b.open === !!on) continue; if (b.k === 66 || b.k === 68) { if (!elT.has(b)) elT.set(b, b.open ? 1 : 0); elAnim = true; } b.open = !!on; elDirty = true; const at = { x: (x + .5) * BS, z: (z + .5) * BS };
-    if (b.k === 72 || b.k === 62) sfx('elclick', at); if (b.k === 66) { b.obs = on ? null : IslandWorld.blockBox(x, y, z, 66, b.c); blkVer++; sfx('door', at); } if (b.k === 69 && on) elNote(b); }
+    if (b.k === 72 || b.k === 62) sfx('elclick', at); if (b.k === 66) { b.obs = on ? null : IslandWorld.blockBox(x, y, z, 66, b.c); obsDrop(); blkVer++; sfx('door', at); } if (b.k === 69 && on) elNote(b); }
   if (m.k === 'elt') { const b = blockData.get(bkey(m.x, m.y, m.z)); if (b) { b.txt = m.s; elDirty = true; } }
   if (m.k === 'zap') { bolts.push({ a: new THREE.Vector3(...m.a), b: new THREE.Vector3(...m.b), t: .28 }); sfx('zap', { x: m.a[0], z: m.a[2] }); burst(m.b[0], m.b[1], m.b[2], { kind: 'g', ch: '⚡', colors: ['#bfe8ff', '#8ab8ff'], n: 7, sp: 3, up: 2, g: 5, life: .5, size: .5 }); }
   if (m.k === 'tport') { sfx('tport', m); burst(m.x, m.y + .8, m.z, { kind: 'g', ch: '✦', colors: ['#c05aff', '#6ad0ff', '#ffffff'], n: 26, sp: 2.5, up: 3, g: 1, life: .9, size: .4 }); }
@@ -9407,7 +9421,8 @@ function xMsgC(m) {
   if (m.k === 'isl') xIsl = m.l;
   if (m.k === 'boom') { sfx('boom', m); burst(m.x, m.y, m.z, { kind: 'g', ch: '☁', colors: ['#f0f0f0', '#b0b0b8'], n: 9, sp: 2, up: 1.2, g: -.5, life: 1.1, size: .9 }); }
 }
-function mapIslands(g, toPx, d) { storyMap(g, toPx, d); { const P = (t, x, z, c) => { const [X, Y] = toPx(x, z); g.font = `700 ${14 * d}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3 * d; g.strokeStyle = '#2a1240'; g.strokeText(t, X, Y); g.fillStyle = c; g.fillText(t, X, Y); }; for (const q of twL) P('⚑', q[0], q[1], q[4] ? WOOLC(q[5]) : '#ffffff'); if (twV && twV.p) P('🏗', twV.p.x, twV.p.z, '#ffd166'); if (twV && twV.h) P('🏛', twV.h.x, twV.h.z, '#ff8a5a'); } g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = (13 * d) + 'px system-ui'; for (const [x, z, c] of xIsl) { const [a, b] = toPx(x, z); g.fillText(c ? '🏝' : '⚓', a, b); } }
+const mapOff = (g, x, y, d) => x < -20 * d || y < -20 * d || x > g.canvas.width + 20 * d || y > g.canvas.height + 20 * d; // значок за краем карты
+function mapIslands(g, toPx, d) { storyMap(g, toPx, d); { const P = (t, x, z, c) => { const [X, Y] = toPx(x, z); if (mapOff(g, X, Y, d)) return; g.font = `700 ${14 * d}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3 * d; g.strokeStyle = '#2a1240'; g.strokeText(t, X, Y); g.fillStyle = c; g.fillText(t, X, Y); }; for (const q of twL) P('⚑', q[0], q[1], q[4] ? WOOLC(q[5]) : '#ffffff'); if (twV && twV.p) P('🏗', twV.p.x, twV.p.z, '#ffd166'); if (twV && twV.h) P('🏛', twV.h.x, twV.h.z, '#ff8a5a'); } g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = (13 * d) + 'px system-ui'; for (const [x, z, c] of xIsl) { const [a, b] = toPx(x, z); if (!mapOff(g, a, b, d)) g.fillText(c ? '🏝' : '⚓', a, b); } }
 
 // ================= сюжет «Сердце миров»: путеводитель, осколки, испытания =================
 const STORY_L = {
@@ -9555,7 +9570,7 @@ function storyObjs(r) { // лепестки, звёзды, пчёлы и ого�
 }
 function storyBags() {
   for (const b of sBagG.splice(0)) scene.remove(b); if (!W) return;
-  for (const [x, y, z] of sBagL) { const g = new THREE.Group(), m = lam(0xb07a42); part(g, new THREE.SphereGeometry(.5, 12, 9), m, 0, .42, 0).scale.set(1, .88, 1); part(g, new THREE.CylinderGeometry(.14, .24, .3, 9), m, 0, .92, 0); part(g, new THREE.TorusGeometry(.17, .045, 6, 14).rotateX(Math.PI / 2), lam(0xffc93c), 0, .86, 0); const l = textSprite('🎒 Твои вещи', { size: 26, bg: 'rgba(160,80,20,.85)' }); l.position.y = 1.75; g.add(l); const beam = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, 40, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffa04a, transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 20; g.add(beam); g.position.set(x, y, z); scene.add(glue(g)); sBagG.push(g); }
+  for (const [x, y, z] of sBagL) { const g = new THREE.Group(), m = lam(0xb07a42); part(g, new THREE.SphereGeometry(.5, 12, 9), m, 0, .42, 0).scale.set(1, .88, 1); part(g, new THREE.CylinderGeometry(.14, .24, .3, 9), m, 0, .92, 0); part(g, new THREE.TorusGeometry(.17, .045, 6, 14).rotateX(Math.PI / 2), lam(0xffc93c), 0, .86, 0); const l = textSprite('🎒 Твои вещи', { size: 26, bg: 'rgba(160,80,20,.85)' }); l.position.y = 1.75; g.add(l); const beam = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, 40, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffa04a, transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); beam.position.y = 20; g.add(beam); g.position.set(x, y, z); scene.add(glue(g)); sBagG.push(g); }
 }
 const myRun = () => { for (const k in sRuns) if (sRuns[k] && sRuns[k].by.includes(myId)) return sRuns[k]; return null; };
 function storyRuns() {
@@ -9831,7 +9846,7 @@ function gMsg(m) {
   if (m.k === 'gb') { const T = ['+5 ✦', tr('Еда в дорогу'), tr('Мотор, колёса и бензин'), '+12 ✦', '', '+20 ✦', '+40 ✦'][m.i]; banner(tr('День') + ' ' + (m.i + 1), T); sfx('fanfare'); if (m.w) { $('xModal').hidden = true; setTimeout(() => talk('Сундук за вход', '🎁', [() => [E('p', '', 'Сегодня внутри случайная награда:'), prizeBox(m.w)]]), 900); } }
   if (m.k === 'gs') { gEvSet(m.s); const k = m.go || m.soon, I = S_INFO[k]; if (m.go) { banner(I[0] + ' ' + tr(I[1]) + '!', I[2]); sfx('fanfare'); } else toast(I[0] + ' ' + tr('Через 5 минут') + ': ' + tr(I[1])); }
 }
-function gMakeMark() { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffd166 }); part(g, new THREE.TorusGeometry(1.5, .14, 8, 28), m, 0, 2, 0); const b = part(g, new THREE.CylinderGeometry(.5, .5, 22, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false }), 0, 11, 0); b.castShadow = false; scene.add(g); return g; }
+function gMakeMark() { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffd166 }); part(g, new THREE.TorusGeometry(1.5, .14, 8, 28), m, 0, 2, 0); const b = part(g, new THREE.CylinderGeometry(.5, .5, 22, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: .16, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }), 0, 11, 0); b.castShadow = false; scene.add(g); return g; }
 const gCol = new THREE.Color(), gMat4 = new THREE.Matrix4();
 function stepGames(dt, now) {
   if (!me || !gA) return; const p = me.g.position;
@@ -10027,7 +10042,7 @@ function stepStory(dt, now) {
   const [ar, box] = el.children; ar.hidden = !ds; ar.firstChild.style.transform = `rotate(${an}rad)`; for (const [e, t] of [[ar.lastChild, ds], [box.firstChild, tr(g[0])], [box.lastChild, tr(g[1])]]) if (e.textContent !== t) e.textContent = t;
 }
 function storyMap(g, toPx, d) {
-  if (!sW) return; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const s of sW.sites) { if (isFar(s.key) && !(sSt && (sSt.c >= 3 || sSt.vis.includes(s.b)))) continue; const [x, y] = toPx(s.ax, s.az), have = hasSh(s.key); g.globalAlpha = have ? .55 : 1; g.fillStyle = have ? '#2f6a4a' : '#2a1240'; g.strokeStyle = STORY_L[s.key].c; g.lineWidth = 2 * d; g.beginPath(); g.arc(x, y, 9 * d, 0, 7); g.fill(); g.stroke(); g.font = 11 * d + 'px system-ui'; g.fillStyle = '#fff'; g.fillText(STORY_L[s.key].ic, x, y + d); g.globalAlpha = 1; }
+  if (!sW) return; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const s of sW.sites) { if (isFar(s.key) && !(sSt && (sSt.c >= 3 || sSt.vis.includes(s.b)))) continue; const [x, y] = toPx(s.ax, s.az), have = hasSh(s.key); if (mapOff(g, x, y, d)) continue; g.globalAlpha = have ? .55 : 1; g.fillStyle = have ? '#2f6a4a' : '#2a1240'; g.strokeStyle = STORY_L[s.key].c; g.lineWidth = 2 * d; g.beginPath(); g.arc(x, y, 9 * d, 0, 7); g.fill(); g.stroke(); g.font = 11 * d + 'px system-ui'; g.fillStyle = '#fff'; g.fillText(STORY_L[s.key].ic, x, y + d); g.globalAlpha = 1; }
   g.font = 13 * d + 'px system-ui'; { const [x, y] = toPx(...sW.npc); g.fillText('🧔', x, y); } TALE.map(g, toPx, d); g.font = 13 * d + 'px system-ui'; if (sSt && sSt.c >= 4 && sW.sky) { const [x, y] = toPx(sW.sky.x, sW.sky.z); g.fillText('☁️', x, y); } for (const e of sEv) { const [x, y] = toPx(e.x, e.z); g.fillText({ way: '🧳', camp: '⛺', ruin: '🏛' }[e.k], x, y); } for (const b of sBagL) { const [x, y] = toPx(b[0], b[2]); g.fillText('🎒', x, y); }
 }
 
@@ -10217,6 +10232,7 @@ const padVoid = () => { const c = $('cross'), show = fp || (PAD.on && padAims() 
 function padStep(now) {
   requestAnimationFrame(padStep); const dt = Math.min(.05, (now - PAD.t) / 1000); PAD.t = now;
   if (!navigator.getGamepads) return;
+  if (!PAD.on && !PAD.wiz && !DS.on && $('setModal').hidden && !DS.test && ++PAD.idle % 8) return; // геймпада нет — спрашиваем о нём изредка
   let R = null; for (const gp of padList()) if (gp.connected) { const r = padRead(gp), act = r.b.some(v => v > .4) || Math.hypot(r.ax[0], r.ax[1]) > .35 || Math.hypot(r.ax[2], r.ax[3]) > .35 || (gp.index === 'ds' && (DS.click || (SET.tpad && !!DS.tp[0] && !!DS.tpWas[0] && Math.abs(DS.tp[0].x - DS.tpWas[0].x) > 12)));
     if (act && document.hasFocus() && !PAD.wiz) { if (PAD.gp?.index !== gp.index) PAD.prev = Array(16).fill(true); PAD.gp = gp; if (PAD.id !== gp.id) { PAD.id = gp.id; padBox(); } padMode(true); audioInit(); } if (PAD.gp?.index === gp.index) { PAD.gp = gp; R = r; } }
   if (DS.on) dsMove(now, padRoot()); padOut(now, padRoot());
@@ -10492,7 +10508,7 @@ function frame(now) {
       sx += me.kx * dt; sz += me.kz * dt; const kd = Math.exp(-(me.hand === 'sled' ? 1.5 : 4) * dt); me.kx *= kd; me.kz *= kd;
       const onGround = p.y <= (me.groundY ?? p.y) + .05;
       const mountBody = ridingMob && IslandWorld.mobBody(ridingMob.kind, ridingMob.baby, true);
-      const mountObs = ridingMob && (car ? W.obsNear(p.x, p.z).filter(o => (o.rock && VEH[car.kind].climb) || !IslandWorld.mobHits(p.x, me.rideY ?? W.ground(p.x, p.z), p.z, mountBody, o)) : W.obsNear(p.x, p.z));
+      const mountObs = ridingMob && (car ? stepObs(p.x, p.z).filter(o => (o.rock && VEH[car.kind].climb) || !IslandWorld.mobHits(p.x, me.rideY ?? W.ground(p.x, p.z), p.z, mountBody, o)) : stepObs(p.x, p.z));
       const paths = [[sx,sz],[sx,0],[0,sz]];
       if (car && Math.abs(sz)>Math.abs(sx)) [paths[1],paths[2]]=[paths[2],paths[1]];
       let impact=null, wall=false, c = null; const walkN = ridingMob ? 1 : Math.max(1, Math.ceil(Math.hypot(sx, sz) / .2)); // пешком — шажками, чтобы не проскочить тонкую стену
@@ -10515,7 +10531,7 @@ function frame(now) {
       }
       if (impact) { p.x=impact.x; p.z=impact.z; me.rideY=impact.y; wall=true; }
       if (car && !VEH[car.kind].air) { if (wall) carWall(car, mountBody, mountObs, dt, now); carCars(car, dt, now); }
-      if (!ridingMob) { const L = me.cave ? me.cave.solid || me.cave.pillars : W.obsNear(p.x, p.z), q = W.collide(p.x, p.z, .42, p.y + .3, L, .38); p.x = q.x; p.z = q.z; if (!c || q.climb) c = q;
+      if (!ridingMob) { const L = me.cave ? me.cave.solid || me.cave.pillars : stepObs(p.x, p.z), q = W.collide(p.x, p.z, .42, p.y + .3, L, .38); p.x = q.x; p.z = q.z; if (!c || q.climb) c = q;
         const low = me.cave ? [] : L.filter(o => o.blk && o.top > p.y + .05 && o.top <= p.y + .7 && p.x > o.x0 - .6 && p.x < o.x1 + .6 && p.z > o.z0 - .6 && p.z < o.z1 + .6 && !headFree(Math.max(o.x0, Math.min(o.x1, p.x)), Math.max(o.z0, Math.min(o.z1, p.z)), o.top, L)); // ступенька под низким потолком — стена
         if (low.length) { const w = W.collide(p.x, p.z, .42, p.y + .01, low, 0); p.x = w.x; p.z = w.z; } }
       }
@@ -10524,7 +10540,7 @@ function frame(now) {
       if (!ridingMob) for (const a of others.values()) { const dx = p.x - a.g.position.x, dz = p.z - a.g.position.z, d = Math.hypot(dx, dz); if (d < .84 && d > 1e-4 && Math.abs(a.g.position.y - p.y) < 1.6) { const push = (.84 - d) * .5; p.x += dx / d * push; p.z += dz / d * push; } }
       if (!ridingMob) for (const o of mobs.values()) { if (o.rider || o.car || o.veh) continue; if (o.kind === 8 || o.owner || o.kind === 40 && (o.v === 40 || o.v === 43 || o.v === 45 || o.v > 39 && Math.abs(o.g.position.y - p.y) > 3)) continue; const R = { 40: 1.5, 3: .8, 2: .8, 5: .5, 9: .8, 10: 1.9, 11: .8, 6: .9 }[o.kind] || 1.15, dx = p.x - o.g.position.x, dz = p.z - o.g.position.z, d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x += dx / d * (R - d) * .6; p.z += dz / d * (R - d) * .6; } }
       if (!car && !me.cave) { // машины твёрдые и для пешего, и для всадника
-        const foot = ridingMob ? me.rideY ?? W.ground(p.x, p.z) : p.y; if (carBlock(p, foot, ridingMob ? mountBody.r * .8 : .36, dt, ridingMob ? mountBody.h : 1.7) && !ridingMob) { const q = W.collide(p.x, p.z, .42, p.y + .3, W.obsNear(p.x, p.z), .38); p.x = q.x; p.z = q.z; }
+        const foot = ridingMob ? me.rideY ?? W.ground(p.x, p.z) : p.y; if (carBlock(p, foot, ridingMob ? mountBody.r * .8 : .36, dt, ridingMob ? mountBody.h : 1.7) && !ridingMob) { const q = W.collide(p.x, p.z, .42, p.y + .3, stepObs(p.x, p.z), .38); p.x = q.x; p.z = q.z; }
       }
       if (ridingMob) {
         const floor = me.rideY ?? W.ground(p.x, p.z);
@@ -10542,7 +10558,7 @@ function frame(now) {
         if (hot && p.y > W.ground(p.x, p.z) + 45) me.vy = Math.min(me.vy, 0);
         if (!me.cave && p.y > -20) PLACE.lift(p, dt, keys.Space && !typing());
         if (PLACE.sea()) PLACE.swimV(dt, keys.Space && !typing(), keys.ShiftLeft || keys.ShiftRight, p); else me.vy -= (hot ? 5 : balloon ? (me.vy > 0 ? 11 : 7) : gOn('moon') && !gMe ? 7.5 : 22) * dt; if ((balloon || hot) && me.vy < -3) me.vy = -3; if (me.chute) { if (me.vy < -2.6) me.vy = -2.6; me.chute.visible = me.vy < 0; } if (me.hand === 'parachute' && me.vy < -2.4) me.vy = -2.4; p.y += me.vy * dt;
-        for (const o of blockObsNear(p.x, p.z)) if (p.x > o.x0 - .3 && p.x < o.x1 + .3 && p.z > o.z0 - .3 && p.z < o.z1 + .3 && p.y + 1.8 > o.bot && p.y + .8 < o.bot && me.vy > 0) { p.y = Math.max(me.groundY, Math.min(p.y, o.bot - 1.81)); me.vy = 0; }
+        for (const o of obsCell(p.x, p.z)) if (p.x > o.x0 - .3 && p.x < o.x1 + .3 && p.z > o.z0 - .3 && p.z < o.z1 + .3 && p.y + 1.8 > o.bot && p.y + .8 < o.bot && me.vy > 0) { p.y = Math.max(me.groundY, Math.min(p.y, o.bot - 1.81)); me.vy = 0; }
         const house = !me.cave && W.houseAt(p.x, p.z);
         if (house && me.vy > 0) {
           const ceiling = ceilingAt(p.x, p.z, p.y - me.vy * dt);
