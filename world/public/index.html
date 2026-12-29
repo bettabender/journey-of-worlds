@@ -1284,6 +1284,8 @@ body.tch #emoList kbd{display:none}
    <p id="setQInfo"></p>
    <div class="setgrid">
     <label for="sRes">Чёткость картинки</label><input id="sRes" type="range" min="0.5" max="1" step="0.05" title="Левее — картинка мягче, а игра быстрее">
+    <label for="sDyn">Плавающая чёткость: мягче, когда игра тормозит</label><input id="sDyn" type="checkbox">
+    <label for="sCap">Предел FPS</label><select id="sCap" class="field" style="width:178px;padding:6px 8px;font-size:13px"><option value="0">Без предела</option><option value="60">60</option><option value="30">30 — телефон меньше греется</option></select>
     <label for="sLine">Контуры, как в мультике</label><select id="sLine" class="field" style="width:178px;padding:6px 8px;font-size:13px"><option value="0">Нет</option><option value="1">Тонкие</option><option value="2">Заметные</option></select>
     <label for="sGrass">Трава</label><select id="sGrass" class="field" style="width:178px;padding:6px 8px;font-size:13px"><option value="0">Редкая</option><option value="1">Обычная</option><option value="2">Густая</option><option value="3">Очень густая</option></select>
     <label for="sShd">Дальность теней</label><input id="sShd" type="range" min="0.6" max="3" step="0.1">
@@ -1293,6 +1295,7 @@ body.tch #emoList kbd{display:none}
     <label for="sWater">Живая вода: волны, пена, отражения</label><input id="sWater" type="checkbox">
     <label for="sGlare">Блики от фар и фонарей</label><input id="sGlare" type="checkbox">
    </div>
+   <button class="ghost" id="sPace" type="button">Замер скорости</button>
   </section>
   <section data-tab="cam" hidden>
    <div class="setgrid">
@@ -1350,7 +1353,7 @@ body.tch #emoList kbd{display:none}
 <div id="stick"><div id="knob"></div></div><div id="stickHint">ходить</div>
 <div id="touchBtns" hidden><button id="actBtn">Действие</button><button id="hitBtn">Удар</button><button id="throwBtn">Снежок</button><button id="jumpBtn">Прыжок</button></div>
 
-<script src="/i18n.js"></script>
+<script src="/i18n.js" data-en="/i18n-en.js"></script>
 <script src="/three.min.js"></script>
 <script src="/lands.js"></script>
 <script src="/armor.js"></script>
@@ -1374,6 +1377,7 @@ body.tch #emoList kbd{display:none}
 <script src="/epic.js"></script>
 <script src="/tale.js"></script>
 <script src="/studio.js"></script>
+<script src="/pace.js"></script>
 <script src="/sounds.js"></script>
 <script src="/game.js"></script>
 <script src="/ui.js"></script>

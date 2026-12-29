@@ -9,7 +9,7 @@ window.SMP = (() => {
   async function load() {
     if (state || !S || !on) return; state = 1;
     try {
-      const r = await fetch('/sounds.bin?v=be91c434'); if (!r.ok) throw Error(r.status); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), c = S.ctx;
+      const r = await fetch('/sounds.bin?v=be91c434', { priority: 'low' }); if (!r.ok) throw Error(r.status); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), c = S.ctx;
       for (const h of H) {
         const a = await c.decodeAudioData(b.slice(4 + n + h.o, 4 + n + h.o + h.l));
         if (h.n[0] !== '~') { const d = a.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .012) i++; (clips[h.n] ||= []).push({ a, g: h.g, at: Math.max(0, i / a.sampleRate - .002) }); continue; } // кодек добавляет тишину в начало

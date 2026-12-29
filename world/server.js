@@ -142,7 +142,7 @@ const FILES = {
   '/game.js': 'public/game.js', '/ui.js': 'public/ui.js', '/ui.css': 'public/ui.css', '/sounds.js': 'public/sounds.js', '/sounds.bin': 'public/sounds.bin',
   '/shared.js': 'public/shared.js',
   '/map.js': 'public/map.js',
-  '/trees.js': 'public/trees.js', '/ground.js': 'public/ground.js',
+  '/trees.js': 'public/trees.js', '/ground.js': 'public/ground.js', '/pace.js': 'public/pace.js',
   '/moves.js': 'public/moves.js',
   '/heroes.js': 'public/heroes.js',
   '/looks.js': 'public/looks.js',
@@ -153,25 +153,25 @@ const FILES = {
   '/tale.js': 'public/tale.js',
   '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js', '/skills.js': 'public/skills.js', '/pets.js': 'public/pets.js', '/places.js': 'public/places.js', '/trade.js': 'public/trade.js', '/lore.js': 'public/lore.js', '/garage.js': 'public/garage.js', '/physics.js': 'public/physics.js',
   '/studio.js': 'public/studio.js',
-  '/i18n.js': 'public/i18n.js',
+  '/i18n.js': 'public/i18n.js', '/i18n-en.js': 'public/i18n-en.js',
   '/icon.svg': 'public/icon.svg',
   '/logo.svg': 'public/logo.svg',
   '/three.min.js': 'public/three.min.js',
 };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.css': 'text/css; charset=utf-8', '.bin': 'application/octet-stream' };
-const carAudio = require('./car-audio'), site = require('./site');
+const carAudio = require('./car-audio'), site = require('./site'), assets = require('./assets'), wire = require('./wire');
+for (const f of new Set(Object.values(FILES))) assets.get(f); // сжимаем сразу, не дожидаясь первого гостя
 const server = http.createServer((req, res) => {
   if (req.url.startsWith('/car-sound/')) return carAudio.serve(req, res);
   if (req.url.split('?')[0] === '/online') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ n: onlineTotal(), worlds: rooms.size })); }
   if (site.serve(req, res)) return;
   const f = FILES[req.url.split('?')[0]];
   if (!f) { res.writeHead(404); return res.end('not found'); }
+  if (!f.endsWith('.html')) return assets.serve(req, res, f, TYPES[path.extname(f)]);
   fs.readFile(path.join(__dirname, f), (err, data) => {
     if (err) { res.writeHead(500); return res.end(); }
-    const tag = f.endsWith('.html') ? null : 'W/"' + require('crypto').createHash('sha1').update(data).digest('base64url').slice(0, 16) + '"'; // файл не менялся — браузеру хватит короткого «то же самое»
-    if (tag && req.headers['if-none-match'] === tag) { res.writeHead(304, { ETag: tag, 'Cache-Control': 'no-cache' }); return res.end(); }
-    res.writeHead(200, { ...(tag ? { ETag: tag } : {}), 'Content-Type': TYPES[path.extname(f)], 'Cache-Control': f.endsWith('.bin') ? 'public, max-age=2592000' : 'no-cache', ...(f.endsWith('.html') ? { Vary: 'Accept-Language' } : {}) });
-    res.end(f.endsWith('.html') ? site.home(req, data.toString()) : data);
+    res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-cache', Vary: 'Accept-Language' });
+    res.end(assets.stamp(site.home(req, data.toString()), FILES));
   });
 });
 
@@ -1034,7 +1034,7 @@ class Room {
     }
     if (![...this.gems.values()].some(g => Math.hypot(g.x - me.x, g.z - me.z) < 90)) this.spawnGemNear(me.x, me.z, 30, 70, 1);
     this.players.set(ws, me);
-    send(ws, {
+    wire.pack(ws, {
       t: 'welcome', id: me.id, seed: this.seed, me: pub(me), nh: [...W.noHouse()], tag: this.tagG ? [this.tagG.it, this.tagG.until] : 0,
       players: [...this.players.values()].filter(p => p !== me).map(pub),
       chat: this.chatLog, flowers: this.flowers, gems: [...this.gems.values()], score: this.score, lb: this.leaderboard(),
@@ -2863,17 +2863,7 @@ class Room {
     }
 
     if (!this.players.size) return;
-    const pl = [...this.players.values()].map(p => [p.id, r2(p.x), r2(p.y), r2(p.z), r2(p.ry), p.mv, ...(p.hp < 99.5 ? [Math.max(0, Math.round(p.hp))] : [])]); // здоровье — только если не полное
-    const tor = this.tors.map(t => [t.id, r2(t.x), r2(t.z)]);
-    const b = [r2(ball.x), r2(ball.y), r2(ball.z), r2(ball.vx), r2(ball.vy), r2(ball.vz)];
-    if (this.tickN % 2) { const s = JSON.stringify({ t: 's', p: pl, b, tor }); for (const ws of this.players.keys()) if (ws.readyState === 1) ws.send(s); return; }
-    const mobs = [...this.mobs.values()];
-    for (const [ws, me] of this.players) {
-      if (ws.readyState !== 1) continue;
-      const ml = [];
-      for (const m of mobs) if (Math.abs(m.x - me.x) < 120 && Math.abs(m.z - me.z) < 120) ml.push([m.id, m.kind, r2(m.x), r2(m.y), r2(m.z), r2(m.ry), m.st, m.baby > now ? m.v | 16 : m.v, m.rider, m.owner, m.name, isVeh(m.kind) ? this.vinfo(m, me) : m.lvl | 0, ...(m.car ? [m.car] : m.hp0 || BOSS.has(m.kind) ? [0, Math.max(0, Math.round(m.hp)), Math.round(m.hp0 || MAXHP[m.kind])] : [])]);
-      ws.send(JSON.stringify({ t: 's', p: pl, b, m: ml, tor }));
-    }
+    this.sendState(now);
   }
   saveData() {
     const now = Date.now();
@@ -3119,6 +3109,7 @@ class Room {
 const rooms = new Map(), extras = require('./extras')(Room, { ACH, BLOCKS, BS, VEH, ITEMS, ITEM_NAMES, HOST, BOSS, isVeh, num, int, clean, censor, hasBad, r2, wrap, collide, plotS, readJSON, writeJSON, profiles, rooms: () => rooms,
   accounts, markProf: () => { profDirty = true; }, dataPath: f => path.join(DATA, f), mobHits, blockBox, lvlOf, seatHeight, mobBody });
 require('./machines')(Room, { GD, EL, COOKED, ITEMS, BLOCKS, VEH, TUNE, tuneCost, BS, ITEM_NAMES, HOST, isVeh, int, num, clean, hasBad, censor, r2, wrap, blockBox, mobHits, seatHeight, mobBody, collide, EL_N: Math.max(1, Math.round(.2 / TICK)) });
+require('./wire')(Room, { isVeh, BOSS, MAXHP, r2 });
 require('./crash')(Room, { VEH, HOST, BOSS, isVeh, r2, num, wrap, mobHits, seatHeight });
 require('./level')(Room, { BS, blockBox, EL, OWN: '~story' });
 require('./voyage')(Room, { VEH, BS, isVeh, num, r2, wrap, mobHits, seatHeight, mobBody, MAXHP, TICK });
@@ -3247,6 +3238,7 @@ wss.on('connection', (ws, req) => {
           hat: Number.isInteger(m.hat) && m.hat >= 0 && m.hat <= 9 ? m.hat : 0,
           ry: 0, mv: 0, cd: {}, prof, uid: acc.token.slice(0, 12),
         };
+        ws.delta = m.d === 1; // страница понимает сжатую карту и «только изменения»
         getRoom(m.world).add(ws, me);
       }).catch(e => { busy = false; console.error('auth', e); send(ws, { t: 'auth', err: 'Ошибка входа, попробуй ещё раз' }); });
       return;

@@ -162,7 +162,7 @@
       g.add(S.mesh()); for (const q of gm) g.add(new THREE.Mesh(q, cloud)); g.userData.pads = L.pads.map(q => { const d = part(g, new THREE.CylinderGeometry(1.1, 1.2, .1, 18), lam(0xdff4ff), q[0], q[2] + .05, q[1]), t = part(g, new THREE.TorusGeometry(.8, .07, 5, 18).rotateX(Math.PI / 2), basic(0x5ad0ff), q[0], q[2] + .3, q[1]); return t; });
       items(p, L, g); return bake(g, [...g.userData.pads, ...g.userData.n, g.userData.chest]);
     }
-    function items(p, L, g) { const U = g.userData; U.n = L.nodes.map(n => { const m = model(n); m.position.set(n.x, (L.isles ? n.y : floor(L, n.x, n.z)), n.z); m.rotation.y = n.x * 3; g.add(m); return m; }); const y = L.isles ? L.chest[2] : floor(L, L.chest[0], L.chest[1]), c = U.chest = chestM(new THREE.Color(KIND[p.k].c).getHex()); c.position.set(L.chest[0], y, L.chest[1]); g.add(c); const gl = glowSprite(0xffd36a, 4); gl.position.set(L.chest[0], y + 1, L.chest[1]); gl.material.opacity = .5; g.add(gl); fresh(p, g); }
+    function items(p, L, g) { const U = g.userData; U.n = L.nodes.map(n => { const m = bake(model(n)); m.position.set(n.x, (L.isles ? n.y : floor(L, n.x, n.z)), n.z); m.rotation.y = n.x * 3; g.add(m); return m; }); const y = L.isles ? L.chest[2] : floor(L, L.chest[0], L.chest[1]), c = U.chest = chestM(new THREE.Color(KIND[p.k].c).getHex()); c.position.set(L.chest[0], y, L.chest[1]); g.add(c); const gl = glowSprite(0xffd36a, 4); gl.position.set(L.chest[0], y + 1, L.chest[1]); gl.material.opacity = .5; g.add(gl); fresh(p, g); }
     const fresh = (p, g) => { const t = performance.now(); (g.userData.n || []).forEach((m, i) => { m.visible = !((gone.get(p.id + '/' + i) || 0) > t); }); };
 
     // ---------- вход и выход ----------

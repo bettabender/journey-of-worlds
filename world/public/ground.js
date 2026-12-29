@@ -131,7 +131,7 @@ const run = it => { let r; do r = it.next(); while (!r.done); return r.value; };
 make.run = run;
 
 if (typeof document === 'undefined' && root.importScripts) { // отдельный поток
-  root.importScripts('/three.min.js', '/lands.js', '/shared.js', '/trees.js');
+  root.importScripts(...(root.location.hash ? root.location.hash.slice(1).split(',') : ['/three.min.js', '/lands.js', '/shared.js', '/trees.js'])); // те же адреса, что у страницы: второй раз не скачиваем
   let W = null, K = null, ep = 0, rich = true; const none = new Set();
   root.onmessage = e => {
     const m = e.data;

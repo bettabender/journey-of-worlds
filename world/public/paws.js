@@ -38,8 +38,8 @@
     for (const m of list) { M.multiplyMatrices(inv, m.matrixWorld); nm.getNormalMatrix(M); const q = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, a = q.attributes.position, n = q.attributes.normal, c = m.material.color; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(M); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); C.push(c.r, c.g, c.b); } }
     geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(C, 3)); BK.set(key, geo); return geo;
   }
-  function finish(o, key) {
-    if (!o.paw) return o; o.g.updateMatrixWorld(true); const mat = new T.MeshLambertMaterial({ color: 0xffffff, flatShading: true, vertexColors: true }), inv = new T.Matrix4();
+  function finish(o, key, shared) {
+    if (!o.paw) return o; o.g.updateMatrixWorld(true); const mat = shared || new T.MeshLambertMaterial({ color: 0xffffff, flatShading: true, vertexColors: true }), inv = new T.Matrix4();
     o.paw.forEach((l, i) => {
       const own = g => g.children.filter(m => m.isMesh), A = own(l.pv), B = own(l.kn), D = own(l.ft), k = key + ':' + i;
       const G = [[l.pv, A], [l.kn, B], [l.ft, D]].map(([g, L], j) => bake(k + ':' + j, L, inv.copy(g.matrixWorld).invert()));
@@ -47,7 +47,7 @@
       for (const [g, L] of [[l.pv, A], [l.kn, B], [l.ft, D]]) for (const m of L) g.remove(m);
       l.near = [mesh(l.pv, G[0], mat), l.kn]; mesh(l.kn, G[1], mat); mesh(l.ft, G[2], mat); l.far = mesh(l.pv, fg, mat);
     });
-    o.mats.push(mat); o.pw = null; show(o, 0); return o;
+    if (!shared) o.mats.push(mat); o.pw = null; show(o, 0); return o;
   }
   function show(o, near) { for (const l of o.paw) { if (!l.far) continue; l.far.visible = !near; for (const m of l.near) m.visible = !!near; l.pv.rotation.set(0, 0, 0); l.pv.scale.y = 1; } o.pawNear = near; }
   const far = o => { if (o.pawNear) { show(o, 0); o.pw = null; o.body.position.set(0, 0, 0); } };

@@ -67,7 +67,9 @@ No build step and no game engine: plain JavaScript, [three.js](https://threejs.o
 | `world/story.js`, `play.js`, `foes.js`, `town.js`, `ways.js` and others | Story, mini-games, bosses, town, pathfinding |
 | `world/public/game.js` | The client: rendering, controls, interface |
 | `world/public/shared.js` | Terrain and rules shared by the client and the server |
-| `world/public/i18n.js` | English translation |
+| `world/public/i18n.js`, `i18n-en.js` | Translation code and the English dictionary (loaded only in English) |
+| `world/public/pace.js` | FPS limit, floating sharpness, speed test |
+| `world/wire.js`, `world/assets.js` | What the server sends about movement; compressed and cached game files |
 | `world/site.js` | Pages and metadata for search engines |
 
 Code comments are in Russian.

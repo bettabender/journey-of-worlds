@@ -492,3 +492,8 @@ body.tch #touchBtns #skHud button i{line-height:36px}
  body.tch #touchBtns #skHud{right:calc(100% + 3px)}
  body.tch.playing #stickHint{left:max(6px,env(safe-area-inset-left))}
 }
+/* замер скорости */
+#paceBox{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:60;width:min(440px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;box-sizing:border-box;padding:12px 14px;border-radius:14px;background:#071a21;border:1px solid #2f5a60;color:#e6f4f5;font-size:13px;line-height:1.35}
+#paceBox h3{margin:6px 0 2px;font-size:17px}#paceBox p{margin:4px 0;font-size:14px}#paceBox small{opacity:.8}
+#paceBox table{width:100%;border-collapse:collapse;margin:6px 0;font-variant-numeric:tabular-nums}#paceBox th{font-weight:600;opacity:.7}#paceBox :is(th,td){text-align:right;padding:3px 0 3px 8px;border-bottom:1px solid #ffffff14}#paceBox :is(th,td):first-child{text-align:left;padding-left:0}
+#paceBox .pi{display:grid;gap:1px;font-size:11.5px;opacity:.85;overflow-wrap:anywhere}#paceBox .pb{display:flex;gap:8px;margin:8px 0 4px}#paceBox .pb button{flex:1;margin:0}

@@ -208,7 +208,7 @@ const D2 = W.DG, P = S.paths, seg = []; // соседние клетки сое�
   root.MapPaint = { T, paint, apply };
 
   if (typeof document === 'undefined' && root.importScripts) { // мы в отдельном потоке
-    root.importScripts('/lands.js', '/shared.js');
+    root.importScripts(...(root.location.hash ? root.location.hash.slice(1).split(',') : ['/lands.js', '/shared.js']));
     let S = null, ep = 0;
     root.onmessage = e => {
       const m = e.data;
