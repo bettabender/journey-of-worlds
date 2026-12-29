@@ -9,12 +9,13 @@ const seedOf = t => t.q ?? (Math.imul(Math.round(t.x * 64), 73856093) ^ Math.imu
 
 root.Trees = ({ THREE, PALS, rich: isRich, height, fx: fxEnv }) => {
   // ---------- холст: треугольники одной модели ----------
-  let P = new Float32Array(9 * 3000), K = new Float32Array(9 * 3000), n = 0, R = Math.random, rich = true;
+  let P = new Float32Array(9 * 3000), K = new Float32Array(9 * 3000), n = 0, R = Math.random, rich = true, lo = false, mute = false; // lo — вид издалека: та же форма из меньшего числа граней
   const rnd = (a, b) => a + R() * (b - a), one = a => a[Math.floor(R() * a.length)];
   const hexes = new Map(), tmpC = new THREE.Color();
   const hx = c => { let v = hexes.get(c); if (!v) { tmpC.set(c); hexes.set(c, v = [tmpC.r, tmpC.g, tmpC.b]); } return v; };
   const tone = (c, f) => [c[0] * f, c[1] * f, c[2] * f], mix = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
   function tri(ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b) {
+    if (mute) return;
     if (n + 9 > P.length) { const p = new Float32Array(P.length * 2), k = new Float32Array(P.length * 2); p.set(P); k.set(K); P = p; K = k; }
     P[n] = ax; P[n + 1] = ay; P[n + 2] = az; P[n + 3] = bx; P[n + 4] = by; P[n + 5] = bz; P[n + 6] = cx; P[n + 7] = cy; P[n + 8] = cz;
     for (let i = 0; i < 9; i += 3) { K[n + i] = r; K[n + i + 1] = g; K[n + i + 2] = b; }
@@ -43,6 +44,7 @@ root.Trees = ({ THREE, PALS, rich: isRich, height, fx: fxEnv }) => {
   const L80 = [1, 2, 3, 4, 5, 6].map(i => lump(new THREE.IcosahedronGeometry(1, 1), i * 91, .24, .45, .55, .17));
   const L32 = [1, 2, 3, 4, 5].map(i => lump(new THREE.OctahedronGeometry(1, 1), i * 57, .26, .45, .55, .16));
   const L20 = [1, 2, 3].map(i => lump(new THREE.IcosahedronGeometry(1, 0), i * 33, .34, .5, .5));
+  const L8 = [1, 2, 3].map(i => lump(new THREE.OctahedronGeometry(1.08, 0), i * 21, .3, .5, .55));
   const ROCK = [1, 2, 3, 4, 5].map(i => lump(new THREE.DodecahedronGeometry(1, 0), i * 71 + 3, .3, .9, .75));
 
   // цвет листвы: сверху тёплый и светлый, снизу прохладный и тёмный
@@ -56,14 +58,15 @@ root.Trees = ({ THREE, PALS, rich: isRich, height, fx: fxEnv }) => {
         Math.min(1, base[0] * k + (1 - base[0]) * w * .42), Math.min(1, base[1] * k + (1 - base[1]) * w * .3), Math.min(1, base[2] * k * (1 + d * .16)));
     }
   }
-  const big = (x, y, z, r, h, c) => blob(one(rich ? L80 : L32), x, y, z, r, h, r, c);
-  const mid = (x, y, z, r, h, c) => blob(one(rich ? L32 : L20), x, y, z, r, h, r, c);
+  const big = (x, y, z, r, h, c) => { const A = rich ? L80 : L32, s = one(A); blob(lo ? L20[A.indexOf(s) % 3] : s, x, y, z, r, h, r, c); };
+  const mid = (x, y, z, r, h, c) => { const A = rich ? L32 : L20, s = one(A); blob(lo ? L8[A.indexOf(s) % 3] : s, x, y, z, r, h, r, c); };
 
   // ---------- стволы и ветви: трубка по точкам [x, y, z, r] ----------
   // o.flare — корни звездой у земли, o.lit — доля осветления кверху, o.tip — сходится в остриё, o.cols — цвет колец по очереди
   function tube(pts, sides, col, o = {}) {
     const m = pts.length, a0 = o.a ?? R() * PI2; let prev = null, shades = [];
     for (let i = 0; i < sides; i++) shades.push(.88 + R() * .24);
+    if (lo && !mute) { if (pts[0][3] < .1) return [[], []]; if (sides > 4) sides = 4; if (pts.length > 4) return tube([pts[0], pts[pts.length >> 1], pts[pts.length - 1]], 3, col, { ...o, a: a0, rib: 0, flare: 0 }); }
     const d0 = pts[1], vert = Math.abs(d0[1] - pts[0][1]) > Math.hypot(d0[0] - pts[0][0], d0[2] - pts[0][2]), hl = Math.hypot(d0[0] - pts[0][0], d0[2] - pts[0][2]) || 1, ref = vert ? [0, 0, 1] : [(pts[0][2] - d0[2]) / hl, 0, (d0[0] - pts[0][0]) / hl]; let first = null; // опорная ось не совпадает с направлением ни в одном колене
     for (let j = 0; j < m; j++) {
       const q = pts[j], A = pts[Math.max(0, j - 1)], B = pts[Math.min(m - 1, j + 1)]; let dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
@@ -82,6 +85,7 @@ root.Trees = ({ THREE, PALS, rich: isRich, height, fx: fxEnv }) => {
     return [first, prev];
   }
   const limb = (a, b, r0, r1, col, bend = .2) => { // ветка с изломом: сначала в сторону, потом вверх
+    if (lo && r0 < .15) { for (let i = rich ? 5 : 4; i--;) R(); return; }
     const mx = lerp(a[0], b[0], .55), mz = lerp(a[2], b[2], .55), my = lerp(a[1], b[1], .55 - bend);
     if (rich) tube([[a[0], a[1], a[2], r0], [mx, my, mz, (r0 + r1) * .5], [b[0], b[1], b[2], r1]], 4, col, { dark: .9 });
     else tube([[a[0], a[1], a[2], r0], [b[0], b[1], b[2], r1]], 3, col, { dark: .9 });
@@ -96,11 +100,12 @@ root.Trees = ({ THREE, PALS, rich: isRich, height, fx: fxEnv }) => {
   }
   const quad = (a, b, c, d, k) => { T3(a, b, c, k); T3(a, c, d, k); };
   const gem = (x, y, z, r, h, c) => { // маленький восьмигранник: яблоко, орех, искра
+    if (lo) return;
     const V = [[x + r, y, z], [x, y, z + r], [x - r, y, z], [x, y, z - r]], t = [x, y + h, z], b = [x, y - h, z], l = tone(c, 1.12), d = tone(c, .72);
     for (let i = 0; i < 4; i++) { const k = (i + 1) % 4; T3(V[k], V[i], t, i & 1 ? l : c); T3(V[i], V[k], b, d); }
   };
-  const litter = (cols, m, r) => { if (rich) for (let i = 0; i < m; i++) { const a = R() * PI2, d = .5 + R() * r, x = Math.cos(a) * d, z = Math.sin(a) * d, b = R() * PI2, s = rnd(.08, .13), cx = Math.cos(b) * s, sx = Math.sin(b) * s, c = tone(hx(one(cols)), rnd(.85, 1.1)); // листик лежит домиком
-    T3([x - cx, .14, z - sx], [x - sx * .6, .18, z + cx * .6], [x + cx, .14, z + sx], c); T3([x - cx, .14, z - sx], [x + cx, .14, z + sx], [x + sx * .6, .18, z - cx * .6], tone(c, .88)); } };
+  const litter = (cols, m, r) => { mute = lo; if (rich) for (let i = 0; i < m; i++) { const a = R() * PI2, d = .5 + R() * r, x = Math.cos(a) * d, z = Math.sin(a) * d, b = R() * PI2, s = rnd(.08, .13), cx = Math.cos(b) * s, sx = Math.sin(b) * s, c = tone(hx(one(cols)), rnd(.85, 1.1)); // листик лежит домиком
+    T3([x - cx, .14, z - sx], [x - sx * .6, .18, z + cx * .6], [x + cx, .14, z + sx], c); T3([x - cx, .14, z - sx], [x + cx, .14, z + sx], [x + sx * .6, .18, z - cx * .6], tone(c, .88)); } mute = false; };
 
   // ---------- метки: где кончается «земля» (подстилка), ствол и начинается листва ----------
   let mWood = 0, mLeaf = 0;
@@ -125,6 +130,7 @@ root.Trees = ({ THREE, PALS, rich: isRich, height, fx: fxEnv }) => {
     for (let i = 0; i < m; i++) { const a = a0 + i / m * PI2, b = a + PI2 / m * .5, rr = r * rnd(.88, 1.12), v = r * rnd(.62, .72), q = r * rnd(.4, .56);
       M.push([x + Math.cos(a) * q, y + h * rnd(.4, .5), z + Math.sin(a) * q]); V.push([x + Math.cos(a) * rr, y - h * rnd(.02, .2), z + Math.sin(a) * rr]); N.push([x + Math.cos(b) * v, y + h * .14, z + Math.sin(b) * v]); }
     for (let i = 0; i < m; i++) { const k = (i + 1) % m, f = .86 + u * .26 + rnd(-.05, .05), a = tone(c, f), l = tone(c, f * 1.16), hi = sn ? tone(W, rnd(.94, 1)) : tone(c, f * .94);
+      if (lo) { if (sn) R(); T3(V[k], V[i], top, sn ? mix(l, hi, .55) : a); T3(V[i], V[k], low, dark); continue; }
       T3(M[k], M[i], top, hi); T3(V[i], M[i], N[i], l); T3(M[i], M[k], N[i], sn && R() < .5 ? tone(W, .93) : a); T3(M[k], V[k], N[i], tone(l, .92));
       T3(V[i], N[i], low, dark); T3(N[i], V[k], low, dark); }
   }
@@ -263,6 +269,7 @@ root.Trees = ({ THREE, PALS, rich: isRich, height, fx: fxEnv }) => {
   };
   // яблоки висят на наружных гранях листвы: из нескольких случайных граней берём самую внешнюю
   function fruit(c, m, col) {
+    if (lo) return;
     const f0 = mLeaf / 9, f1 = n / 9, L = [];
     for (let i = 0; i < m; i++) { let b = null, bd = 0; for (let j = 0; j < 7; j++) { const f = Math.floor(rnd(f0, f1)) * 9, x = (P[f] + P[f + 3] + P[f + 6]) / 3, y = (P[f + 1] + P[f + 4] + P[f + 7]) / 3, z = (P[f + 2] + P[f + 5] + P[f + 8]) / 3, d = Math.hypot(x - c[0], z - c[2]) - Math.abs(y - c0 - (c1 - c0) * .4) * .3; if (d > bd && !L.some(q => Math.hypot(q[0] - x, q[1] - y, q[2] - z) < .45)) { bd = d; b = [x, y, z]; } } if (b) L.push(b); }
     for (const [x, y, z] of L) { const d = Math.hypot(x - c[0], z - c[2]) || 1; gem(x + (x - c[0]) / d * .05, y - .05, z + (z - c[2]) / d * .05, .13, .13, hx(col())); }
@@ -287,8 +294,8 @@ root.Trees = ({ THREE, PALS, rich: isRich, height, fx: fxEnv }) => {
   function put(pos, col, from, to, m, x, y, z) {
     const X = m.s * m.sx, Y = m.s * m.sy; for (let i = from; i < to; i += 3) { const a = P[i] * X, b = P[i + 2] * X; pos.push(x + a * m.ca + b * m.sa, y + P[i + 1] * Y, z + b * m.ca - a * m.sa); col.push(K[i], K[i + 1], K[i + 2]); }
   }
-  const into = (t, pos, col) => {
-    const m = make(t), at = pos.length; put(pos, col, 0, n, m, t.x, t.y - .1, t.z);
+  const into = (t, pos, col, far) => {
+    lo = !!far; const m = make(t), at = pos.length; lo = false; put(pos, col, 0, n, m, t.x, t.y - .1, t.z);
     if (mWood && height && t.q === undefined) { // опавшее лежит по склону, а не висит; в воду не падает
       const kx = (height(t.x + 1.6, t.z) - height(t.x - 1.6, t.z)) / 3.2, kz = (height(t.x, t.z + 1.6) - height(t.x, t.z - 1.6)) / 3.2;
       for (let i = at; i < at + mWood; i += 9) { let low = 9; for (let j = i; j < i + 9; j += 3) { pos[j + 1] += (pos[j] - t.x) * kx + (pos[j + 2] - t.z) * kz; low = Math.min(low, pos[j + 1]); } if (low < .12) for (let j = i; j < i + 9; j++) pos[j] = j % 3 === 1 ? t.y - .3 : pos[i + j % 3]; }
@@ -377,7 +384,7 @@ root.Trees = ({ THREE, PALS, rich: isRich, height, fx: fxEnv }) => {
     // ----- дрожь: двигаем вершины этого дерева прямо в детали участка, потом возвращаем на место -----
     const wob = [];
     const spot = (cx, cz, key) => { const c = chunks.get(cx + ',' + cz), q = c && c.tr && c.props && c.tr.get(key); return q ? { c, attr: c.props.geometry.attributes.position, s: q[0], e: q[1] } : null; };
-    function touch(a, s, k) { const u = a.updateRange; if (u.count < 0) { u.offset = s; u.count = k; } else { const e = Math.max(u.offset + u.count, s + k); u.offset = Math.min(u.offset, s); u.count = e - u.offset; } a.needsUpdate = true; }
+    function touch(a, s, k) { const u = a.updateRanges[0]; if (!u) a.addUpdateRange(s, k); else { const e = Math.max(u.start + u.count, s + k); u.start = Math.min(u.start, s); u.count = e - u.start; } a.needsUpdate = true; }
     function wobble(cx, cz, o, H, dx, dz, amp, hz, T) {
       const q = spot(cx, cz, o.key); if (!q) return;
       const was = wob.find(w => w.key === o.key); if (was && was.attr === q.attr) { Object.assign(was, { t: 0, dx, dz, amp: Math.min(amp * 1.5, amp + was.amp * .3) }); return; }

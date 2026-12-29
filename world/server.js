@@ -142,7 +142,7 @@ const FILES = {
   '/game.js': 'public/game.js', '/ui.js': 'public/ui.js', '/ui.css': 'public/ui.css', '/sounds.js': 'public/sounds.js', '/sounds.bin': 'public/sounds.bin',
   '/shared.js': 'public/shared.js',
   '/map.js': 'public/map.js',
-  '/trees.js': 'public/trees.js',
+  '/trees.js': 'public/trees.js', '/ground.js': 'public/ground.js',
   '/moves.js': 'public/moves.js',
   '/heroes.js': 'public/heroes.js',
   '/looks.js': 'public/looks.js',
@@ -156,7 +156,7 @@ const FILES = {
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
   '/logo.svg': 'public/logo.svg',
-  '/three.min.js': 'node_modules/three/build/three.min.js',
+  '/three.min.js': 'public/three.min.js',
 };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.css': 'text/css; charset=utf-8', '.bin': 'application/octet-stream' };
 const carAudio = require('./car-audio'), site = require('./site');
@@ -168,7 +168,9 @@ const server = http.createServer((req, res) => {
   if (!f) { res.writeHead(404); return res.end('not found'); }
   fs.readFile(path.join(__dirname, f), (err, data) => {
     if (err) { res.writeHead(500); return res.end(); }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)], 'Cache-Control': f.endsWith('.bin') ? 'public, max-age=2592000' : 'no-cache', ...(f.endsWith('.html') ? { Vary: 'Accept-Language' } : {}) });
+    const tag = f.endsWith('.html') ? null : 'W/"' + require('crypto').createHash('sha1').update(data).digest('base64url').slice(0, 16) + '"'; // файл не менялся — браузеру хватит короткого «то же самое»
+    if (tag && req.headers['if-none-match'] === tag) { res.writeHead(304, { ETag: tag, 'Cache-Control': 'no-cache' }); return res.end(); }
+    res.writeHead(200, { ...(tag ? { ETag: tag } : {}), 'Content-Type': TYPES[path.extname(f)], 'Cache-Control': f.endsWith('.bin') ? 'public, max-age=2592000' : 'no-cache', ...(f.endsWith('.html') ? { Vary: 'Accept-Language' } : {}) });
     res.end(f.endsWith('.html') ? site.home(req, data.toString()) : data);
   });
 });

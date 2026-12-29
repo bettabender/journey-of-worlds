@@ -82,7 +82,7 @@
         O[j] = x; O[j + 1] = y; O[j + 2] = z; }
       put(m); }
   }
-  function put(m) { const A = m.at.array, id = m.id, uid = m.uid, V = m.inv, O = m.out; for (let i = 0; i < id.length; i++) { const j = uid[i] * 3, q = id[i] * 3; if (V) { e.set(O[j], O[j + 1], O[j + 2]).applyMatrix4(V); A[q] = e.x; A[q + 1] = e.y; A[q + 2] = e.z; } else { A[q] = O[j]; A[q + 1] = O[j + 1]; A[q + 2] = O[j + 2]; } } m.at.updateRange.offset = m.a * 3; m.at.updateRange.count = m.n * 3; m.at.needsUpdate = true; }
+  function put(m) { const A = m.at.array, id = m.id, uid = m.uid, V = m.inv, O = m.out; for (let i = 0; i < id.length; i++) { const j = uid[i] * 3, q = id[i] * 3; if (V) { e.set(O[j], O[j + 1], O[j + 2]).applyMatrix4(V); A[q] = e.x; A[q + 1] = e.y; A[q + 2] = e.z; } else { A[q] = O[j]; A[q + 1] = O[j + 1]; A[q + 2] = O[j + 2]; } } m.at.clearUpdateRanges(); m.at.addUpdateRange(m.a * 3, m.n * 3); m.at.needsUpdate = true; }
   function rest(a) { if (a.cl) for (const m of a.cl.list) { m.be = 9; m.out.set(m.rest); put(m); } } // герой далеко: одежда в обычной форме
   const atan = v => Math.atan2(sin(v), cos(v));
   window.Rig = { reach, leg, arm, free, lift, seatY, reset, fit, step, rest };

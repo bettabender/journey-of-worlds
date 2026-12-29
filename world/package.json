@@ -18,7 +18,6 @@
   "license": "AGPL-3.0-only",
   "type": "commonjs",
   "dependencies": {
-    "three": "^0.149.0",
     "ws": "^8.23.3"
   },
   "homepage": "https://journeyofworlds.com",
@@ -26,5 +25,8 @@
     "type": "git",
     "url": "git+https://github.com/bettabender/journey-of-worlds.git"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "three": "0.180.0"
+  }
 }
