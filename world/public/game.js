@@ -5339,7 +5339,7 @@ const handlers = {
     $('wname').textContent = ''; { const b = document.createElement('b'); b.textContent = W.name; const s = document.createElement('span'); s.textContent = 'мир №' + W.seed; const e = document.createElement('em'); const c = document.createElement('div'); c.id = 'clock'; $('wname').append(b, s, e, c); }
     setOnline();
     try { if (!localStorage.getItem('isle-help3')) { $('helpModal').hidden = false; localStorage.setItem('isle-help3', '1'); } } catch (e) {}
-    loadMarks(); MV.follow = true;
+    loadMarks(); myCars.clear(); MV.follow = true;
   },
   join(m) { ugd(m.p.ud); if (m.p.id !== myId && !others.has(m.p.id)) { others.set(m.p.id, makeAvatar(m.p)); setOnline(); } },
   leave(m) { const a = others.get(m.id); if (a) { removeAvatar(a); others.delete(m.id); setOnline(); } },
@@ -6321,10 +6321,10 @@ function mapBase(g, cx, cz, s, w, h, who, build) {
   return { vis, hole, L };
 }
 // ---- значки поверх карты ----
-const emoC = new Map(), MOB_E = ['🐄', '🐂', '🐮', '🧟', '🐑', '🐔', '🐖', '🐎', '👻', '💀', '👹', '🧑', '🦊', '🐇', '🦌', '🐻', '🐧', '🐸', '🐫', '🐒', '🦆', '🐈', '🐕', '', '🛒', '🚲', '🚗', '🚚', '🏎', '🛻', '🚙', '🚗', '⛄', '🐙', '⛵', '🛶', '⛵', '✈️', '🎈', '🛷'];
+const emoC = new Map(), MOB_E = ['🐄', '🐂', '🐮', '🧟', '🐑', '🐔', '🐖', '🐎', '👻', '💀', '👹', '🧑', '🦊', '🐇', '🦌', '🐻', '🐧', '🐸', '🐫', '🐒', '🦆', '🐈', '🐕', '', '🛒', '🚲', '🚗', '🚚', '🏎️', '🛻', '🚙', '🚗', '⛄', '🐙', '⛵', '🛶', '⛵', '✈️', '🎈', '🛷'];
 function emo(g, ch, x, y, px) { // эмодзи рисуются в картинку один раз — так быстрее
   const n = Math.max(8, Math.round(px)), k = ch + n; let c = emoC.get(k);
-  if (!c) { if (emoC.size > 400) emoC.clear(); c = document.createElement('canvas'); c.width = c.height = Math.ceil(n * 1.5); const q = c.getContext('2d'); q.font = n + 'px system-ui'; q.textAlign = 'center'; q.textBaseline = 'middle'; window.__rawText = true; q.fillText(ch, c.width / 2, c.height / 2 + n * .06); window.__rawText = false; emoC.set(k, c); }
+  if (!c) { if (emoC.size > 400) emoC.clear(); c = document.createElement('canvas'); c.width = c.height = Math.ceil(n * 1.5); const q = c.getContext('2d'); q.font = n + 'px system-ui'; q.textAlign = 'center'; q.textBaseline = 'middle'; window.__rawText = true; q.fillText(ch.length <= 2 ? ch + '\uFE0F' : ch, c.width / 2, c.height / 2 + n * .06); window.__rawText = false; emoC.set(k, c); }
   g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
 }
 function drawMarkers(g, toPx, scale, o) { // d — плотность экрана, все размеры значков умножаются на неё
@@ -6338,7 +6338,7 @@ function drawMarkers(g, toPx, scale, o) { // d — плотность экран
   for (const c of chests.values()) if (at(c.x, c.z)) { g.fillStyle = '#ffd166'; g.fillRect(x - 3.5 * d, y - 2.5 * d, 7 * d, 5 * d); g.strokeRect(x - 3.5 * d, y - 2.5 * d, 7 * d, 5 * d); }
   for (const q of mobs.values()) {
     const hz = HOSTILE.has(q.kind) || q.v > 39; if (me && Math.abs(q.g.position.y - me.g.position.y) > 40 || !at(q.g.position.x, q.g.position.z)) continue;
-    const e = MOB_E[q.kind], car = q.kind >= 24 && !hz;
+    const e = MOB_E[q.kind], car = q.kind >= 24 && !hz; if (LAYERS.cars && myCars.has(q.id)) continue; // свой — отдельным значком ниже
     if (e && car && scale > .25 * d) { if (hz) { g.globalAlpha = .55; dot(9, '#ff3a2a'); g.globalAlpha = 1; } emo(g, e, x, y, 12 * d); continue; }
     dot(q.kind === 10 ? 5 : q.kind === 2 || q.kind === 5 || q.kind === 23 ? 1.7 : 2.4, hz ? '#ff3a2a' : q.kind === 11 ? '#7bd389' : q.owner ? '#ff8fc8' : q.kind === 1 ? '#3a2418' : '#ffffff');
   }
@@ -6355,6 +6355,7 @@ function drawMarkers(g, toPx, scale, o) { // d — плотность экран
   if (evState && (evState.k === 'hill' || evState.k === 'race') && at(evState.x, evState.z)) flag(evState.k === 'race' ? '#ffd166' : '#ff3b5c');
   if (evState && evState.ctf) evState.ctf.f.forEach(([fx, fz], t) => { if (at(fx, fz)) flag(t ? '#4fc1c6' : '#ff5d8f'); });
   for (const t of tors.values()) if (at(t.g.position.x, t.g.position.z)) { g.strokeStyle = '#4a4458'; g.lineWidth = 2 * d; g.beginPath(); for (let i = 0; i < 18; i++) { const a = i * .7 + performance.now() / 200, r = (1 + i * .35) * d; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.stroke(); }
+  if (LAYERS.cars) for (const c of myCars.values()) { const q = carAt(c); if (c.id !== me.riding && at(q.x, q.z)) mapBadge(g, x, y, 8.5 * d, '#66ecd2', MOB_E[c.k] || '🚗', d); }
   g.strokeStyle = '#2a1240'; g.lineWidth = 1.5 * d;
   for (const a of others.values()) if (at(a.g.position.x, a.g.position.z)) dot(4.5, a.color);
   [x, y] = toPx(me.g.position.x, me.g.position.z);
@@ -6372,7 +6373,7 @@ function drawMini() {
 }
 // ---- большая карта: перетаскивание, масштаб, метки, слои ----
 const MV = { cx: 0, cz: 0, ppm: .9, follow: true, ptrs: new Map(), down: null, pinch: null, hover: null, pop: null };
-const LAYERS = Object.assign({ players: true, animals: true, zombies: true, build: true, towns: true, story: true, res: true, grid: false }, (() => { try { return JSON.parse(localStorage.getItem('isle-layers')) || {}; } catch (e) { return {}; } })());
+const LAYERS = Object.assign({ players: true, animals: true, zombies: true, build: true, towns: true, story: true, res: true, cars: true, grid: false }, (() => { try { return JSON.parse(localStorage.getItem('isle-layers')) || {}; } catch (e) { return {}; } })());
 function mapSize() {
   const cv = $('mapCv'), d = Math.min(2, devicePixelRatio || 1), w = Math.round(cv.clientWidth * d), h = Math.round(cv.clientHeight * d);
   if (w > 0 && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; }
@@ -6387,8 +6388,13 @@ let marks = [], navTo = null;
 function marksKey() { return 'isle-marks-' + (W ? W.seed : 0); }
 function loadMarks() { try { marks = JSON.parse(localStorage.getItem(marksKey())) || []; } catch (e) { marks = []; } navTo = null; }
 function saveMarks() { try { localStorage.setItem(marksKey(), JSON.stringify(marks.slice(0, 30))); } catch (e) {} }
+// мой транспорт: сервер присылает, где что стоит; если он рядом, берём точное место
+const myCars = new Map();
+function setCars(l) { myCars.clear(); for (const [id, k, x, z, pl] of l) myCars.set(id, { id, k, x, z, pl }); if (me && !$('mapModal').hidden) { MV.places = mapPlaces(); renderMapSide(); } }
+const carAt = c => mobs.get(c.id)?.g.position || c;
 function navPos() {
   if (!navTo) return null;
+  if (navTo.car) { const c = myCars.get(navTo.car); if (!c || me && me.riding === c.id) { navTo = null; return null; } const q = carAt(c); return { x: q.x, z: q.z, n: tr(VEH[c.k]?.n || 'Транспорт'), c: '#66ecd2' }; }
   if (navTo.s) return navTo.s;
   if (navTo.pid) { const a = others.get(navTo.pid); if (!a) { navTo = null; return null; } return { x: a.g.position.x, z: a.g.position.z, n: a.name, c: a.color }; }
   const m = marks[navTo.m]; if (!m) { navTo = null; return null; } return m;
@@ -6407,7 +6413,7 @@ function drawMarks(g, toPx, edge) {
   window.__rawText = false;
 }
 // ---- места на карте: один список для значков, панели слева и нажатий ----
-const POI_G = [['mark', 'Мои метки'], ['ppl', 'Игроки'], ['mine', 'Моё'], ['story', 'История'], ['fun', 'Интересное'], ['town', 'Города рядом']];
+const POI_G = [['mark', 'Мои метки'], ['ppl', 'Игроки'], ['mine', 'Моё'], ['car', 'Мой транспорт'], ['story', 'История'], ['fun', 'Интересное'], ['town', 'Города рядом']];
 const mapDist = m => m >= 1000 ? (m / 1000).toFixed(1) + ' ' + tr('км') : Math.round(m) + ' ' + tr('м');
 function mapPlaces() {
   const L = [], add = (id, grp, x, z, n, ic, c, o) => { if (Number.isFinite(x) && Number.isFinite(z)) L.push({ id, grp, x, z, n, ic, c, pr: 5, min: 0, ...o }); };
@@ -6415,7 +6421,7 @@ function mapPlaces() {
   if (LAYERS.players) for (const a of others.values()) add('p' + a.id, 'ppl', a.g.position.x, a.g.position.z, a.name, '', a.color, { pr: 8, pid: a.id });
   if (myBed) add('bed', 'mine', (myBed[0] + .5) * BS, (myBed[2] + .5) * BS, tr('Твоя кровать'), '🛏', '#ff8fc8', { pr: 8 });
   sBagL.forEach((b, i) => add('bag' + i, 'mine', b[0], b[2], tr('Твои вещи'), '🎒', '#ff6a5a', { pr: 9 }));
-  for (const o of mobs.values()) if (o.owner === myId && o.veh) add('car' + o.id, 'mine', o.g.position.x, o.g.position.z, tr(VEH[o.kind]?.name || 'Транспорт'), MOB_E[o.kind] || '🚗', '#66ecd2', { pr: 7 });
+  if (LAYERS.cars) for (const c of myCars.values()) { const q = carAt(c); if (c.id !== me.riding) add('car' + c.id, 'car', q.x, q.z, tr(VEH[c.k]?.n || 'Транспорт') + (c.pl ? ' · ' + c.pl : ''), MOB_E[c.k] || '🚗', '#66ecd2', { pr: 8, car: c.id }); }
   if (treasure) add('trs', 'mine', treasure.x, treasure.z, tr('Клад'), '❌', '#ff3b5c', { pr: 9 });
   if (LAYERS.story) {
     if (sW) {
@@ -6464,7 +6470,7 @@ function drawPlaces(g, toPx, d, w, h, vis) {
   if (LAYERS.build && ppm > .5) for (const c of crops.values()) if (at(c.x, c.z)) { const e = Math.max(2 * d, .8 * ppm * d); g.fillStyle = c.st === 3 ? '#ffd166' : '#4f9a4a'; g.fillRect(x - e / 2, y - e / 2, e, e); }
   // звери и монстры: точки издалека, мордочки вблизи
   for (const q of mobs.values()) {
-    const hz = HOSTILE.has(q.kind); if (q.veh ? q.owner === myId : hz ? !LAYERS.zombies : !LAYERS.animals) continue; if (!q.owner && ppm < (hz ? .3 : .5) || !at(q.g.position.x, q.g.position.z)) continue;
+    const hz = HOSTILE.has(q.kind); if (q.veh ? myCars.has(q.id) : hz ? !LAYERS.zombies : !LAYERS.animals) continue; if (!q.owner && ppm < (hz ? .3 : .5) || !at(q.g.position.x, q.g.position.z)) continue;
     const e = MOB_E[q.kind], r = q.kind === 10 ? 11 : 8; if (e && (ppm > 1.6 || q.kind === 10)) { g.fillStyle = hz ? '#d8352ad0' : q.owner ? '#ff8fc8d0' : '#ffffffb0'; g.beginPath(); g.arc(x, y, r * d, 0, 7); g.fill(); emo(g, e, x, y, r * 1.35 * d); continue; }
     g.fillStyle = hz ? '#ff4a3a' : q.owner ? '#ff8fc8' : '#ffffffd0'; g.strokeStyle = '#0b1d2690'; g.lineWidth = d; g.beginPath(); g.arc(x, y, (q.owner || hz ? 3 : 2.2) * d, 0, 7); g.fill(); g.stroke();
   }
@@ -6532,13 +6538,13 @@ const mapSideOpen = v => { $('mapSide').classList.toggle('shut', !v); $('mapMore
 function openMap() {
   if (!me) return; if (document.pointerLockElement) document.exitPointerLock(); MV.follow = true; closeMapPop(); $('mapModal').hidden = false; $('mapFind').value = ''; $('mapLayers').hidden = true; mapSideOpen(innerWidth > 760 && !touch); MV.places = mapPlaces(); renderMapSide();
 }
-const navOn = q => !!navTo && (q.m != null ? navTo.m === q.m : q.pid ? navTo.pid === q.pid : !!navTo.s && Math.abs(navTo.s.x - q.x) < 1 && Math.abs(navTo.s.z - q.z) < 1);
-const navGo = q => { if (navOn(q)) { navTo = null; return; } setNav(q.m != null ? { m: q.m } : q.pid ? { pid: q.pid } : { s: { x: q.x, z: q.z, n: q.n, c: q.c } }); };
+const navOn = q => !!navTo && (q.m != null ? navTo.m === q.m : q.pid ? navTo.pid === q.pid : q.car ? navTo.car === q.car : !!navTo.s && Math.abs(navTo.s.x - q.x) < 1 && Math.abs(navTo.s.z - q.z) < 1);
+const navGo = q => { if (navOn(q)) { navTo = null; return; } setNav(q.m != null ? { m: q.m } : q.pid ? { pid: q.pid } : q.car ? { car: q.car } : { s: { x: q.x, z: q.z, n: q.n, c: q.c } }); };
 const mapShow = q => { MV.follow = false; MV.cx = q.x; MV.cz = q.z; if (MV.ppm < .5) MV.ppm = .8; if (innerWidth <= 760 || touch) mapSideOpen(false); openMapPop(null, q); };
 let mapTowns = [], mapTownK = '', mapSideK = '';
 function renderMapLayers() {
   const L = $('mapLayers'); L.textContent = '';
-  for (const [k, ic, n] of [['players', '👥', 'Игроки'], ['animals', '🐄', 'Животные'], ['zombies', '🧟', 'Монстры'], ['build', '🧱', 'Постройки'], ['towns', '🏘', 'Города и места'], ['story', '📖', 'История'], ['res', '⛏', 'Шахты и сундуки'], ['grid', '#', 'Сетка']]) {
+  for (const [k, ic, n] of [['players', '👥', 'Игроки'], ['cars', '🚗', 'Мой транспорт'], ['animals', '🐄', 'Животные'], ['zombies', '🧟', 'Монстры'], ['build', '🧱', 'Постройки'], ['towns', '🏘', 'Города и места'], ['story', '📖', 'История'], ['res', '⛏', 'Шахты и сундуки'], ['grid', '#', 'Сетка']]) {
     const b = E('button', 'lay', '', () => { LAYERS[k] = !LAYERS[k]; b.setAttribute('aria-pressed', LAYERS[k]); try { localStorage.setItem('isle-layers', JSON.stringify(LAYERS)); } catch (e) {} renderMapSide(); });
     b.setAttribute('aria-pressed', !!LAYERS[k]); b.append(E('i', '', ic), E('span', '', n)); L.append(b);
   }
@@ -6548,7 +6554,7 @@ function renderMapSide() { // список мест: при ходьбе мен�
   const tk = [Math.round(p.x / 60), Math.round(p.z / 60), !!f, window.LANG].join(); if (tk !== mapTownK) { mapTownK = tk; mapTowns = W.townsNear(p.x, p.z, f ? 3500 : 1600).map(t => ({ id: 't' + t.id, grp: 'town', x: t.x, z: t.z, n: window.LANG === 'en' ? t.en : t.name, ic: t.big ? '🏙' : '🏘', c: '#ffe08a' })); }
   let L = [...MV.places.length ? MV.places : mapPlaces(), ...mapTowns]; const xy = /^(-?\d+)[\s,;]+(-?\d+)$/.exec(f); if (f) L = L.filter(q => q.n.toLowerCase().includes(f)); if (xy) L.unshift({ id: 'xy' + f, grp: 'mark', x: clamp(+xy[1], -49990, 49990), z: clamp(+xy[2], -49990, 49990), n: `X ${xy[1]} · Z ${xy[2]}`, ic: '📍', c: '#66ecd2' });
   const G = POI_G.map(([k, n]) => [k, n, L.filter(q => q.grp === k).sort((a, b) => k === 'mark' ? 0 : dist(a) - dist(b)).slice(0, k === 'town' ? 8 : 30)]).filter(q => q[2].length), np = navPos();
-  const key = JSON.stringify([f, window.LANG, np && [np.x | 0, np.z | 0, np.n, navTo.pid ? 1 : 0].slice(navTo?.pid ? 2 : 0), G.map(q => q[2].map(o => [o.id, o.n, o.c, o.ic, !!o.done]))]);
+  const key = JSON.stringify([f, window.LANG, np && [np.x | 0, np.z | 0, np.n, navTo.pid || navTo.car ? 1 : 0].slice(navTo?.pid || navTo?.car ? 2 : 0), G.map(q => q[2].map(o => [o.id, o.n, o.c, o.ic, !!o.done]))]);
   if (key === mapSideK && P.children.length) { const m = new Map(G.flatMap(q => q[2].map(o => [o.id, o]))); for (const e of P.querySelectorAll('.mrow')) { const q = m.get(e.dataset.id); if (q) { e.q = q; const t = mapDist(dist(q)); if (e.sm.textContent !== t) e.sm.textContent = t; } } return; }
   mapSideK = key; const top = P.scrollTop; P.textContent = '';
   if (np) { const e = E('div', 'mnav'); e.append(E('span', '', '🧭 ' + (np.n || tr('Метка'))), E('button', '', 'Не вести', () => { navTo = null; closeMapPop(); renderMapSide(); })); P.append(e); }
@@ -8965,6 +8971,7 @@ function xMsg(m) {
   if (m.k === 'kn') return knocked(m);
   if (m.k === 'ram') { const o = mobs.get(m.id); if (me && me.riding === m.id && o) { const v = Math.hypot(m.vx, m.vz) || 1; carKickBy(m.vx / v, m.vz / v, v, m.x, m.z); crashFx(o, v * 1.4, performance.now()); } return; }
   if (m.k === 'init') { NYS.on = !!m.ny; NYS.tree = m.tree; NYS.gift = !!m.gift; NYS.end = Date.now() + m.left; xTreeMesh(); if (NYS.on && NYS.gift) setTimeout(() => toast('🎄 Под ёлкой на площади тебя ждёт подарок дня!'), 4000); }
+  if (m.k === 'cars') return setCars(m.l);
   if (m.k === 'vlook') { LOOKS.set(m.m, m.l); for (const o of mobs.values()) if (o.vi?.u?.[6] === m.m) o.tuKey = '?'; return; }
   if (m.k === 'nyg') { NYS.gift = false; sfx('pop'); }
   if (m.k === 'day') { xDay = m; xLeft = Date.now() + m.left; if (!$('xModal').hidden && (xTab === 'day' || xTab === 'ach')) drawJournal(); }

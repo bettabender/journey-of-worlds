@@ -8,6 +8,14 @@ module.exports = (Room, D) => {
   const xLook = k => Object.keys(k).length ? { k, mk: GD.mark(k) } : {};
   R.xTuLoad = (kind, t) => t && typeof t === 'object' ? { hp: cl(Number.isFinite(+t.hp) ? +t.hp : 100, 0, 100), e: cl(t.e | 0, 0, 3), t: cl(t.t | 0, 0, 2), s: cl(t.s | 0, 0, 6), n: cl(t.n | 0, 0, 7), pl: typeof t.pl === 'string' ? t.pl.slice(0, 8) : '', ...xLook(GD.clean(t.k, kind)) } : null;
   R.xTu = m => m.tu || (m.tu = { hp: 100, e: 0, t: 0, s: 0, n: 0, pl: '' });
+  // Хозяин видит на карте весь свой транспорт, где бы тот ни стоял. Шлём только ему и только когда что-то сдвинулось.
+  const sec0 = R.everySecond, rem0 = R.remove;
+  R.everySecond = function (...a) {
+    sec0.apply(this, a); const own = new Map(); for (const p of this.players.values()) if (p.uid) own.set(p.uid, []);
+    for (const m of this.mobs.values()) if (m.cown && !m.loan && isVeh(m.kind)) own.get(m.cown)?.push([m.id, m.kind, Math.round(m.x), Math.round(m.z), m.tu?.pl || '']);
+    for (const p of this.players.values()) { const l = own.get(p.uid) || [], k = JSON.stringify(l); if ((p.vehK || '[]') !== k) { p.vehK = k; this.sendTo(p, { t: 'x', k: 'cars', l }); } }
+  };
+  R.remove = function (ws, ...a) { const p = this.players.get(ws); if (p) p.vehK = ''; return rem0.call(this, ws, ...a); };
   R.xBench = function (x, z, r = 7) { for (const b of this.xbn || []) if (Math.hypot((b.x + .5) * BS - x, (b.z + .5) * BS - z) < r) return b; return null; };
   R.xPay = function (me, cost) { // отрицательное количество — возврат
     for (const [k, n] of Object.entries(cost)) if (n > 0 && (k === 'gems' ? me.gems : me.inv[k] | 0) < n) { this.toast(me, `Не хватает: ${NM(k)} (нужно ${n})`); return false; }
