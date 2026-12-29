@@ -10495,7 +10495,7 @@ function quietCompile(o) {
 // Краски предметов в руках: без этого первый взятый меч или шар замирал на время сборки
 let toolQ = null, toolBusy = 0;
 function warmTools(now) {
-  if (!toolQ) { toolQ = []; toolQ.at = now + 1500; for (const side of [THREE.FrontSide, THREE.DoubleSide]) for (const flatShading of [true, false]) for (const transparent of [false, true]) { const m = new THREE.MeshLambertMaterial({ side, flatShading, transparent }); toolQ.push(m, wearCopy(m, newLit())); } }
+  if (warmQ && warmQ.length) return; if (!toolQ) { toolQ = []; toolQ.at = now + 1500; for (const side of [THREE.FrontSide, THREE.DoubleSide]) for (const flatShading of [true, false]) for (const transparent of [false, true]) { const m = new THREE.MeshLambertMaterial({ side, flatShading, transparent }); toolQ.push(m, wearCopy(m, newLit())); } }
   if (toolBusy > 2 || now < toolQ.at || !toolQ.length) return; const m = toolQ.shift(), o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); o.receiveShadow = true; toolBusy++; warmKeep.push(m); quietCompile(o).catch(() => {}).then(() => { toolBusy--; });
 }
 // Предмет только что взяли: если его краска ещё не собрана, он появится чуть позже, зато игра не замрёт
@@ -10909,13 +10909,13 @@ function frame(now) {
   fStep(dt, now); EPIC.step(rdt, now); stepStory(dt, now); stepGames(dt, now); stepFoes(dt, now); stepTown(dt, now);
   if (me) GLARE.step(dt, nt, now); if (me) updateBeams(me.g.position, nt, dt); // после движения машин: луч не отстаёт на скорости
   warmUp(); if (W) { quietGear(); stepFigs(now); warmTools(now); }
-  if (Studio.on) Studio.frame(dt, now); else if (GAR.on) GAR.frame(dt, now); else if ($('mapModal').hidden) PACE.draw(drawFrame); // карта закрывает весь экран — мир под ней не рисуем
+  if (Studio.on) Studio.frame(dt, now); else if (GAR.on) GAR.frame(dt, now); else if ($('mapModal').hidden && menuReady()) PACE.draw(drawFrame); // карта закрывает весь экран — мир под ней не рисуем
   PACE.end(now);
 }
 // Пока человек в меню, по две за кадр собираем программы видеокарты для всего, что встретится в мире: на входе нет рывка.
 let warmQ = null, warmOn = [];
 function warmUp() {
-  for (const o of warmOn) scene.remove(o); warmOn = []; if (warmQ && !warmQ.length) return;
+  for (const o of warmOn) scene.remove(o); warmOn = []; if (!menuDrawn || warmQ && !warmQ.length && !warmOk.length) return;
   if (!warmQ) {
     const box = new THREE.BoxGeometry(1, 1, 1), vc = box.clone(), tex = glowTex, seen = new Set(); vc.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(72).fill(1), 3)); warmQ = [];
     const add = (m, inst, tint, get = true) => {
@@ -10933,8 +10933,24 @@ function warmUp() {
     add(L({ map: tex, transparent: true }, THREE.SpriteMaterial)); add(L({ map: tex, ...LABEL }, THREE.SpriteMaterial)); add(L({ transparent: true }, THREE.PointsMaterial)); add(L({}, THREE.LineBasicMaterial)); add(L({ transparent: true }, THREE.LineBasicMaterial));
     { const m = L({ flatShading: true, vertexColors: true }); addLampFill(m, 'avatar'); for (const q of [gearMat, shineMat, GM.white]) add(wearCopy(q, newLit())); for (const o of FIGS.warm([sqBody, sqGlow, m, wearCopy(gearMat, newLit())])) { o.scale.setScalar(1e-4); warmQ.push(o); } add(Heroes.skinMat(m, new THREE.Color(), new THREE.Color())); add(Heroes.eyeMat(new THREE.MeshBasicMaterial({ vertexColors: true }))); }
   }
-  if (me) { warmQ = []; return; }
-  for (let i = 0; i < 2 && warmQ.length; i++) { const o = warmQ.shift(); o.position.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3())); scene.add(o); warmOn.push(o); warmKeep.push(o.material); }
+  // Краски собираются в фоне по три сразу; готовую один раз рисуем крошечной точкой — так видеокарта доделывает её до конца
+  if (me && !DOOR.ok) return; while (warmBusy < (me ? 2 : 3) && warmQ.length) { const o = warmQ.shift(); warmBusy++; warmKeep.push(o.material); quietCompile(o).then(() => { warmBusy--; warmOk.push(o); }); }
+  if (warmOk.length) { const o = warmOk.shift(); o.position.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3())); scene.add(o); warmOn.push(o); }
+}
+// Остров за меню показываем, когда готовы его краски: до этого форма входа уже работает, а не ждёт видеокарту
+let warmBusy = 0, menuDrawn = false, menuWait = false; const warmOk = [];
+// То же при входе: пока видеокарта готовит краски мира, поверх стоит картинка с подписью, а не замерший кадр. Кто уже играл, её не увидит.
+const DOOR = { ok: false, t0: 0, busy: false, el: null };
+function worldReady(now) {
+  if (DOOR.ok) return true; if (!DOOR.t0) DOOR.t0 = now; const open = () => { DOOR.ok = true; if (DOOR.el) { const e = DOOR.el; DOOR.el = null; e.classList.add('off'); setTimeout(() => e.remove(), 500); } };
+  if (now - DOOR.t0 > 30000) { open(); return true; }
+  if (!DOOR.el && now - DOOR.t0 > 450) { const e = DOOR.el = document.createElement('div'), i = $('jBg')?.querySelector('img.on'); e.id = 'door'; if (i) { const p = i.cloneNode(); p.removeAttribute('class'); e.append(p); } const b = document.createElement('b'); b.textContent = tr('Открываем мир…'); e.append(b); renderer.domElement.after(e); }
+  if (!DOOR.busy) { DOOR.busy = true; if (QUAL > 0 || !AA0) postSize(); const t = performance.now(); quietCompile(scene).then(() => { const quick = performance.now() - t < 300; setTimeout(() => { DOOR.busy = false; if (quick) open(); }, quick ? 0 : 60); }); } // второй раз — за тем, что появилось, пока ждали
+  return DOOR.ok;
+}
+function menuReady() {
+  if (me) return menuDrawn = worldReady(performance.now()); if (menuDrawn) return true;
+  if (!menuWait) { menuWait = true; if (QUAL > 0 || !AA0) postSize(); quietCompile(scene).then(() => { menuDrawn = true; }); } return false;
 }
 const warmKeep = []; // пока материал жив, его программа не выбрасывается
 requestAnimationFrame(frame);
