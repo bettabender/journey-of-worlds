@@ -1093,7 +1093,7 @@ body.tch #emoList kbd{display:none}
 <div id="hud" hidden>
   <div id="left">
     <button id="helpBtn" type="button" hidden>Управление ?</button>
-    <canvas id="mini" width="150" height="150" title="Карта (M)"></canvas>
+    <canvas role="button" tabindex="0" aria-label="Открыть карту" id="mini" width="150" height="150" title="Карта (M)"></canvas>
     <details id="resourcePanel" class="panel">
       <summary>Ресурсы <b id="resourceTotal"></b></summary>
       <div id="inv"></div>
@@ -1124,6 +1124,8 @@ body.tch #emoList kbd{display:none}
   </div>
   <div id="side">
     <div id="actionsTop">
+      <button id="compactUI" type="button" aria-pressed="false" aria-keyshortcuts="F2" title="Свернуть панели" aria-label="Свернуть панели"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+      <button id="viewUI" type="button" title="Сменить вид" aria-label="Сменить вид"><svg viewBox="0 0 24 24"><path d="M2 8h5l2-3h6l2 3h5v12H2z"/><circle cx="12" cy="13" r="4"/></svg></button>
       <button id="setBtn" type="button" title="Настройки" aria-label="Настройки"><svg viewBox="0 0 24 24"><path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg></button>
       <button type="button" id="chatToggle" aria-label="Чат" title="Чат"><svg viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/></svg></button>
       <button type="button" id="actionToggle" aria-controls="acts" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Меню</button>
@@ -1155,6 +1157,12 @@ body.tch #emoList kbd{display:none}
 </div>
 <button id="wakeBed" type="button" hidden>Встать</button>
 <div id="acts" hidden>
+  <div class="actionSearch">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" id="actionFind" placeholder="Найти действие" aria-label="Найти действие" maxlength="48" autocomplete="off">
+    <button id="actionClose" type="button" aria-label="Закрыть">×</button>
+  </div>
+  <div id="actionEmpty" role="status" hidden>Нет совпадений</div>
   <button data-a="kick" class="kick touchonly">Удар</button>
   <h3>Окна</h3>
   <button data-a="pockets" class="hl">Карман<kbd>I</kbd></button>
@@ -1261,6 +1269,8 @@ body.tch #emoList kbd{display:none}
     <label for="sAmb">Звуки природы</label><input id="sAmb" type="range" min="0" max="1" step="0.05">
     <label for="sNames">Имена над игроками</label><input id="sNames" type="checkbox">
     <label for="sBub">Облачка с репликами зверей</label><input id="sBub" type="checkbox">
+    <label for="sCompact">Компактный интерфейс</label><input id="sCompact" type="checkbox">
+    <label class="touchonly" for="sFixedStick">Фиксированный стик</label><input class="touchonly" id="sFixedStick" type="checkbox">
     <label for="sMini">Мини-карта</label><input id="sMini" type="checkbox">
     <label for="sFps">Показывать FPS</label><input id="sFps" type="checkbox">
    </div>
@@ -1319,7 +1329,8 @@ body.tch #emoList kbd{display:none}
   <div class="caseTabs" id="helpTabs"><button type="button" value="touch" class="touchonly">Пальцы</button><button type="button" value="keys">Клавиатура и мышь</button><button type="button" value="pad">Джойстик</button></div>
   <div class="tabBody" id="helpBody">
   <section data-tab="touch" hidden><ul id="touchHelp">
-   <li><i>🕹️</i><div><b>Ходить</b><span>Веди пальцем по левой половине экрана</span></div></li>
+   <li><i>▦</i><div><b>Быстрый выбор</b><span>Удерживай ячейку, чтобы заменить предмет, эмоцию или блок</span></div></li>
+   <li><i>🕹️</i><div><b>Ходить</b><span>Двигай стик слева. В настройках его можно закрепить</span></div></li>
    <li><i>👀</i><div><b>Смотреть вокруг</b><span>Веди пальцем по правой половине экрана</span></div></li>
    <li><i>✋</i><div><b>Действие</b><span>Поговорить, сесть в машину, погладить зверя: подойди и нажми</span></div></li>
    <li><i>👊</i><div><b>Удар</b><span>Три подряд — серия, удержи — сильный удар</span></div></li>

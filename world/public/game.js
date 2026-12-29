@@ -129,7 +129,7 @@ const KEYS = [
   ['Ходьба и камера', [['WASD', 'ходить, Shift — бежать'], ['Мышь', 'зажми и тяни — камера, колесо — приближение'], ['Пробел', 'прыжок · на быке — держаться'], ['C', 'вид от первого лица (клик — захватить мышь)']]],
   ['Бой', [['F / клик с оружием', 'удар, три подряд — серия; удержи — сильный удар'], ['ПКМ / Q с оружием', 'блок; закройся в самый момент удара — отбив, враг оглушён'], ['Дважды W A S D', 'перекат: от удара уходишь без урона'], ['Клик', 'снежок (или Z). С лопатой — копать, ПКМ насыпать; с киркой — ломать блок; с гитарой — играть']]],
   ['Дела', [['E', 'меню действий: коровы, быки, зомби, игроки, деревья, камни, вода, костёр'], ['X', 'стройка · B — все блоки, Q — убрать, 1–8 — выбор блока'], ['Y', 'съесть лучшее из еды (или клик по еде слева)'], ['R', 'лечить (врач)'], ['H / Q / B', 'дай пять / толкнуть / подарить кристалл'], ['G / V', 'цветок / салют'], ['P', 'прятки: участвовать · во время игры — сменить облик']]],
-  ['Панель и окна', [['1–8', 'быстрые ячейки'], ['Tab / Shift + Tab', 'нижняя панель вперёд / назад'], ['I', 'карман: лопата, кирка, топор, удочка, фонарик, зонт, гитара, скейт, шарик'], ['M', 'карта'], ['K / U / J / ,', 'роль / скины / миры / настройки'], ['O / B', 'все эмоции / все блоки в стройке'], ['Shift + 1–4', 'эмоции'], ['ПКМ', 'заменить эмоцию или блок на панели'], ['Enter', 'чат']]]];
+  ['Панель и окна', [['1–8', 'быстрые ячейки'], ['Tab / Shift + Tab', 'нижняя панель вперёд / назад'], ['I', 'карман: лопата, кирка, топор, удочка, фонарик, зонт, гитара, скейт, шарик'], ['M', 'карта'], ['K / U / J / ,', 'роль / скины / миры / настройки'], ['O / B', 'все эмоции / все блоки в стройке'], ['Shift + 1–4', 'эмоции'], ['ПКМ по ячейке', 'Заменить предмет, эмоцию или блок'], ['Колесо над панелью', 'Сменить вкладку'], ['F1', 'Меню и поиск'], ['F2', 'Компактный интерфейс'], ['Enter', 'чат']]]];
 $('keys').innerHTML = KEYS.map(([t, l]) => `<section><h3>${t}</h3><div class="kl">${l.map(([k, v]) => `<kbd>${k}</kbd><span>${v}</span>`).join('')}</div></section>`).join('');
 for (const b of document.querySelectorAll('.modal .close')) b.onclick = () => b.closest('.modal').hidden = true;
 
@@ -4421,11 +4421,10 @@ function updateWind(dt, wx, wz) {
 }
 function updateWeather(dt, now) {
   const cp = camera.position;
-  const nyS = NYS.on && wCur < 1.4 && !me?.cave; // в праздники всюду идёт лёгкий снег
-  const kind = nyS ? W_KIND[2] : W_KIND[wKind], lvl = wCur, wind = lvl * (wKind === 3 ? 4.5 : 2.2);
+  const kind = W_KIND[wKind], lvl = wCur, wind = lvl * (wKind === 3 ? 4.5 : 2.2);
   { const snowing = (wKind === 2 || wKind === 8) && lvl > .7, raining = kind.rain && lvl > 1.4, ease = (u, t, up, down) => { u.value += clamp(t - u.value, -dt / down, dt / up); };
     ease(envU.uWet, raining ? Math.min(1, (lvl - 1) / 1.5) : 0, 12, 70);
-    ease(envU.uSnow, snowing ? Math.max(nyS ? .4 : 0, Math.min(1, lvl / 2)) : nyS ? .4 : 0, 40, 50);
+    ease(envU.uSnow, snowing ? Math.min(1, lvl / 2) : 0, 40, 5); // снег лежит только в снежных горах и ледяном краю
     ease(envU.uStorm, clamp(lvl - 1.8, 0, 1), 6, 10);
     stepRegrow(dt); }
   windA += dt * .03;
@@ -4434,7 +4433,7 @@ function updateWeather(dt, now) {
   updateWind(dt, wx, wz);
   roofT -= dt; if (roofT < 0 || roofC.size > 6000) { roofT = 1.5; roofC.clear(); }
   // частицы
-  const nPts = kind.pts ? Math.floor(clamp((nyS ? Math.max(lvl, .5) : lvl) / 3, 0, 1) * NP * (wKind === 3 ? 1 : .8)) : 0;
+  const nPts = kind.pts ? Math.floor(clamp(lvl / 3, 0, 1) * NP * (wKind === 3 ? 1 : .8)) : 0;
   precip.geometry.setDrawRange(0, nPts); precip.visible = nPts > 0;
   if (nPts) {
     precipMat.color.set(kind.pts); precipMat.size = kind.size || .2;
@@ -4774,7 +4773,14 @@ function setLb(lb) {
 }
 let bannerT = 0;
 function banner(big, small) { const b = $('banner'); b.textContent = big; if (small) { const s = document.createElement('small'); s.textContent = small; b.append(s); } b.style.opacity = 1; bannerT = 2.5; }
-function toast(text) { const d = document.createElement('div'); d.textContent = text; $('toast').append(d); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 500); }, 3200); }
+function toast(text) {
+  const box = $('toast'), d = document.createElement('div');
+  d.textContent = text;
+  if (touch) for (const old of [...box.children]) if (old.textContent === tr(text)) old.remove();
+  box.append(d);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 500); }, 3200);
+}
 const resources = $('resourcePanel');
 if (touch || innerHeight < 650) resources.open = false;
 $('resourceDrop').onclick = () => {
@@ -4949,6 +4955,7 @@ function beltButton(key,i,edit){
   }else{ b.title=tr('Выбрать предмет');b.append(labelNode('span','＋','plus')); }
   b.setAttribute('aria-pressed',edit?pinSlot===i:tool&&me.hand===k);
   b.setAttribute('aria-label',(i+1)+' · '+b.title);
+  if(!edit){b.editSlot=()=>editSlot(i);b.oncontextmenu=e=>{e.preventDefault();b.editSlot();};}
   if(edit&&pins[i])b.append(labelNode('em','◆'));
   b.onclick=()=>{
     if(edit||!available)return editSlot(i);
@@ -4983,7 +4990,7 @@ function drawBelt(){
   if(dockMode==='emotes')emoteSlots.map(id=>emoteById.get(id)).forEach(([id,n,lv],i)=>{
     const b=labelNode('button','','cell face');b.type='button';b.title=tr(n);b.disabled=myLvl<lv;
     b.setAttribute('aria-label',b.title);b.append(labelNode('b',i+1,'kn'),labelNode('span',emojiById.get(id)),labelNode('small',tr(id===25?'Лечь':id===29?'Хлопать':n)));
-    b.oncontextmenu=e=>{e.preventDefault();openEmotes(i);};
+    b.editSlot=()=>openEmotes(i);b.oncontextmenu=e=>{e.preventDefault();b.editSlot();};
     b.onclick=()=>{closeMenu();emoUsed(id);doEmote(id);};row.append(b);
   });
 }
@@ -5028,7 +5035,11 @@ $('pinAuto').onclick=()=>pinItem(null);
 $('shopFind').oninput=()=>{$('shopList').scrollTop=0;renderShop();};
 $('blockFind').oninput=()=>{$('palGrid').scrollTop=0;fillPalette();};
 resources.ontoggle=()=>{if(!resources.open&&dropMode){dropMode=false;renderInv();}};
-$('actionToggle').onclick=()=>{$('acts').classList.toggle('open');};
+$('actionToggle').onclick=()=>{
+  if(document.pointerLockElement)document.exitPointerLock();
+  closeMenu();
+  $('acts').classList.toggle('open');
+};
 $('chatToggle').onclick=()=>{if(touch)ACT.chat();else $('msg').focus();};
 document.addEventListener('pointerdown',e=>{
   if(!e.target.closest('#acts,#actionToggle'))$('acts').classList.remove('open');
@@ -5232,6 +5243,7 @@ const handlers = {
     if (m.tag) setTimeout(() => handlers.tag({ it: m.tag[0] }), 800);
     W.setExtra(blockObsNear); W.setIsles(() => PLACE.near());
     for (const [i, j, v] of m.digs || []) W.setDig(i, j, v);
+    if (m.levs) W.setLevs(m.levs);
     digT.clear(); for (const [i, j, s] of m.digAge || []) digT.set(i + ',' + j, Date.now() - s * 1000);
     W.felled.clear(); for (const k of m.felled || []) W.felled.add(k);
     playerPaths.clear(); for (const k of m.paths || []) playerPaths.add(k);
@@ -5415,7 +5427,7 @@ const handlers = {
     if (m.on && a.sleep) return;
     restAvatar(a, m.on);
     if (a !== me) return;
-    lastSent = ''; drag = null; closeMenu(); stick.id = null; stick.x = stick.y = 0;
+    lastSent = ''; drag = null; closeMenu(); releaseStick();
     for (const k in keys) keys[k] = false;
     if (build.on) toggleBuild();
     if (m.on && document.pointerLockElement) document.exitPointerLock();
@@ -5471,6 +5483,12 @@ const handlers = {
     if (m.id === myId) { toast(txt); setTimeout(() => sfx(m.kind ? 'coin' : 'pop'), 750); }
   },
   day(m) { dayStart = performance.now() - m.ph * dayLen * 1000; if (m.blood !== undefined) { if (m.blood && !bloodMoon) banner('Кровавая луна!', 'втрое больше зомби и бродит великан'); bloodMoon = !!m.blood; } },
+  lev(m) { // земля выровнялась под постройкой: деревья и кусты рядом встают на новую высоту
+    digPatch.userData.dirty = true; const moved = W.setLevs(m.l); for (const [i, j] of m.l) { rebuildDig(i, j); if (W.fluids.size) dirtyFluid(i, j); }
+    for (const key of moved) if (chunks.has(key)) bushRe.set(key, performance.now() + 500);
+    for (const c of crops.values()) if (c.g && m.l.some(q => Math.abs(q[0] * W.DG - c.x) < W.DG && Math.abs(q[1] * W.DG - c.z) < W.DG)) { c.g.position.y = W.height(c.x, c.z); c.obs = null; }
+    const p = me && me.g.position, q = p && m.l.find(q => Math.abs(q[2]) > .15 && Math.hypot(q[0] * W.DG - p.x, q[1] * W.DG - p.z) < 14); if (q) burst(q[0] * W.DG, W.height(q[0] * W.DG, q[1] * W.DG) + .2, q[1] * W.DG, { kind: 'g', ch: '•', colors: ['#7a5236', '#8a6a3a', '#8bbf6a'], n: 6, sp: 1.6, up: 2, g: 9, life: .6, size: .3 });
+  },
   dig(m) {
     digPatch.userData.dirty = true;
     W.setDig(m.i, m.j, m.v); if (!m.er) digT.set(m.i + ',' + m.j, Date.now()); rebuildDig(m.i, m.j); if (m.er) { if (W.fluids.size) dirtyFluid(m.i, m.j); return; } if (W.fluids.size) dirtyFluid(m.i, m.j); const x = m.i * W.DG, z = m.j * W.DG, y = W.height(x, z) + .3, near = Math.hypot(x - me.g.position.x, z - me.g.position.z) < 25;
@@ -6596,7 +6614,7 @@ function renderHotbar() {
     const t = document.createElement('span'); t.textContent = BLOCKS[k].name;
     const c = document.createElement('small'); c.textContent = costTxt(k);
     if (!canAfford(k)) btn.classList.add('poor');
-    btn.oncontextmenu=e=>{e.preventDefault();openPalette(i);};
+    btn.editSlot=()=>openPalette(i);btn.oncontextmenu=e=>{e.preventDefault();btn.editSlot();};
     btn.title=t.textContent+' · '+c.textContent;btn.append(ic, t, c); btn.onclick = () => pickBlock(k); hb.append(btn);
   });
   if (build.k === 10 || build.k === 22) { const pc = document.createElement('button'); pc.title=tr('Цвет');pc.type = 'button'; pc.className = 'tool'; pc.innerHTML = '<i style="background:' + WOOL[build.c | 0] + '"></i><span>🎨 Цвет</span>'; pc.onclick = () => { build.c = ((build.c | 0) + 1) % WOOL.length; renderHotbar(); }; controls.append(pc); }
@@ -7350,7 +7368,7 @@ for (const [id, fn, bfn] of [['actBtn', () => me && openMenu(), () => buildAim(f
 $('wakeBed').onclick = () => { if (me?.sleep) net({ t: 'act', a: 'wake' }); };
 const PAD = { on: false, gp: null, id: '', x: 0, y: 0, gas: 0, cam: 0, t: 0, slot: -1, slotT: -1e9, sel: null, aim: [0, 0], prev: Array(16).fill(false), own: [], held: {}, first: {}, live: {}, wiz: null, sprint: false, zoom: 0, hap: null, next: 0, rep: 0, dir: '' };
 const keys = {}; let camYaw = 0, camPitch = .38, camDist = 10, fp = false, fpPitch = 0;
-const typing = () => ['msg', 'nick', 'seedIn', 'pocketFind', 'mapFind', 'shopFind', 'blockFind', 'askIn', 'stName', 'stPrice', 'folkPrice'].includes(document.activeElement?.id) || !!(document.activeElement?.tagName === 'INPUT' && document.activeElement.closest('#xModal'));
+const typing = () => ['actionFind', 'msg', 'nick', 'seedIn', 'pocketFind', 'mapFind', 'shopFind', 'blockFind', 'askIn', 'stName', 'stPrice', 'folkPrice'].includes(document.activeElement?.id) || !!(document.activeElement?.tagName === 'INPUT' && document.activeElement.closest('#xModal'));
 const modalOpen = () => [...document.querySelectorAll('.modal')].some(m => !m.hidden && m.id !== 'join');
 function toggleView() {
   fp = !fp; $('cross').hidden = !fp;
@@ -7384,6 +7402,11 @@ addEventListener('keydown', e => {
   if(e.code==='KeyB'&&!$('palette').hidden){$('palette').hidden=true;return;}
   if(modalOpen()&&((e.code==='KeyI'&&!$('pocketModal').hidden)||(e.code==='KeyU'&&!$('shopModal').hidden))){$('pocketModal').hidden=$('shopModal').hidden=true;return;}
   if (modalOpen()) { if (e.code === 'KeyM' && !$('mapModal').hidden) $('mapModal').hidden = true; return; }
+  if ((e.code==='F1'||e.code==='F2')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!me?.sleep) {
+    e.preventDefault();
+    if (!e.repeat) $(e.code==='F1'?'actionToggle':'compactUI')?.click();
+    return;
+  }
   if (e.key === 'Enter') { e.preventDefault(); if(touch)document.body.classList.add('chatOpen'); $('msg').focus(); return; }
   if (me?.sleep) return;
   if(e.key==='Tab'){
@@ -7422,6 +7445,28 @@ addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyF') fU
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (FT.blk) fBlk(false); FT.btn = false; FT.down = FT.chg = 0; if (me?.mo?.m?.name.startsWith('charge')) stopMove(me); });
 
 const stick = { id: null, x: 0, y: 0 }; let drag = null;
+function releaseStick() {
+  stick.id = null; stick.x = stick.y = 0;
+  $('stick').classList.remove('active'); $('stick').style.display = 'none'; $('knob').style.transform = '';
+}
+function moveStick(e) {
+  const x = e.clientX - stick.ox, y = e.clientY - stick.oy, d = Math.hypot(x, y);
+  // Первые 5 пикселей гасят дрожание пальца, дальше сохраняется аналоговая скорость.
+  const k = clamp((d - 5) / 39, 0, 1) / (d || 1);
+  stick.x = x * k; stick.y = y * k;
+  $('knob').style.transform = 'translate(' + 36 * stick.x + 'px,' + 36 * stick.y + 'px)';
+}
+function resetTouch() {
+  releaseStick(); drag = null; stopHold(); FT.btn = false;
+  if (FT.blk) fBlk(false);
+}
+if (touch) {
+  addEventListener('blur', resetTouch);
+  addEventListener('resize', resetTouch);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) resetTouch(); });
+  const watch = new MutationObserver(() => { if (modalOpen()) resetTouch(); });
+  for (const m of document.querySelectorAll('.modal')) watch.observe(m, {attributes:true, attributeFilter:['hidden']});
+}
 const cv = renderer.domElement;
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
@@ -7429,16 +7474,24 @@ cv.addEventListener('pointerdown', e => {
   if (me?.sleep && (fp || e.button === 2)) return;
   if (document.activeElement === $('msg')) $('msg').blur();
   if (document.body.classList.contains('chatOpen')) document.body.classList.remove('chatOpen');
-  if (!(touch && e.clientX < innerWidth / 2)) { if (menu) { closeMenu(); return; } if (performance.now() - menuOff < 220) return; } // клик мимо меню только закрывает его
+  const fixed = touch && document.body.classList.contains('fixedStick'), box = fixed && $('stickHint').getBoundingClientRect();
+  const ox = fixed ? box.left + box.width / 2 : e.clientX, oy = fixed ? box.top + box.height / 2 : e.clientY;
+  const walking = touch && !me?.sleep && (fixed ? Math.hypot(e.clientX-ox,e.clientY-oy) <= box.width/2+8 : e.clientX < innerWidth/2);
+  if (!walking) { if (menu) { closeMenu(); return; } if (performance.now() - menuOff < 220) return; } // клик мимо меню только закрывает его
   if (document.pointerLockElement === cv) { // мышь захвачена: клик — действие в центр экрана
     if (e.button === 2 && canBlock()) fBlk(true); else { FT.btn = e.button === 0; useClick(0, 0, e.button === 2); }
     return;
   }
   mouseNdc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
-  if (touch && e.clientX < innerWidth / 2 && stick.id === null) {
-    Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 });
-    const s = $('stick'); s.style.display = 'block'; s.style.left = (e.clientX - 55) + 'px'; s.style.top = (e.clientY - 55) + 'px'; return;
+  if (walking) {
+    if (stick.id !== null) return;
+    Object.assign(stick, { id: e.pointerId, ox, oy, x: 0, y: 0 });
+    cv.setPointerCapture(e.pointerId);
+    const s = $('stick'); s.classList.add('active'); s.style.display = 'block'; s.style.left = (ox - 55) + 'px'; s.style.top = (oy - 55) + 'px';
+    if (fixed) moveStick(e);
+    return;
   }
+  if (touch && drag) return;
   if (build.on && !touch) {
     mouseNdc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     if (e.button === 1) { e.preventDefault(); const t = buildTarget(fp ? 0 : mouseNdc.x, fp ? 0 : mouseNdc.y); if (t && t.remove) { const k = blkTypeAt(t.remove); if (k !== null) { pickBlock(k); toast('Взят блок: ' + BLOCKS[k].name); } } return; }
@@ -7453,10 +7506,7 @@ cv.addEventListener('pointerdown', e => {
 addEventListener('pointermove', e => {
   mouseNdc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   if (build.paint && build.paint.id === e.pointerId) { paintStep(); return; }
-  if (stick.id === e.pointerId) {
-    let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy; const l = Math.hypot(dx, dy), m = 45; if (l > m) { dx *= m / l; dy *= m / l; }
-    stick.x = dx / m; stick.y = dy / m; $('knob').style.transform = `translate(${dx}px,${dy}px)`; return;
-  }
+  if (stick.id === e.pointerId) return moveStick(e);
   if (drag && drag.id === e.pointerId) {
     const sv = SET.sens, iv = SET.inv ? -1 : 1; camYaw -= (e.clientX - drag.x) * .006 * sv;
     if (fp) fpPitch = clamp(fpPitch - (e.clientY - drag.y) * .004 * sv * iv, -1.4, 1.4); else camPitch = clamp(camPitch + (e.clientY - drag.y) * .004 * sv * iv, .05, 1.3);
@@ -7467,7 +7517,7 @@ document.addEventListener('mousemove', e => { if (document.pointerLockElement ==
 const endPtr = e => {
   if (e.pointerType !== 'touch') { if (e.button === 2 && FT.blk) fBlk(false); if (e.button === 0) { FT.btn = false; if (FT.down) fUp(); } }
   if (build.paint && build.paint.id === e.pointerId) build.paint = null;
-  if (stick.id === e.pointerId) { stick.id = null; stick.x = stick.y = 0; $('stick').style.display = 'none'; $('knob').style.transform = ''; }
+  if (stick.id === e.pointerId) releaseStick();
   if (drag && drag.id === e.pointerId) {
     if (e.type === 'pointerup' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && performance.now() - drag.t < 350 && me && !modalOpen()) {
       const nx = e.clientX / innerWidth * 2 - 1, ny = -(e.clientY / innerHeight) * 2 + 1;
@@ -7477,6 +7527,10 @@ const endPtr = e => {
   }
 };
 addEventListener('pointerup', endPtr); addEventListener('pointercancel', endPtr);
+cv.addEventListener('lostpointercapture', e => {
+  if (stick.id === e.pointerId) releaseStick();
+  if (drag?.id === e.pointerId) drag = null;
+});
 cv.addEventListener('wheel', e => { if (build.on && !e.shiftKey) { const i = build.slots.indexOf(build.k), n = build.slots.length; build.k = build.slots[((i < 0 ? 0 : i) + (e.deltaY > 0 ? 1 : -1) + n) % n]; build.erase = false; renderHotbar(); return; } camDist = clamp(camDist + e.deltaY * .01, 4, 24); }, { passive: true });
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = SET.fov + (camera.aspect < .8 ? 12 : 0); camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -9615,7 +9669,7 @@ function drawLog(box) { // сундук за вход: семь дней по к
 function storyMsg(m) {
   if (EPIC.msg(m) || TALE.msg(m) || LAND.msg(m) || ARM.msg(m) || SKILL.msg(m) || PETM.msg(m) || PLACE.msg(m) || HAUL.msg(m) || LORE.msg(m)) return; if (['sget', 'shard', 'sagain', 'sfin'].includes(m.k) && !m.lt && EPIC.left()) { m.lt = 1; return void setTimeout(() => storyMsg(m), EPIC.left() + 250); } // награда — после сцены
   if (m.k === 'sw') { sW = m; sEv = m.ev || []; sSea = m.sea; sOff = m.now - Date.now(); sRuns = {}; for (const r of m.runs) if (r) { sRuns[r.b] = r; r.endAt = performance.now() + r.end; } storyBuild(); return; }
-  if (m.k === 'st') { const was = sSt; sSt = m; storyShards(); if (!$('bookModal').hidden) drawBook(); if (!was && !m.in) setTimeout(() => { if (!modalOpen()) openBook(true); }, 2600); return; }
+  if (m.k === 'st') { const was = sSt; sSt = m; storyShards(); if (!$('bookModal').hidden) drawBook(); if (!was && !m.in) setTimeout(() => { if (!modalOpen() && !$('acts').classList.contains('open')) openBook(true); }, 2600); return; }
   if (m.k === 'bags') { sBagL = m.l; storyBags(); return; }
   if (m.k === 'bagnew') { navTo = { s: { x: m.x, z: m.z, n: 'Твои вещи', c: '#ffa04a' }, bag: 1 }; setTimeout(() => toast('🎒 Все вещи остались на месте гибели. Луч и стрелка приведут к ним'), 1800); return; }
   if (m.k === 'baggot') { sfx('levelup'); burst(m.x, m.y + 1, m.z, { n: 24, sp: 3, up: 5 }); toast(m.left ? '🎒 Вещи снова у тебя! Есть ещё один мешок' : '🎒 Все вещи снова у тебя!'); if (navTo && navTo.bag) navTo = null; return; }

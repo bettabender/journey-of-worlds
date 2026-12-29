@@ -246,6 +246,7 @@ class Room {
     this.hs = { ph: 'idle', q: new Set(), seek: new Set(), hide: new Map(), end: 0 };
     this.blocksDirty = !!this.blocksMoved;
     this.W.setExtra((x, z) => this.blockObs(x, z));
+    this.lvInit(saved);
     this.resetBall();
   }
   // Один раз на мир: края стали в 3,5 раза шире, и деревья, камни и кусты встали по-новому.
@@ -1041,7 +1042,7 @@ class Room {
       inv: me.inv, hp: me.hp, food: me.food, skins: me.prof.skins, uid: me.uid, tools: me.prof.tools, dur: me.prof.dur, tn: me.prof.tn, drops: [...this.drops.values()], bush: [...this.bushT].filter(([, t]) => t > Date.now()).map(([k, t]) => [k, t - Date.now()]), bk: me.prof.bk ?? -1, bed: (me.prof.bed || {})[this.seed] || null,
       paths: [...this.paths],
       digAge: [...this.digT].map(([k, t]) => [...k.split(',').map(Number), Math.round((Date.now() - t) / 1000)]),
-      day: this.dayPh(), dayLen: DAY_LEN, digs: [...this.W.digs].map(([k, v]) => [...k.split(',').map(Number), v]), felled: [...this.felled.keys()], cleared: [...this.cleared], fluids: this.flPub(), hs: this.hsPub(), chests: [...this.chests.values()],
+      day: this.dayPh(), dayLen: DAY_LEN, digs: [...this.W.digs].map(([k, v]) => [...k.split(',').map(Number), v]), levs: [...this.W.levs].map(([k, v]) => [...k.split(',').map(Number), v]), felled: [...this.felled.keys()], cleared: [...this.cleared], fluids: this.flPub(), hs: this.hsPub(), chests: [...this.chests.values()],
     });
     this.broadcast({ t: 'join', p: pub(me) }, ws);
     this.broadcast({ t: 'lb', lb: this.leaderboard() });
@@ -3114,6 +3115,7 @@ class Room {
 const rooms = new Map(), extras = require('./extras')(Room, { ACH, BLOCKS, BS, VEH, ITEMS, ITEM_NAMES, HOST, BOSS, isVeh, num, int, clean, censor, hasBad, r2, wrap, collide, plotS, readJSON, writeJSON, profiles, rooms: () => rooms,
   accounts, markProf: () => { profDirty = true; }, dataPath: f => path.join(DATA, f), mobHits, blockBox, lvlOf, seatHeight, mobBody });
 require('./machines')(Room, { EL, COOKED, ITEMS, BLOCKS, VEH, TUNE, tuneCost, BS, ITEM_NAMES, HOST, isVeh, int, num, clean, hasBad, censor, r2, wrap, blockBox, mobHits, seatHeight, mobBody, collide, EL_N: Math.max(1, Math.round(.2 / TICK)) });
+require('./level')(Room, { BS, blockBox, EL, OWN: '~story' });
 require('./voyage')(Room, { VEH, BS, isVeh, num, r2, wrap, mobHits, seatHeight, mobBody, MAXHP, TICK });
 require('./feats')(Room, { VEH, isVeh, lvlOf, markProf: () => { profDirty = true; } });
 const storyD = require('./story')(Room, { BS, BIOMES, ACC, VEH, TOOLS, DUR, SKIN_PRICE, HOST, BIG, MAXHP, r2, wrap, int, readJSON, writeJSON, markProf: () => { profDirty = true; }, blockBox, mobHits, mobBody, rng, ITEMS, ITEM_NAMES });

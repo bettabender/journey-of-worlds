@@ -196,7 +196,28 @@
       const g = (a, b) => digs.get(a + ',' + b) || 0;
       return g(i, j) * (1 - u) * (1 - v) + g(i + 1, j) * u * (1 - v) + g(i, j + 1) * (1 - u) * v + g(i + 1, j + 1) * u * v;
     }
-    function height(x, z, bw) { return baseHeight(x, z, bw) + digAt(x, z); }
+    // земля выравнивается под постройками (level.js): сдвиг в тех же узлах, но отдельно от раскопок — ямы и слои земли от него не зависят
+    const levs = new Map();
+    function levAt(x, z) {
+      if (!levs.size) return 0;
+      const fx = x / DG, fz = z / DG, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, g = (a, b) => levs.get(a + ',' + b) || 0;
+      return g(i, j) * (1 - u) * (1 - v) + g(i + 1, j) * u * (1 - v) + g(i, j + 1) * (1 - u) * v + g(i + 1, j + 1) * u * v;
+    }
+    const wild = (x, z, bw) => baseHeight(x, z, bw) + digAt(x, z); // без выравнивания: по этой высоте растёт лес, и его состав не зависит от построек
+    function height(x, z, bw) { return wild(x, z, bw) + levAt(x, z); }
+    // Деревья, камни, кусты и жилы вокруг сдвинутых узлов встают на новую землю. Возвращает куски, где что-то сдвинулось
+    function setLevs(list) {
+      const touch = new Set(), out = new Set();
+      for (const [i, j, v] of list) { const k = i + ',' + j; if (v) levs.set(k, v); else levs.delete(k); for (const a of [-1, 0]) for (const b of [-1, 0]) touch.add(Math.floor((i + a) * DG / CH) + ',' + Math.floor((j + b) * DG / CH)); }
+      digRevision++;
+      for (const key of touch) { const c = cache.get(key); if (!c) continue;
+        const fit = q => { const n = levAt(q.x, q.z), d = n - (q.lev || 0); if (Math.abs(d) < .001) return 0; q.lev = n; q.y += d; out.add(key); return d; };
+        const by = new Map(); for (const q of [...c.trees, ...c.rocks]) { const d = fit(q); if (d) by.set(q.key, d); }
+        for (const q of c.bushes) fit(q); for (const q of c.made() || []) fit(q);
+        if (by.size) for (const o of c.obs) { const d = o.tr && by.get(o.tr); if (d) { o.top += d; if (o.gy !== undefined) o.gy += d; } }
+      }
+      return out;
+    }
     // Диагональ совпадает с двумя треугольниками ячейки в buildChunk.
     function meshHeight(x, z) {
       const i = Math.floor(x / DG), j = Math.floor(z / DG), u = x / DG - i, v = z / DG - j;
@@ -276,7 +297,7 @@
     // вода — там, где природный рельеф ниже уровня воды; выкопанная на суше яма остаётся сухой
     const ground = (x, z) => {
       const h = houseAt(x, z), b = baseHeight(x, z), p = pondAt(x, z);
-      const g = p ? p.w - p.d : (digs.size && digAt(x, z) !== 0 ? meshHeight(x, z) : b);
+      const g = p ? p.w - p.d : (digs.size && digAt(x, z) !== 0 || levs.size && levAt(x, z) !== 0 ? meshHeight(x, z) : b);
       return Math.max(g, b < flood - .35 ? flood - .55 : -99, p && p.d > .9 ? p.w - .55 : -99, h ? h.fy : -99);
     };
     const wet = (x, z, d = .35) => baseHeight(x, z) < flood - d || (pondAt(x, z)?.d || 0) > d;
@@ -474,31 +495,31 @@
       for (let i = 0; i < 30; i++) {
         const x = x0 + r() * CH, z = z0 + r() * CH, kr = r(), sr = r();
         if (blocked(x, z)) continue;
-        const bw = biomeW(x, z), h = height(x, z, bw);
+        const bw = biomeW(x, z), h = wild(x, z, bw);
         if (h < .4) continue;
         let bi = 0; for (let j = 1; j < NB; j++) if (bw[j] > bw[bi]) bi = j;
         const b = BIOMES[bi];
         if (fbm(x * .05 + 40, z * .05 - 9) < b.forest) continue;
         if (trees.some(t => Math.hypot(t.x - x, t.z - z) < 2.8)) continue;
         const k = bi === 0 && h > 6 ? 1 : b.trees[Math.floor(kr * b.trees.length)], s = .8 + sr * .7;
-        const t = { i: trees.length, x, z, y: h, k, b: bi, s };
-        t.key = cx + ',' + cz + ',' + t.i; const ob = treeObs(k, x, z, s, h); ob.tr = t.key; trees.push(t); obs.push(ob);
+        const lev = levAt(x, z), t = { i: trees.length, x, z, y: h + lev, k, b: bi, s, lev };
+        t.key = cx + ',' + cz + ',' + t.i; const ob = treeObs(k, x, z, s, h + lev); ob.tr = t.key; trees.push(t); obs.push(ob);
       }
       for (let i = 0; i < 7; i++) {
         const x = x0 + r() * CH, z = z0 + r() * CH, sr = r(), ry = r() * 6, pr = r();
         if (blocked(x, z)) continue;
-        const h = height(x, z);
+        const h = wild(x, z), lev = levAt(x, z), y = h + lev;
         if (h < .2 || !(h > 4 || pr < .3)) continue;
         if (trees.some(t => Math.hypot(t.x - x, t.z - z) < 3) || rocks.some(t => Math.hypot(t.x - x, t.z - z) < 3)) continue;
         const s = .6 + sr * 1.3;
-        const rk = 'r:' + cx + ',' + cz + ',' + rocks.length; rocks.push({ i: rocks.length, key: rk, x, z, y: h, s, ry, b: biomeAt(x, z) });
-        obs.push({ x, z, r: s * .85, top: h + s * .9, tr: rk, rock: s, gy: h });
+        const rk = 'r:' + cx + ',' + cz + ',' + rocks.length; rocks.push({ i: rocks.length, key: rk, x, z, y, s, ry, b: biomeAt(x, z), lev });
+        obs.push({ x, z, r: s * .85, top: y + s * .9, tr: rk, rock: s, gy: y });
       }
       // озёра лавы в краю вулканов и входы в шахты в горах
       const lava = [], mines = [];
       { const x = x0 + 4 + r() * (CH - 8), z = z0 + 4 + r() * (CH - 8), rr = r(), lr = r();
         if (!blocked(x, z)) {
-          const bw = biomeW(x, z), h = height(x, z, bw);
+          const bw = biomeW(x, z), h = wild(x, z, bw);
           if (false) { const R = 2.5 + lr * 3; let top = h; for (let a = 0; a < 6.28; a += .8) top = Math.max(top, height(x + Math.cos(a) * R, z + Math.sin(a) * R)); lava.push({ x, z, r: R, y: top + .06 }); }
           else if (h > 7 && rr < .2) { mines.push({ id: cx + ':' + cz, x, z, y: h, ice: bw[8] > .5 || bw[2] > .5 ? 1 : 0 }); obs.push({ x, z: z - 2.3, r: 2.7, top: h + 4.6 }, { x: x - 2.6, z: z - .7, r: 1.45, top: h + 3 }, { x: x + 2.6, z: z - .7, r: 1.45, top: h + 3 }, { x, z: z - 1.55, r: 1.15, top: h + 3 }, { x: x - 1.35, z: z + .25, r: .24, top: h + 3 }, { x: x + 1.35, z: z + .25, r: .24, top: h + 3 }, { x: x + 2.35, z: z + 1.9, r: .75, top: h + 1.1 }); }
         } }
@@ -518,11 +539,11 @@
       const bushes = [];
       { const rb = rng((Math.imul(cx, 2654435761) ^ Math.imul(cz, 40503) ^ Math.imul(seed, 9301) ^ 0x5bd1) | 0);
         for (let i = 0; i < 9; i++) { const x = x0 + rb() * CH, z = z0 + rb() * CH, kr = rb(), s = .7 + rb() * .6;
-          if (blocked(x, z)) continue; const bw = biomeW(x, z), h = height(x, z, bw); if (h < .5 || h > 15) continue;
+          if (blocked(x, z)) continue; const bw = biomeW(x, z), h = wild(x, z, bw); if (h < .5 || h > 15) continue;
           let bi = 0; for (let j = 1; j < NB; j++) if (bw[j] > bw[bi]) bi = j;
           if ([3, 6, 12, 14].includes(bi) || trees.some(t => Math.hypot(t.x - x, t.z - z) < 1.8) || rocks.some(t => Math.hypot(t.x - x, t.z - z) < 2)) continue;
           const k = [2, 8].includes(bi) ? 0 : kr < .4 ? 0 : kr < .65 ? 1 : kr < .85 ? ([0, 9, 4].includes(bi) ? 2 : 1) : ([5, 4, 9, 13].includes(bi) ? 3 : 2);
-          bushes.push({ i: bushes.length, key: 'bu:' + cx + ',' + cz + ',' + bushes.length, x, z, y: h, k, s, b: bi }); } }
+          bushes.push({ i: bushes.length, key: 'bu:' + cx + ',' + cz + ',' + bushes.length, x, z, y: h + levAt(x, z), k, s, b: bi, lev: levAt(x, z) }); } }
       let grass;
       function meadow() {
         if (grass) return grass;
@@ -543,8 +564,8 @@
       }
       let nodes; // месторождения: свой генератор случайных чисел, прежний мир от них не меняется
       const veins = () => nodes || (nodes = LD.nodesOf(cx, cz, CH, rng((Math.imul(cx, 73244475) ^ Math.imul(cz, 295559667) ^ Math.imul(seed, 6151) ^ 0x2f1b) | 0), (x, z) => { const bw = biomeW(x, z); let b = 0; for (let j = 1; j < NB; j++) if (bw[j] > bw[b]) b = j; return bw[b] > .55 ? b : -1; },
-        (x, z) => { if (blocked(x, z)) return false; const h = height(x, z); return h > .7 && h < 26 && !trees.some(t => Math.hypot(t.x - x, t.z - z) < 1.5) && !rocks.some(q => Math.hypot(q.x - x, q.z - z) < q.s + 1) && !bushes.some(q => Math.hypot(q.x - x, q.z - z) < 1.4) && !obs.some(o => o.b ? x > o.x0 - 1 && x < o.x1 + 1 && z > o.z0 - 1 && z < o.z1 + 1 : Math.hypot(o.x - x, o.z - z) < (o.r || 0) + .8); }, height));
-      c = { trees, rocks, obs, lava, mines, houses, deco, bushes, get nodes() { return veins(); }, get grass() { return meadow(); } };
+        (x, z) => { if (blocked(x, z)) return false; const h = wild(x, z); return h > .7 && h < 26 && !trees.some(t => Math.hypot(t.x - x, t.z - z) < 1.5) && !rocks.some(q => Math.hypot(q.x - x, q.z - z) < q.s + 1) && !bushes.some(q => Math.hypot(q.x - x, q.z - z) < 1.4) && !obs.some(o => o.b ? x > o.x0 - 1 && x < o.x1 + 1 && z > o.z0 - 1 && z < o.z1 + 1 : Math.hypot(o.x - x, o.z - z) < (o.r || 0) + .8); }, height), nodes.forEach(n => { n.lev = levAt(n.x, n.z); }), nodes);
+      c = { trees, rocks, obs, lava, mines, houses, deco, bushes, made: () => nodes, get nodes() { return veins(); }, get grass() { return meadow(); } };
       cache.set(key, c); if (cache.size > 800) cache.delete(cache.keys().next().value);
       return c;
     }
@@ -690,7 +711,7 @@
       return '';
     }
     const biome = BIOMES[biomeAt(0, 0)];
-    return { support, hopOn, setIsles: f => { xisl = f; }, setMemo: v => { memo = v ? new Map() : null; }, rockY, rocksNear, fishable, townAt, townOf, townsNear, houseAt, houseRaw, houseAtRoof, roofHeight, houseLevel, houseInterior, facilityAt, grassHeight, digNode, digBlockReason, onPath, townNet, roadIn, setNoHouse: s => { noHouse = s; nhRev++; cache.clear(); }, noHouse: () => noHouse, REG, setFlood: v => { flood = v; }, water: () => flood, wet, baseHeight, digAt, felled, fluids, fluidNode, pondVertex, pondAt, crackLava, crackAt, waterLevel, waterDepth, isFelled: (cx, cz, i) => felled.has(cx + ',' + cz + ',' + i), lavaAt, mineById, cave, CAVE_Y, NBASE, setExtra: f => { extra = f; }, DG, digs, meshHeight, fireBase, fitFire, fitBed, setDig: (i, j, v) => { digRevision++; if (v) digs.set(i + ',' + j, v); else digs.delete(i + ',' + j); }, seed, name: worldName(seed), biome, F, portal, inZone, fixed, CH, WATER, G0, height, ground, biomeW, biomeAt, chunk, obsNear, mobTrace, collide, inField, fbm, rng, BIOMES };
+    return { support, hopOn, setIsles: f => { xisl = f; }, setMemo: v => { memo = v ? new Map() : null; }, rockY, rocksNear, fishable, townAt, townOf, townsNear, houseAt, houseRaw, houseAtRoof, roofHeight, houseLevel, houseInterior, facilityAt, grassHeight, digNode, digBlockReason, onPath, townNet, roadIn, setNoHouse: s => { noHouse = s; nhRev++; cache.clear(); }, noHouse: () => noHouse, REG, setFlood: v => { flood = v; }, water: () => flood, wet, baseHeight, digAt, felled, fluids, fluidNode, pondVertex, pondAt, crackLava, crackAt, waterLevel, waterDepth, isFelled: (cx, cz, i) => felled.has(cx + ',' + cz + ',' + i), lavaAt, mineById, cave, CAVE_Y, NBASE, setExtra: f => { extra = f; }, DG, digs, levs, levAt, wild, setLevs, meshHeight, fireBase, fitFire, fitBed, setDig: (i, j, v) => { digRevision++; if (v) digs.set(i + ',' + j, v); else digs.delete(i + ',' + j); }, seed, name: worldName(seed), biome, F, portal, inZone, fixed, CH, WATER, G0, height, ground, biomeW, biomeAt, chunk, obsNear, mobTrace, collide, inField, fbm, rng, BIOMES };
   }
   // строительство: кубики BS×BS×BS на сетке
   const BS = 1.25;
