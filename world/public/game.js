@@ -1360,7 +1360,7 @@ const bck = (gx, gz) => Math.floor((gx + .5) * BS / CH) + ',' + Math.floor((gz +
 // из него — короткие списки для клеток 2,5 м. Всё сбрасывается, когда блок, посадка или ёлка меняются, и само обновляется раз в 0,4 с.
 const obsC = new Map(), obsDrop = () => obsC.clear();
 function blockObsNear(x, z) {
-  const cx = Math.floor(x / CH), cz = Math.floor(z / CH), key = cx * 1e6 + cz, t = performance.now(), was = obsC.get(key); if (was && t - was.t < 400) return was;
+  const cx = Math.floor(x / CH), cz = Math.floor(z / CH), key = cx * 1e6 + cz, t = last, was = obsC.get(key); if (was && t - was.t < 400) return was;
   const out = []; out.t = t; out.near = new Map(); out.wide = new Map();
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const s = bchunks.get((cx + i) + ',' + (cz + j)); if (s) for (const b of s.values()) if (b.obs) {
       if (b.k === 6) W.fitFire(b, blockData.get(bkey(b.x, b.y - 1, b.z)));
@@ -2052,11 +2052,19 @@ function prepareShadow(l, view) {
 // Тень солнца. Землю, дома, деревья и блоки рисуем в свою карту, только когда там что-то поменялось
 // или солнце сдвинулось, а каждый кадр копируем её и добавляем лишь тех, кто двигается.
 const sunRoots = [new THREE.Group(), new THREE.Group()]; let sunMap = null, sunStamp = '', sunAt = 0;
+// Попадает ли в кадр тень этой фигуры: ведём шар от неё по лучу солнца до земли (с запасом на склон). Зверь за спиной тень в кадр обычно не бросает.
+const sunWay = new THREE.Vector3();
+function shadeSeen(p, r) {
+  const L = Math.min(90, (r * 2 + 8) / -sunWay.y), n = Math.ceil(L / r); cullS.radius = r * 1.2;
+  for (let i = 0; i <= n; i++) { const k = i * r; cullS.center.set(p.x + sunWay.x * k, p.y + 1 + sunWay.y * k, p.z + sunWay.z * k); if (cullF.intersectsSphere(cullS)) return true; }
+  return false;
+}
 function sunShadow(render, view) {
   const s = sun.shadow, [still, live] = sunRoots, now = performance.now(), size = s.mapSize.x, q = sun.position, t = sun.target.position, own = new Set();
   let h = 0; still.children.length = live.children.length = 0;
   for (const c of chunks.values()) { own.add(c.grp); still.children.push(c.grp); h = (h * 31 + c.terr.id * 7 + (c.props ? c.props.id : 0) + (c.shadeVersion || 0) * 13 + (c.close ? 1 : 0) + (c.lod ? 2 : 0)) | 0; }
   for (const m of blkMeshes) if (m) { own.add(m); still.children.push(m); }
+  sunWay.subVectors(t, q).normalize(); if (sunWay.y < -.12) { for (const o of mobs.values()) if (o.g.visible && !shadeSeen(o.g.position, o.veh || o.kind === 10 || o.kind >= 32 ? 9 : 3)) own.add(o.g); for (const a of others.values()) if (a.g.visible && !a.riding && !a.seat && !shadeSeen(a.g.position, a.balloon || a.para || a.chute || a.kite ? 9 : 3)) own.add(a.g); }
   for (const o of scene.children) if (!own.has(o)) live.children.push(o);
   const stamp = [q.x, q.y, q.z, t.x, t.y, t.z, size, s.camera.right, shVer, h].join();
   if (sunMap && (sunMap.width !== size || !s.map)) { sunMap.dispose(); sunMap = null; }
@@ -4420,19 +4428,21 @@ windGeo.setAttribute('position', new THREE.BufferAttribute(windPos, 3));
 const windLines = new THREE.LineSegments(windGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); windLines.frustumCulled = false; scene.add(windLines);
 // Карта крыш 64×64 клетки вокруг игрока: всё, что летит ниже крыши своей клетки, видеокарта не рисует.
 const RT = 64, roofD = new Float32Array(RT * RT).fill(-1e4), roofTex = new THREE.DataTexture(roofD, RT, RT, THREE.RedFormat, THREE.FloatType), roofOn = renderer.capabilities.isWebGL2;
-const roofS = { i: 0, x: 1e9, z: 1e9, top: new Map() };
+const roofS = { i: 0, x: 1e9, z: 1e9, top: new Map(), at: new Float64Array(RT * RT).fill(NaN), v: 0, no: null, left: 0, cx: 0, cz: 0 };
 function stepRoofs() {
   if (!roofOn) return; const p = camera.position, S = roofS, far = Math.hypot(p.x - S.x, p.z - S.z) > 14;
   if (roofCols.size) { // пересчитываем только столбцы, где меняли блоки
     const add = b => { if (!b.obs || b.k === 14) return; const t = Array.isArray(b.obs) ? Math.max(...b.obs.map(o => o.top)) : b.obs.top, k = b.x + ',' + b.z; if (!(S.top.get(k) >= t)) S.top.set(k, t); };
     if (roofCols.size > 60) { S.top.clear(); for (const b of blockData.values()) add(b); } else for (const k of roofCols) { S.top.delete(k); const [x, z] = k.split(',').map(Number); for (const b of bchunks.get(bck(x, z))?.values() || []) if (b.x === x && b.z === z) add(b); }
-    roofCols.clear(); }
-  if (far) { S.x = p.x; S.z = p.z; } const cx = Math.floor(p.x / BS), cz = Math.floor(p.z / BS);
-  for (let n = far ? RT * RT : 256; n--; S.i = (S.i + 1) % (RT * RT)) {
-    const a = S.i % RT, b = S.i / RT | 0, x = cx - 32 + ((a - cx + 32) % RT + RT) % RT, z = cz - 32 + ((b - cz + 32) % RT + RT) % RT, X = (x + .5) * BS, Z = (z + .5) * BS, h = W.houseAtRoof(X, Z);
-    roofD[S.i] = Math.max(S.top.get(x + ',' + z) ?? -1e4, h ? W.roofHeight(h, X, Z) ?? -1e4 : -1e4);
+    roofCols.clear(); S.v++; }
+  if (S.no !== W.noHouse() || S.w !== W) { S.no = W.noHouse(); S.w = W; S.v++; }
+  if (far) { S.x = p.x; S.z = p.z; } const cx = Math.floor(p.x / BS), cz = Math.floor(p.z / BS); let put = far;
+  if (far || S.was !== S.v || S.cx !== cx || S.cz !== cz) { S.left = RT * RT; S.was = S.v; S.cx = cx; S.cz = cz; } // круг по всем клеткам, потом отдых до следующей перемены
+  for (let n = Math.min(S.left, far ? RT * RT : 256); n--; S.i = (S.i + 1) % (RT * RT)) { S.left--;
+    const a = S.i % RT, b = S.i / RT | 0, x = cx - 32 + ((a - cx + 32) % RT + RT) % RT, z = cz - 32 + ((b - cz + 32) % RT + RT) % RT, key = (x * 2097152 + z) * 1024 + S.v % 1024; if (S.at[S.i] === key) continue; S.at[S.i] = key;
+    const X = (x + .5) * BS, Z = (z + .5) * BS, h = W.houseAtRoof(X, Z), v = Math.fround(Math.max(S.top.get(x + ',' + z) ?? -1e4, h ? W.roofHeight(h, X, Z) ?? -1e4 : -1e4)); if (roofD[S.i] !== v) { roofD[S.i] = v; put = true; }
   }
-  roofTex.needsUpdate = true;
+  if (put) roofTex.needsUpdate = true;
 }
 for (const m of roofOn ? [precipMat, rain.material, windLines.material] : []) {
   m.onBeforeCompile = sh => { sh.uniforms.uRoof = { value: roofTex }; sh.vertexShader = 'varying vec3 vShW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vShW = transformed;');
@@ -7423,7 +7433,7 @@ $('wakeBed').onclick = () => { if (me?.sleep) net({ t: 'act', a: 'wake' }); };
 const PAD = { on: false, idle: 0, gp: null, id: '', x: 0, y: 0, gas: 0, cam: 0, t: 0, slot: -1, slotT: -1e9, sel: null, aim: [0, 0], prev: Array(16).fill(false), own: [], held: {}, first: {}, live: {}, wiz: null, sprint: false, zoom: 0, hap: null, next: 0, rep: 0, dir: '' };
 const keys = {}; let camYaw = 0, camPitch = .38, camDist = 10, fp = false, fpPitch = 0;
 const typing = () => ['actionFind', 'msg', 'nick', 'seedIn', 'pocketFind', 'mapFind', 'shopFind', 'blockFind', 'askIn', 'stName', 'stPrice', 'folkPrice'].includes(document.activeElement?.id) || !!(document.activeElement?.tagName === 'INPUT' && document.activeElement.closest('#xModal'));
-const modalOpen = () => [...document.querySelectorAll('.modal')].some(m => !m.hidden && m.id !== 'join');
+const MODALS = document.getElementsByClassName('modal'), modalOpen = () => { for (let i = 0; i < MODALS.length; i++) if (!MODALS[i].hidden && MODALS[i].id !== 'join') return true; return false; }; // список сам пополняется новыми окнами
 function toggleView() {
   fp = !fp; $('cross').hidden = !fp;
   if (!fp && document.pointerLockElement) document.exitPointerLock();
@@ -10457,7 +10467,7 @@ padBox(); requestAnimationFrame(padStep);
 
 // ================= игровой цикл =================
 let curTown = null, tagIt = 0;
-let indoorT = 0, last = performance.now(), sendT = 0, lastSent = '', nearPortal = false, envT = 0, ctxT = 0, miniT = 0;
+let indoorT = 0, last = performance.now(), sendT = 0, lastSent = '', nearPortal = false, envT = 0, ctxT = 0, miniT = 0, miniRy = 0;
 const camPos = new THREE.Vector3(), tmp = new THREE.Vector3(), camDir = new THREE.Vector3(), look = new THREE.Vector3();
 const skyCols = PALS[0].skyC.map(c => c.clone()), fogCol = C(PALS[0].fog), BLOOD_SKY = C(0x5a0a10);
 const PACE = Pace({ SET, renderer, E, tr, toast, q: () => QUAL, v2: () => new THREE.Vector2(), apply: () => { paceK = PACE.k; sharpen(); resize(); }, grass: on => { for (const m of [tuftMat, wildMat, lawnMat]) m.visible = on; }, where: () => me ? 'x ' + Math.round(me.g.position.x) + ' z ' + Math.round(me.g.position.z) : '' });
@@ -10717,7 +10727,7 @@ function frame(now) {
       const wn = $('wname'); wn.children[1].textContent = W.BIOMES[bi].name + ' · мир №' + W.seed; const ev = Object.keys(gS).filter(gOn), sw = STORM_WORD[bi][Math.round(clamp(wCur, 0, 3))]; wn.children[2].textContent = ev.length ? ev.map(k => S_INFO[k][0] + ' ' + tr(S_INFO[k][1]) + ' · ' + gLeft(k)).join(', ') : sw;
     }
     for (const c of clouds) { c.position.x += dt * (1.2 + wCur * 2); if (c.position.x - p.x > 150) c.position.x -= 300; if (c.position.x - p.x < -150) c.position.x += 300; if (c.position.z - p.z > 150) c.position.z -= 300; if (c.position.z - p.z < -150) c.position.z += 300; }
-    miniT -= dt; if (miniT <= 0) { miniT = .033; if (SET.mini) drawMini(); updateHsUI(now); }
+    miniT -= dt; if (miniT <= 0) { const ry = me.g.rotation.y; miniT = me.mv || me.riding || me.seat || Math.abs(ry - miniRy) > .01 || Math.abs(MM.r - (me.riding ? 105 : 62)) > 1 ? .033 : .1; miniRy = ry; if (SET.mini) drawMini(); updateHsUI(now); }
     if (!$('mapModal').hidden) drawBig(); else if (MT.want.big.length) MT.want.big = [];
     updateNav();
     // стройка и инструменты: призрак блока / место раскопки

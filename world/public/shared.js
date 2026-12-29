@@ -337,8 +337,9 @@
       return r.ridge - run * Math.tan(r.angle) + .08 / Math.cos(r.angle);
     }
     function houseAtRoof(x, z) {
-      const t = townOf(x, z);
-      return t?.houses.find(h => !noHouse.has(h.id) && roofHeight(h, x, z) !== null) || null;
+      const t = townOf(x, z); if (!t) return null;
+      for (const h of t.houses) if (x >= h.x0 - .3 && x <= h.x1 + .3 && z >= h.z0 - .3 && z <= h.z1 + .3 && !noHouse.has(h.id) && roofHeight(h, x, z) !== null) return h;
+      return null;
     }
     function houseLevel(h, y) { return h.fl === 2 && y >= h.upper - .15 ? 1 : 0; }
     function houseInterior(h, x, y, z) {
@@ -398,7 +399,8 @@
       }
       tcache.set(key, t); return t;
     }
-    const townOf = (x, z) => town(Math.floor(x / REG), Math.floor(z / REG));
+    let tlX = NaN, tlZ = NaN, tl = null; // спрашивают почти всегда про один и тот же район
+    const townOf = (x, z) => { const a = Math.floor(x / REG), b = Math.floor(z / REG); if (a !== tlX || b !== tlZ) { tl = town(a, b); tlX = a; tlZ = b; } return tl; };
     const townAt = (x, z, pad = 0) => { const t = townOf(x, z); return t && Math.hypot(t.x - x, t.z - z) < t.R + pad ? t : null; };
     const houseRaw = (x, z) => { const t = townOf(x, z); if (!t) return null; for (const h of t.houses) if (x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) return h; return null; };
     const houseAt = (x, z) => { const h = houseRaw(x, z); return h && !noHouse.has(h.id) ? h : null; };
