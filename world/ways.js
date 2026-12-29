@@ -53,7 +53,7 @@ module.exports = (Room, { BS, HOST, mobHits, mobBody, r2 }) => {
   // поиск идёт кусочками, чтобы не задерживать такт сервера
   R.wFind = function* (m, gx, gz, gy, mode, shut) {
     const W = this.W, B0 = this.bodyOf(m), body = { r: B0.r + .03, h: B0.h }, hop = m.owner || m.probe ? 1 : 2, i0 = Math.round(m.x / C), j0 = Math.round(m.z / C), wild = !m.owner, zom = m.kind === 3;
-    const all = W.obsNear(m.x, m.z), doors = [], DS = new Set();
+    const all = this.carMix(W.obsNear(m.x, m.z), m, 14), doors = [], DS = new Set();
     if (mode !== 1) { const may = b => { if (!b.blk || b.k !== 12) return false; if (hyp(b.x0 - m.x, b.z0 - m.z) > 26) return false; const q = doorOf(this, b); if (!q || q.k !== 12 || !this.wMay(m, q)) return false; doors.push([b, this.bkey(q.x, q.y, q.z)]); return true; }; if (m.owner || m.kind === 11) for (const b of all) if (may(b)) DS.add(b); }
     if (!this.wL || Date.now() - this.wLt > 1200) { this.wL = new Map(); this.wLt = Date.now(); } // списки клеток общие для всех поисков
     const bk = this.wL, list = (x, z) => {

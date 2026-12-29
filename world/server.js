@@ -151,7 +151,7 @@ const FILES = {
   '/paws.js': 'public/paws.js',
   '/epic.js': 'public/epic.js',
   '/tale.js': 'public/tale.js',
-  '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js', '/skills.js': 'public/skills.js', '/pets.js': 'public/pets.js', '/places.js': 'public/places.js', '/trade.js': 'public/trade.js', '/lore.js': 'public/lore.js', '/garage.js': 'public/garage.js',
+  '/lands.js': 'public/lands.js', '/armor.js': 'public/armor.js', '/skills.js': 'public/skills.js', '/pets.js': 'public/pets.js', '/places.js': 'public/places.js', '/trade.js': 'public/trade.js', '/lore.js': 'public/lore.js', '/garage.js': 'public/garage.js', '/physics.js': 'public/physics.js',
   '/studio.js': 'public/studio.js',
   '/i18n.js': 'public/i18n.js',
   '/icon.svg': 'public/icon.svg',
@@ -468,7 +468,7 @@ class Room {
   }
   moveMob(m, vx, vz, spd, dt) {
     const W = this.W, pet = !!m.owner, h0 = W.height(m.x, m.z);
-    const obs = this.wNear(m.x, m.z), body = this.bodyOf(m);
+    const obs = this.carMix(this.wNear(m.x, m.z), m), body = this.bodyOf(m);
     // питомцы идут туда же, куда хозяин (вода, склоны); дикие обходят крутые склоны и воду
     let dk = null; const bad = (nx, nz) => { let deck = false; const h1 = W.height(nx, nz); if (W.lavaAt(nx, nz)) return true; if (!pet && (h1 < .15 || h1 - h0 > .25)) for (const b of dk || (dk = obs.filter(b => b.blk && b.top > .15 && b.top <= m.y + 1.3 && b.top > m.y - 3 && b.x1 > m.x - 2.5 && b.x0 < m.x + 2.5 && b.z1 > m.z - 2.5 && b.z0 < m.z + 2.5))) if (b.top > h1 && nx > b.x0 - .2 && nx < b.x1 + .2 && nz > b.z0 - .2 && nz < b.z1 + .2) { deck = true; break; } return pet ? h1 - h0 > 1.4 * spd * dt + .7
       : (!deck && (h1 < .15 || h1 - h0 > .9 * spd * dt + .25)) || (m.kind === 3 && this.safe(nx, nz)); };
@@ -634,6 +634,7 @@ class Room {
     if (this.savedCars) { for (const c of this.savedCars) { try { const [k, x, z, ry, v, fuel, cown, cname, cargo, lock, trunk = 0, tu = null] = c; if (isVeh(k) && Number.isFinite(x) && Number.isFinite(z)) this.spawnVehicle(k, x, z, ry, { v, fuel, cown, cname, cargo, lock, trunk, tu }); } catch {} } this.savedCars = null; }
     for (const m of this.mobs.values()) {
       if (isVeh(m.kind)) { this.stepVehicle(m, dt, now); continue; }
+      if (m.kn && this.knStep(m, dt, now)) continue; // сбит машиной
       if (m.kind === 33 || m.kind === 34) { this.stepSea(m, dt, now, players); continue; }
       if (m.kind === 40) { this.stepGuard(m, dt, now, players); continue; }
       let nearD = 1e9; for (const p of players) nearD = Math.min(nearD, Math.hypot(p.x - m.x, p.z - m.z));
@@ -1127,6 +1128,7 @@ class Room {
               mob.driveBudget -= d;
               if (d > 0 || Math.abs(wrap(ry - mob.ry)) > .005) this.blocksDirty = true;
               if (d > 0) this.trDrive(mob, me, d);
+              this.carHit(mob, me, ox, oz, now);
               if (V.fuel && mob.fuel > 0 && d > 0) {
                 const before = this.fuelPercent(mob);
                 // За реально пройденное расстояние. 100 единиц на 20 км, нитро расходует в 2,5 раза больше.
@@ -3115,6 +3117,7 @@ class Room {
 const rooms = new Map(), extras = require('./extras')(Room, { ACH, BLOCKS, BS, VEH, ITEMS, ITEM_NAMES, HOST, BOSS, isVeh, num, int, clean, censor, hasBad, r2, wrap, collide, plotS, readJSON, writeJSON, profiles, rooms: () => rooms,
   accounts, markProf: () => { profDirty = true; }, dataPath: f => path.join(DATA, f), mobHits, blockBox, lvlOf, seatHeight, mobBody });
 require('./machines')(Room, { GD, EL, COOKED, ITEMS, BLOCKS, VEH, TUNE, tuneCost, BS, ITEM_NAMES, HOST, isVeh, int, num, clean, hasBad, censor, r2, wrap, blockBox, mobHits, seatHeight, mobBody, collide, EL_N: Math.max(1, Math.round(.2 / TICK)) });
+require('./crash')(Room, { VEH, HOST, BOSS, isVeh, r2, num, wrap, mobHits, seatHeight });
 require('./level')(Room, { BS, blockBox, EL, OWN: '~story' });
 require('./voyage')(Room, { VEH, BS, isVeh, num, r2, wrap, mobHits, seatHeight, mobBody, MAXHP, TICK });
 require('./feats')(Room, { VEH, isVeh, lvlOf, markProf: () => { profDirty = true; } });

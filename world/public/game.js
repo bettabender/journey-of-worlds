@@ -3414,7 +3414,7 @@ const fpV = new THREE.Vector3(), fpC = new THREE.Vector3(), fpS = {};
 function fpBody() {
   const on = fp && !me.sleep && !(EPIC.on() && camera.position.distanceToSquared(fpV.set(me.g.position.x, me.g.position.y + 1.5, me.g.position.z)) > .8), car = me.inVehiclePose, // в сцене камера смотрит со стороны — герой виден целиком
     b = me.body, tool = on && !car && !me.riding && !!me.hand && !FP_BOTH.has(me.hand) && (me.emoteT <= 0 || !!me.mo?.m?.act);
-  const all = on && (me.propK >= 0 || (!car && ((me.emoteT > 0 && !!me.mo?.m && !me.mo.m.up && !me.mo.m.act) || Math.abs(b.rotation.x) > .5 || Math.abs(b.rotation.y) > .5 )) && !(me.emoteT > 0 && me.mo?.m?.act && !me.mo.m.flat && !me.mo.m.air)); // плывём, лежим, крутимся — тело закрыло бы обзор
+  const all = on && (me.propK >= 0 || !!me.ko || (!car && ((me.emoteT > 0 && !!me.mo?.m && !me.mo.m.up && !me.mo.m.act) || Math.abs(b.rotation.x) > .5 || Math.abs(b.rotation.y) > .5 )) && !(me.emoteT > 0 && me.mo?.m?.act && !me.mo.m.flat && !me.mo.m.air)); // плывём, лежим, крутимся — тело закрыло бы обзор
   if (!me.sleep) {
     if (!car) b.position.z = on ? .07 - Math.sin(b.rotation.x) * 1.15 : me.bz || 0;
     const arm = me.arms[1]; q = tool ? clamp(1 + fpPitch, .3, 1) : 0; me.fq = (me.fq || 0) + (q - (me.fq || 0)) * .3; arm.position.z = me.fq * .62 + (me.mo?.sh[5] || 0); const up = on && !car && me.mo?.m?.act && !me.mo.stop ? .3 * clamp(1 + fpPitch, .3, 1) : 0; me.fh = (me.fh || 0) + (up - (me.fh || 0)) * .3; if (me.fh < .002) me.fh = 0;
@@ -3436,7 +3436,7 @@ const FP_BOTH = new Set(['skate', 'sled', 'boat', 'pogo', 'hotair', 'parachute',
 // Мимика: говорит, смеётся, пугается в прыжке, морщится от удара, грустит при малом здоровье.
 function stepFace(a, dt, now) {
   const hm = a.hd.children[0], on = a.faceOn && hm.visible; a.mouthG.visible = on; if (!on) return;
-  const hurt = a.flash > 0, talk = a.bubbleT > 0 && a.bubble, mw = a.mo && a.mo.m ? a.mo.w : 0, F = a.mo?.face, sad = a === me && hp < 30, far = a.wasAir && a.vy < -6;
+  const hurt = a.flash > 0 || !!a.ko, talk = a.bubbleT > 0 && a.bubble, mw = a.mo && a.mo.m ? a.mo.w : 0, F = a.mo?.face, sad = a === me && hp < 30, far = a.wasAir && a.vy < -6;
   if (mw > .02 && !hurt) { // лицо движения
     const m = F.mouth, k = Math.min(1, dt * 18), low = F.smile < 0; a.mouth.visible = m > .12; a.smile.visible = !a.mouth.visible; a.smile.rotation.z = low ? Math.PI : 0; a.smile.position.y = low ? -.165 : -.075;
     if (a.mouth.visible) a.mouth.scale.set(low ? .95 : 1.3, m, 1);
@@ -3472,7 +3472,7 @@ function rigCloth(a, dt, now, fl, o = {}) {
 function rigFar(a) { if (a.quiet || a === me) return false; const d = camera.position.distanceToSquared(a.g.position), far = d > (a.rgFar ? 600 : 780); if (far && !a.rgFar) Rig.rest(a); a.rgFar = far; return far; }
 function rigFoot(a, i, x, z, dt, now) { // высота земли под ступнёй над землёй под героем
   const F = a.feet || (a.feet = [{ h: 0, t: 0, n: 0 }, { h: 0, t: 0, n: 0 }]), f = F[i], p = a.g.position; if (a.quiet || !W) return 0;
-  if (--f.n <= 0) { f.n = 3; const ry = a.g.rotation.y, s = Math.sin(ry), c = Math.cos(ry), h = groundAt(p.x + x * c + z * s, p.z - x * s + z * c, p.y + .05) - p.y; f.t = h > -.42 && h < .42 ? h : 0; const zx = x, zz = z + .16, e = groundAt(p.x + zx * c + zz * s, p.z - zx * s + zz * c, p.y + .05) - p.y - h; f.pt = f.t && Math.abs(e) < .13 || !f.t && Math.abs(e) < .13 ? e / .17 : 0; }
+  if (--f.n <= 0) { f.n = 3; const ry = a.g.rotation.y, s = Math.sin(ry), c = Math.cos(ry), h = floorAt(p.x + x * c + z * s, p.z - x * s + z * c, p.y + .05) - p.y; f.t = h > -.42 && h < .42 ? h : 0; const zx = x, zz = z + .16, e = floorAt(p.x + zx * c + zz * s, p.z - zx * s + zz * c, p.y + .05) - p.y - h; f.pt = f.t && Math.abs(e) < .13 || !f.t && Math.abs(e) < .13 ? e / .17 : 0; }
   f.p = (f.p || 0) + ((f.pt || 0) - (f.p || 0)) * Math.min(1, dt * 14); RG.pitch[i] = f.p;
   f.h += (f.t - f.h) * Math.min(1, dt * 16); return Math.abs(f.h) < .004 ? 0 : f.h;
 }
@@ -3532,10 +3532,11 @@ function animAvatar(a, dt, now) {
   rigBack(a); a.rdt = dt; a.rnow = now;
   if (a.inVehiclePose) { a.body.matrixAutoUpdate=true; a.inVehiclePose=false; }
   if (a.sleep) { sleepPose(a, dt); return rigAvatar(a, dt, now); }
+  if (a.ko) { if (a.riding || a.seat || a !== me && !FALL.sim(a, dt, false)) a.ko = null; else { rigSave(a); FALL.pose(a, dt); if (a.flash > 0) { a.flash -= dt; a.mB.emissive.setRGB(Math.max(0, a.flash) * 1.15, 0, 0); } a.lx = a.g.position.x; a.lz = a.g.position.z; a.spd = 0; return rigCloth(a, dt, now, Math.min(0, groundAt(a.g.position.x, a.g.position.z, a.g.position.y) - a.g.position.y), { tight: 0 }); } }
   const p = a.g.position, b = a.body;
   const dx = p.x - (a.lx ?? p.x), dz = p.z - (a.lz ?? p.z); a.lx = p.x; a.lz = p.z;
   const v = Math.min(14, Math.hypot(dx, dz) / Math.max(dt, 1e-3)); a.spd += (v - a.spd) * Math.min(1, dt * 8);
-  const gy = a.gy = W && !a.quiet ? groundAt(p.x, p.z, p.y) : 0;
+  const gy = a.gy = W && !a.quiet ? Math.max(groundAt(p.x, p.z, p.y), carTop(p.x, p.z, p.y)) : 0;
   const air = p.y - gy > .3 && !a.riding;
   if (a.wasAir && !air) a.squash = .2;
   a.wasAir = air;
@@ -4073,7 +4074,7 @@ function bossHud() {
 function mobHp(o) { const k = o.g.scale.x || 1; if (o.owner && !o.veh) return petHp(o); if (isBoss(o)) setHpBar(o, o.hpN / o.hpM, o.hpN + ' / ' + o.hpM, 2.6 / k, .4 / k, (o.bubbleY || 2) + .35 / k); else if (o.hpN < o.hpM) setHpBar(o, o.hpN / o.hpM); }
 // питомец: полоска над именем; у чужого — только когда ему досталось
 function petHp(o) { const k = o.g.scale.x || 1, full = o.hpN >= o.hpM; if (full && o.owner !== myId) { if (o.hpBar) { o.g.remove(o.hpBar); dropSprite(o.hpBar); o.hpBar = null; } return; } setHpBar(o, o.hpN / o.hpM, o.hpN > 0 ? '♥ ' + o.hpN : '💫', 1.05 / k, .185 / k, o.tag ? o.tag.position.y + (o.tag.userData.b[1] / 2 + .14) / 1 : (o.bubbleY || 2) + .3); petHud(); }
-function animMob(o, dt, now) { if (o.hold > now && !o.veh) return; const G = o.gr; if (G && G.on) { G.on = 0; o.body.position.y -= G.y; for (let i = 0; i < G.L.length; i++) o.legs[i].position.y -= G.L[i].d; } animMob0(o, dt, now); if (!o.veh) { mobGround(o, dt, now); mobFx(o, dt, now); } }
+function animMob(o, dt, now) { if (o.hold > now && !o.veh) return; const G = o.gr; if (G && G.on) { G.on = 0; o.body.position.y -= G.y; for (let i = 0; i < G.L.length; i++) o.legs[i].position.y -= G.L[i].d; } if (o.fall && FALL.beastStep(o, dt)) return mobFx(o, dt, now); animMob0(o, dt, now); if (!o.veh) { mobGround(o, dt, now); mobFx(o, dt, now); } }
 // звери наклоняются по склону, у двуногих каждая ступня ищет свою землю
 const CABIN = new Set([26, 28, 29, 30, 31, 37, 38]);
 // верхом: зверь разгоняется, тормозит и поворачивает дугой, а не рывком; free — всадник целится, тогда зверь идёт боком
@@ -5340,18 +5341,18 @@ const handlers = {
   ride(m) {
     const a = avatarById(m.pid);
     if (a) { a.riding = m.id ? m.a : 0; a.sit = false; }
-    if (m.pid === myId) { rideCam(m.id && mobs.get(m.a)); me.carVy = 0; me.rideY = undefined; me.carV = me.carJ = me.carUp = me.carHop = me.carSteer = me.carSlip = 0; me.carA = null; me.carFly = false;
+    if (m.pid === myId) { rideCam(m.id && mobs.get(m.a)); me.carVy = 0; me.rideY = undefined; me.carV = me.carJ = me.carUp = me.carHop = me.carSteer = me.carSlip = 0; me.dyn = null; me.carA = null; me.carFly = false;
       me.carN2=me.carBrake=false;
       const car=m.id && mobs.get(m.a);
       if (car?.veh) {
         me.rideY=m.y ?? car.g.position.y; me.g.rotation.y=m.ry ?? car.g.rotation.y;
         camYaw=wrap(me.g.rotation.y+Math.PI); carFuel=car.vi?.f ?? 100;
       }
-      if (!m.id) { buckUntil = 0; const p = me.g.position; me.vy = 4; p.x += Math.sin(me.g.rotation.y + 1.57) * 1.2; p.z += Math.cos(me.g.rotation.y + 1.57) * 1.2; } else { closeMenu(); if (build.on && inCar()) toggleBuild(); rodeoN = 0; if (Number.isFinite(m.x)) { me.g.position.x = m.x; me.g.position.z = m.z; } } }
+      if (!m.id && carExit(mobs.get(m.a))) buckUntil = 0; else if (!m.id) { buckUntil = 0; const p = me.g.position; me.vy = 4; p.x += Math.sin(me.g.rotation.y + 1.57) * 1.2; p.z += Math.cos(me.g.rotation.y + 1.57) * 1.2; } else { closeMenu(); if (build.on && inCar()) toggleBuild(); rodeoN = 0; if (Number.isFinite(m.x)) { me.g.position.x = m.x; me.g.position.z = m.z; } } }
   },
   fuel(m) { if (me && me.riding===m.id) carFuel=m.f; },
   horn(m) { carHorn(m); },
-  seat(m) { const a = avatarById(m.pid); if (a) { a.seat = m.id; a.seatI = m.i | 0; a.sit = !!m.id; } if (m.pid === myId) { closeMenu(); if (build.on && m.id) toggleBuild(); if (!m.id) { const p = me.g.position; me.vy = 4; p.x += Math.sin(me.g.rotation.y + 1.57) * 1.6; p.z += Math.cos(me.g.rotation.y + 1.57) * 1.6; } } },
+  seat(m) { const a = avatarById(m.pid), was = me && me.seat; if (a) { a.seat = m.id; a.seatI = m.i | 0; a.sit = !!m.id; } if (m.pid === myId) { closeMenu(); if (build.on && m.id) toggleBuild(); if (!m.id && !carExit(mobs.get(was))) { const p = me.g.position; me.vy = 4; p.x += Math.sin(me.g.rotation.y + 1.57) * 1.6; p.z += Math.cos(me.g.rotation.y + 1.57) * 1.6; } } },
   ridePos(m) { if (me && me.riding === m.id) { me.g.position.set(m.x, m.y, m.z); const o = mobs.get(m.id); me.rideY = m.y - IslandWorld.seatHeight(o ? o.kind : 7); } },
   buck() { buckUntil = performance.now() + 800; },
   rodeo(m) { rodeoN = m.n; buckUntil = 0; },
@@ -6861,7 +6862,7 @@ function takePhoto() {
 }
 function eatBest() { const it = FOODS.find(k => inv[k] > 0); if (it) net({ t: 'eat', item: it }); else toast('Еды нет: потряси дерево, подои корову или порыбачь'); }
 function strike() {
-  if (!me) return;
+  if (!me || me.ko) return;
   if (inCar() && !carHandOk(me.hand)) return carBusy(true);
   if (SKILL.slam()) return;
   if (songs.includes(me.hand)) return net({ t: 'play' });
@@ -7291,7 +7292,7 @@ function roleKey() { // R
   if (me.role === 5 && ctx.mob && ctx.mob.kind === 3) return net({ t: 'act', a: 'cure', k: 'm', id: ctx.mob.id });
 }
 const ACT = { help: () => { $('helpModal').hidden=false; }, emo: () => openEmotes(), pockets: () => openPockets(), hs: () => hsKey(), kick: strike, plant: () => carBusy(true) || net({ t: 'plant' }), fw: () => net({ t: 'firework' }), journal: () => openJournal(), book: () => openBook(), eat: eatBest, view: () => toggleView(), build: () => toggleBuild(), map: openMap, role: openRoles, shop: openShop, worlds: openWorlds, settings: () => openSettings(), moreToggle: () => $('acts').classList.toggle('open'), chat: () => { const o = document.body.classList.toggle('chatOpen'); if (o) setTimeout(() => $('msg').focus(), 50); else $('msg').blur(); } };
-const SET = { sens: 1, fov: 60, amb: 1, inv: false, names: true, shake: true, mini: true, fps: false, snd: true, bub: true, vib: true, vibk: 1, trg: 1, gyro: 1, gsens: 1, led: true, tpad: true, shd: 1.4, res: 1, cdist: 90, line: touch ? 0 : 1, lefty: false, glow: true, paint: true, water: true, grass: touch ? 1 : 2 };
+const SET = { sens: 1, fov: 60, amb: 1, inv: false, names: true, shake: true, mini: true, fps: false, snd: true, bub: true, vib: true, vibk: 1, trg: 1, gyro: 1, gsens: 1, led: true, tpad: true, shd: 1.4, res: 1, cdist: 90, line: touch ? 0 : 1, lefty: false, glow: true, paint: true, water: true, glare: true, grass: touch ? 1 : 2 };
 try { Object.assign(SET, JSON.parse(localStorage.getItem('isle-set') || '{}')); } catch (e) {}
 function saveSet() { try { localStorage.setItem('isle-set', JSON.stringify(SET)); } catch (e) {} applySet(); }
 let fpsN = 0, fpsT = 0;
@@ -7323,10 +7324,10 @@ function openSettings() {
   for (const b of $('setQ').children) b.setAttribute('aria-pressed', +b.dataset.q === QUAL);
   for (const b of $('setLang').children) b.setAttribute('aria-pressed', b.dataset.l === window.LANG);
   $('setQInfo').textContent = Q_INFO[QUAL];
-  $('sSens').value = SET.sens; $('sFov').value = SET.fov; $('sAmb').value = SET.amb; $('sShd').value = SET.shd; $('sRes').value = SET.res; $('sCdist').value = SET.cdist; $('sLine').value = SET.line; $('sGrass').value = SET.grass; $('sHand').value = SET.lefty ? 1 : 0; for (const k of ['glow', 'paint', 'water']) $('s' + k[0].toUpperCase() + k.slice(1)).checked = !!SET[k]; for (const k of ['vibk', 'trg', 'gsens', 'gyro']) $('s' + k[0].toUpperCase() + k.slice(1)).value = SET[k];
+  $('sSens').value = SET.sens; $('sFov').value = SET.fov; $('sAmb').value = SET.amb; $('sShd').value = SET.shd; $('sRes').value = SET.res; $('sCdist').value = SET.cdist; $('sLine').value = SET.line; $('sGrass').value = SET.grass; $('sHand').value = SET.lefty ? 1 : 0; for (const k of ['glow', 'paint', 'water', 'glare']) $('s' + k[0].toUpperCase() + k.slice(1)).checked = !!SET[k]; for (const k of ['vibk', 'trg', 'gsens', 'gyro']) $('s' + k[0].toUpperCase() + k.slice(1)).value = SET[k];
   for (const k of ['inv', 'names', 'shake', 'mini', 'fps', 'snd', 'bub', 'vib', 'led', 'tpad']) $('s' + k[0].toUpperCase() + k.slice(1)).checked = !!SET[k];
 }
-for (const k of ['glow', 'paint', 'water']) $('s' + k[0].toUpperCase() + k.slice(1)).onchange = e => { SET[k] = e.target.checked; saveSet(); };
+for (const k of ['glow', 'paint', 'water', 'glare']) $('s' + k[0].toUpperCase() + k.slice(1)).onchange = e => { SET[k] = e.target.checked; saveSet(); };
 $('sLine').onchange = e => { SET.line = +e.target.value; saveSet(); };
 $('sHand').onchange = e => { SET.lefty = e.target.value === '1'; saveSet(); net({ t: 'lh', v: SET.lefty ? 1 : 0 }); if (me) { me.lh = SET.lefty; sideArms(me); } };
 $('sGrass').onchange = e => { SET.grass = +e.target.value; saveSet(); regrowChunks(); };
@@ -7635,7 +7636,7 @@ function makeVehicle(kind, v, l, u) {
   const steerW = (x, y, z, r, t = .55) => { const w = new THREE.Group(), q = new THREE.Group(); w.userData.stiff = 1; w.position.set(x, y, z); w.rotation.x = t; w.add(q); body.add(w); part(q, mergeGeos([new THREE.TorusGeometry(r, .02, 6, 18), ...[0, 2.09, 4.19].map(u => new THREE.BoxGeometry(.028, r, .014).translate(0, -r / 2, 0).rotateZ(u)), new THREE.CylinderGeometry(.034, .034, .03, 10).rotateX(Math.PI / 2)].map(g => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; })), dark, 0, 0, 0); part(w, new THREE.CylinderGeometry(.018, .024, .2, 6).rotateX(Math.PI / 2), metal, 0, 0, .1); o.sw = q; o.swP = [x, y, z, r, t]; };
   const wheels = [], wheelParts = new Map(), rubber = lam(0x20232b), alloy = lam(0xe4e9ef), black = lam(0x12161d);
   const wheel = (r, w, x, y, z, front, rim = metal) => {
-    if (T) { const k = [1, .92, 1.09, 1.18][T.l.wz | 0], wk = T.t === 2 ? 1.18 : T.t === 1 ? 1.08 : 1; y += r * (k - 1); r *= k; w *= wk * (k > 1 ? k : 1); x += Math.sign(x) * w * (1 - 1 / wk) * .5; }
+    if (T) { const k = GAR.wheelK(kind, T.l.wz), wk = T.t === 2 ? 1.18 : T.t === 1 ? 1.08 : 1; y += r * (k - 1); r *= k; w *= wk * (k > 1 ? k : 1); x += Math.sign(x) * w * (1 - 1 / wk) * .5; if (kind === 27 && k > 1 && z < 0) z += z < -2 ? -.055 : .055; }
     const key = r + ':' + w;
     let wg = wheelParts.get(key);
     if (wg) wg = wg.clone();
@@ -7666,7 +7667,7 @@ function makeVehicle(kind, v, l, u) {
       }
     }
     wg.position.set(x,y,z); wg.rotation.order='YXZ'; if (T && T.l.cb) { wg.rotation.order='YZX'; wg.rotation.z=Math.sign(x)*T.l.cb*.085; } rig.add(wg);
-    Object.assign(wg, { r, front, rest:y }); wheels.push(wg);
+    Object.assign(wg, { r, w, front, rest:y }); wheels.push(wg);
   };
   const amber = lam(0xffa731), trim = lam(0x313947);
   const M = T && { col, white, metal, dark, black, rubber, wood, glass, seat: seatM, lampMat, tailMat, glow: new THREE.MeshBasicMaterial({ color: NEON[u && u[4]] || 0x5ae8ff }), red: lam(0xd8343a), yellow: lam(0xffd23a), orange: lam(0xff8a2a), pink: lam(0xff9ac0), gold: lam(0xf2c03a), cloth: lam(0x4a4238) };
@@ -7679,7 +7680,7 @@ function makeVehicle(kind, v, l, u) {
     packChassis(grp, new Set([coat]));
     for (const mt of [M.glow, lampMat, tailMat]) { const L = grp.children.filter(m => m.isMesh && m.material === mt); if (L.length < 2) continue; part(grp, mergeGeos(L.map(m => { m.updateMatrix(); grp.remove(m); return (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix); })), mt, 0, 0, 0); }
   };
-  const lamp = (x, y, z, s = .16) => { const m = B(lampMat, s * 1.5, s, .06, x, y, z); if (y < 2.5) tg('hl', m); };
+  const lamp = (x, y, z, s = .16) => { const m = B(lampMat, s * 1.5, s, .06, x, y, z); tg(y < 2.5 ? 'hl' : 'rl', m); };
   const tail = (x, y, z) => tg('tl', B(tailMat, .2, .12, .05, x, y, z));
   const o = { g, body, wheels, lampMat, tailMat, veh: true, steer: 0, bubbleY: 2.2, lpF: 3, lpY: .9 };
   const seat = (y, z) => { B(seatM, .6, .1, .5, 0, y, z); B(seatM, .6, .5, .1, 0, y + .28, z - .25); };
@@ -7719,7 +7720,7 @@ function makeVehicle(kind, v, l, u) {
       tg('hl',part(body,new THREE.CylinderGeometry(.164,.164,.1,14).rotateX(Math.PI/2),metal,x*.52,.767,1.277));
       tg('hl',part(body,new THREE.CylinderGeometry(.126,.126,.04,14).rotateX(Math.PI/2),lampMat,x*.52,.767,1.34));
       tail(x*.54,.76,-1.28);
-      B(amber,.13,.06,.04,x*.52,.87,-1.28);
+      tg('tl',B(amber,.13,.06,.04,x*.52,.87,-1.28));
       tg(x>0?'fb':'rb',B(metal,1.52,.11,.14,0,.475,x*1.3));
       wheel(.34,.22,x*.78,.34,.85,true); wheel(.34,.22,x*.78,.34,-.85,false);
     }
@@ -7733,7 +7734,7 @@ function makeVehicle(kind, v, l, u) {
     for (const x of [-.82, .82]) for (const z of [.98, -.42]) tg(z < 0 ? 'rear' : '', B(col, .08, .95, .08, x, 1.72, z)); tg('roof', B(col, 1.83, .14, 1.62, 0, 2.22, .28)); B(col, 1.7, 1.53, .1, 0, 1.43, -.45);
     seat(1.08, -.1); steerW(0, 1.45, .3, .15);
     B(wood, 1.7, .12, 2.5, 0, .97, -1.78); for (const x of [-.85, .85]) B(wood2, .08, .45, 2.5, x, 1.22, -1.78); B(wood2, 1.7, .45, .08, 0, 1.22, -3.0);
-    lamp(-.6, 1.02, 1.88); lamp(.6, 1.02, 1.88); tail(-.7, .85, -3.05); tail(.7, .85, -3.05); B(metal, .1, .5, .1, .7, 2.2, -.38);
+    lamp(-.6, 1.02, 1.88); lamp(.6, 1.02, 1.88); tail(-.7, .85, -3.05); tail(.7, .85, -3.05); tg('stack', B(metal, .1, .5, .1, .7, 2.2, -.38));
     for (const x of [-.85, .85]) { wheel(.46, .3, x, .46, 1.35, true); wheel(.46, .3, x, .46, -1.4, false); wheel(.46, .3, x, .46, -2.4, false); }
     o.cargoG = new THREE.Group(); body.add(o.cargoG);
     for (const [x, z, c] of [[-.4, -1.3, 0x8a6a3a], [.4, -1.5, 0x9ca7ba], [-.3, -2.3, 0xa8743e], [.4, -2.5, 0x393348], [0, -1.9, 0xd8783a]]) part(o.cargoG, new THREE.BoxGeometry(.6, .45, .6), lam(c), x, 1.25, z);
@@ -7836,7 +7837,7 @@ function makeVehicle(kind, v, l, u) {
       tg('roof',B(amber,.19,.075,.08,sign*.65,2.24,1.024));
       B(col,.36,.15,1.1,sign*.84,1.06,1.35);
       B(trim,.34,.12,2.04,sign*.85,1.04,-1.9);
-      B(metal,.33,.1,.84,sign*.85,.51,.28);
+      tg('sk',B(metal,.33,.1,.84,sign*.85,.51,.28));
       for (const z of [-.61,-1.78,-2.93]) B(metal,.06,.5,.085,sign*.904,1.22,z);
       B(wood,.045,.06,2.5,sign*.89,1.3,-1.78);
     } else if (kind === 28) {
@@ -7852,7 +7853,7 @@ function makeVehicle(kind, v, l, u) {
       B(black,.82,.32,.1,0,1.89,1.47);
       for (const x of [-.29,-.145,0,.145,.29]) B(metal,.055,.26,.045,x,1.89,1.53);
       }
-      B(amber,.1,.03,.87,sign*.28,2.135,1);
+      tg('hd',B(amber,.1,.03,.87,sign*.28,2.135,1));
       B(black,.1,.9,.09,sign*.78,2.32,.56).rotation.x=-.3;
       B(black,.1,.08,.92,sign*.76,2.74,-.04);
       for (const z of [-1.15,1.15]) {
@@ -7866,7 +7867,7 @@ function makeVehicle(kind, v, l, u) {
       tg('fb',B(trim,.29,.12,.17,sign*.46,.46,kind===30?1.77:1.35));
       if (kind === 30) {
         B(dark,.14,.18,2.72,sign*.806,.67,0);
-        B(amber,.086,.055,.55,sign*.43,.919,1.5);
+        tg('hd',B(amber,.086,.055,.55,sign*.43,.919,1.5));
       }
     } else if (kind === 25) {
       B(col,.035,.42,.035,sign*.05,.52,-.38).rotation.x=.75;
@@ -7936,6 +7937,7 @@ function stepFlight(o,V,dt,first) {
     if (me.carA<=g) { // приземление: подвеска проседает тем сильнее, чем жёстче удар
       const hit=vg-me.carUp; me.carA=g; me.carUp=Math.max(vg,-6); me.carFly=false;
       o.bobV=(o.bobV||0)-clamp(hit*.22,0,2.6);
+      if (hit>4) me.carLand=performance.now()+260; // после прыжка колёса не сразу цепляются
       if (hit>5) { sfx('thud'); shake=Math.max(shake,clamp(hit*.025,.1,.4)); for (const w of o.wheels) if (hit>7) { tireOffset.set(w.position.x,.1,w.position.z).applyQuaternion(o.g.quaternion).add(o.g.position); burst(tireOffset.x,g+.15,tireOffset.z,{kind:'g',ch:'☁',colors:['#cdbfa6','#b8ab95'],n:1,sp:1.2,up:.6,g:0,life:.7,size:.5}); } }
     }
   }
@@ -7997,11 +7999,12 @@ function animVeh(o, dt, now) {
   const v=driving?me.carV||0:clamp(fwd/delta,-55,55), sp=Math.abs(v);
   const accel=clamp((v-(o.prevV??v))/delta,-25,25); o.prevV=v;
   const steer=driving ? -(me.carSteer||0)*.46 : clamp(turn/delta*.29*Math.sign(fwd||1),-.46,.46);
-  const k=1-Math.exp(-dt*10);
+  const k=1-Math.exp(-dt*10), dyn=driving && !VEH[o.kind].boat ? me.dyn : null, latA=dyn ? v*dyn.r : v*clamp(turn/delta,-3,3), lock=dyn && me.carBrake && keys.Space && o.kind!==29 && sp>2, burn=dyn && !lock && dyn.dr ? .35 : 0;
+  o.latA=(o.latA||0)+(clamp(latA,-26,26)-(o.latA||0))*(1-Math.exp(-dt*11));
   o.steer+=(steer-o.steer)*k; if (o.sw) o.sw.rotation.z=-o.steer*2.6; if (o.bar) o.bar.rotation.y=o.steer;
   if (o.crank) { o.crankV=(o.crankV||0)+((v>.3?v:0)-(o.crankV||0))*k; o.crank.rotation.x=wrap(o.crank.rotation.x+o.crankV*dt*1.15); for (const q of o.pedals) q.rotation.x=-o.crank.rotation.x; }
   for (const w of o.wheels) {
-    w.rotation.x=wrap(w.rotation.x+(fwd-turn*w.position.x)*Math.hypot(1,o.grade)/w.r);
+    if (!(lock && !w.front)) w.rotation.x=wrap(w.rotation.x+((fwd-turn*w.position.x)*Math.hypot(1,o.grade)+(w.front?0:burn*sp*dt))/w.r);
     if (w.front) w.rotation.y=o.steer;
   }
   { // пружина с амортизатором: клюёт носом при торможении, кренится в повороте и чуть качается после
@@ -8009,7 +8012,7 @@ function animVeh(o, dt, now) {
     o.accS=(o.accS||0)+(accel-(o.accS||0))*(1-Math.exp(-dt*9));
     const spring=(key,x,to,st,da)=>{ o[key]=(o[key]||0)+((to-x)*st-(o[key]||0)*da)*h; return x+o[key]*h; };
     o.body.rotation.x=clamp(spring('pitchV',o.body.rotation.x,-o.accS*(driving?.0055:.003)*soft,150,15),-.2,.2);
-    o.body.rotation.z=clamp(spring('rollV',o.body.rotation.z,clamp(o.steer*sp*(o.kind===25?-.058:.013*soft),-.26,.26),150,16),-.3,.3);
+    o.body.rotation.z=clamp(spring('rollV',o.body.rotation.z,o.kind===25?clamp(-o.latA*.026,-.5,.5):clamp(o.latA*.0062*soft,-.2,.2),150,16),o.kind===25?-.5:-.3,o.kind===25?.5:.3);
     o.body.position.y=clamp(spring('bobV',o.body.position.y,o.lift||0,170,14),-.16*soft+(o.lift||0),.12+(o.lift||0));
   }
   if (o.prop) o.prop.rotation.z+=Math.min(sp,15)*dt*3;
@@ -8183,11 +8186,11 @@ function driveCar(car, ix, iy, dt, now) {
   const reversing=throttle*v<0;
   me.carBrake=!!(brake||reversing);
   // пробел — ручник: по прямой тормозит, в повороте срывает зад в занос
-  const slipping=Math.abs(me.carSlip||0)>.26, onGas=throttle*v>0;
-  const drift=!!(brake && !boat && !wet && Math.abs(v)>5 && Math.abs(me.carSteer||0)>.3) || (slipping && me.carDrift && onGas && !wet && !me.carFly && Math.abs(v)>7 && Math.abs(me.carSteer||0)>.25);
+  const slipping=Math.abs(me.carSlip||0)>.26, onGas=throttle*v>0, was=v;
+  const D=me.dyn||(me.dyn={u:0,w:0,r:0,st:0,ax:0}), drift=!!D.dr;
   me.carDrift=drift;
   if (me.carFly) { /* в воздухе колёса ничего не меняют */ }
-  else if (me.carBrake) v=approach(v,0,(drift?(onGas?4:8):brake?28:26)*dt);
+  else if (me.carBrake) v=approach(v,0,(drift?(onGas?4:8):brake?22:26)*dt);
   else if (throttle) {
     const target=limit*throttle*(throttle<0? .42:1);
     const acc=engine*(throttle<0? .68:1)*(nitro?1.9:kick?2.2:1)*(wet? .74:1)*clamp(1-grade*.65,.52,1.2)*(boat?1:clamp(1.5-.95*Math.abs(v/(target||1)),.5,1.5)); // с места тянет сильнее, у предела — слабее
@@ -8196,21 +8199,26 @@ function driveCar(car, ix, iy, dt, now) {
   // вес тянет с горки: вниз разгоняет, вверх гасит ход
   if (!boat && !wet && !me.carFly && !me.carBrake && Math.abs(v)>.6 && Math.abs(slope)>.05) { const pull=-slope*(car.kind===29?4.5:7)*dt; if (pull*v<0 || Math.abs(v)<limit) v+=pull; }
   if (empty) v=clamp(v,-limit*.42,limit);
-  const speed=Math.abs(v);
-  me.carSteer=((me.carSteer||0)+(clamp(Math.abs(ix)<.08?0:ix,-1,1)-(me.carSteer||0))*(1-Math.exp(-dt*(ix?8:13))));
+  let speed=Math.abs(v);
+  if (boat) me.carSteer=((me.carSteer||0)+(clamp(Math.abs(ix)<.08?0:ix,-1,1)-(me.carSteer||0))*(1-Math.exp(-dt*(ix?8:13))));
   const rate=car.kind===25?2.7:car.kind===27?1.36:car.kind===28?2.35:car.kind===24?1.6:car.kind===35?1.9:car.kind===36?1.05:car.kind===41?1.35:2.04;
-  const turn=-me.carSteer*rate*dt*clamp(v/4,-1,1)/(1+Math.max(0,speed-9)*.033)*(boat?1:wet? .76:me.carFly? .25:drift?1.45:1);
+  let turn=-(me.carSteer||0)*rate*dt*clamp(v/4,-1,1)/(1+Math.max(0,speed-9)*.033);
+  let way=0;
+  if (boat) way=me.carSlip=clamp(((me.carSlip||0)-turn)*Math.exp(-dt*3.2),-.25,.25);
+  else { // две оси со своей хваткой: перенос веса, снос, занос и его ловля — в physics.js
+    const land=me.carLand>now? .72:1, cold=[2,8].includes(wKind)&&!road? .86:1, side=Math.abs(car.crossSlope||0)>.14&&speed>1?clamp(car.crossSlope,-.6,.6)*5:0;
+    D.u=v; if (dt>0) D.ax+=((me.carFly?0:clamp((v-(D.pu??v))/dt,-30,30))-D.ax)*(1-Math.exp(-dt*12));
+    PHYS.drive(D,car.kind,{steer:clamp(Math.abs(ix)<.08?0:ix,-1,1),grip:land*cold*(wet? .62:road?1.16:car.kind===28? .82:1)*(tyre===2?1.12:tyre===1&&!road?1.14:1)*(1+.05*(tu?GARAGE_D.GRIP[tu[3]]||0:0)),hand:brake&&speed>1,gas:onGas?Math.abs(throttle)*(kick||nitro?1.2:1):0,ax:D.ax,side,air:me.carFly,wet},dt);
+    v=D.pu=D.u; turn=D.r*dt; me.carSlip=D.slip; me.carSteer=D.st; speed=Math.abs(v);
+  }
   const h=wrap(me.g.rotation.y+turn);
-  const grip=(boat?3.2:wet?5:road?17:car.kind===28?6:10)*(tyre===2?1.4:tyre===1&&!road?1.35:1)*(1+.18*(tu?GARAGE_D.GRIP[tu[3]]||0:0))*(drift? .16:me.carFly?0:Math.abs(me.carSlip||0)>.26? .45:1);
-  const slipMax=drift||slipping?.86:.25;
-  me.carSlip=clamp(((me.carSlip||0)-turn)*Math.exp(-dt*grip),-slipMax,slipMax);
-  if (Math.abs(me.carSlip)>.26 && !me.carFly) v=approach(v,0,Math.abs(me.carSlip)*(onGas?3.4:7)*dt); // боком едет — теряет ход
   if (!me.carFly && !wet && !boat && speed>5 && (Math.abs(me.carSlip)>.22 || me.carBrake) && Math.random()<dt*22) { const sd=Math.random()<.5?-1:1; burst(p.x-Math.sin(me.g.rotation.y)*1.2+Math.cos(me.g.rotation.y)*sd*.8, foot+.15, p.z-Math.cos(me.g.rotation.y)*1.2-Math.sin(me.g.rotation.y)*sd*.8, { kind:'g', ch:'☁', colors: car.look?.sm?GAR.smoke(car.look.sm):road?['#d8d8dc','#b8b8c0']:['#cdbfa6','#a89a80'], n:1, sp:.7, up:.6, g:-.2, life:.8, size:.55 }); }
   driftStep(p,foot,speed,wet||boat||me.carFly,dt,now);
   if (speed<.1) me.carSlip=0;
   me.g.rotation.y=h; me.carV=v;
   const distance=v*dt/Math.hypot(1,slope);
-  me.carDx=Math.sin(h+me.carSlip)*distance; me.carDz=Math.cos(h+me.carSlip)*distance;
+  if (boat) { me.carDx=Math.sin(h+way)*distance; me.carDz=Math.cos(h+way)*distance; }
+  else { const k=dt/Math.hypot(1,slope), s=Math.sin(h), c=Math.cos(h); me.carDx=(s*v+c*D.w)*k; me.carDz=(c*v-s*D.w)*k; } // толкнутая вбок машина едет вбок, даже если стояла
   if (fp) camYaw=wrap(camYaw+turn);
   if (!drag && !fp && PAD.cam < now && Math.abs(v) > 1.5 && document.pointerLockElement !== cv) camYaw += wrap(h + Math.PI - camYaw) * Math.min(1, dt * 2.2);
   if (nitro && Math.random() < dt * 20) burst(p.x - Math.sin(h) * 2, foot + .55, p.z - Math.cos(h) * 2, { kind: 'g', ch: '✦', colors: ['#6ad0ff', '#ffffff'], n: 1, sp: .5, up: .3, g: 0, life: .35, size: .3 });
@@ -8242,7 +8250,121 @@ function driftStep(p, foot, speed, off, dt, now) {
 }
 // искры при ударе: их видят все, у кого машина на глазах потеряла прочность
 function sparks(o, n) { const p = o.g.position, r = o.g.rotation.y, f = o.kind === 36 ? 3 : 1.5; burst(p.x + Math.sin(r) * f, p.y + .7, p.z + Math.cos(r) * f, VEH[o.kind].boat ? { kind: 'g', ch: '▪', colors: ['#a8743e', '#6a4224'], n: n >> 1, sp: 3, up: 3, g: 10, life: .8, size: .22 } : { kind: 'g', ch: '✦', colors: ['#fff4b0', '#ffb030', '#ff7a20'], n, sp: 5.5, up: 3.2, g: 11, life: .55, size: .2 }); }
-function carBump() { const v = me.carV || 0; if (Math.abs(v) > 4) { const o = mobs.get(me.riding); if (o) { sparks(o, Math.min(26, Math.abs(v) * 1.5 | 0)); o.sparkT = performance.now(); } } if (Math.abs(v) > 7) { xnet('crash', { v: Math.abs(v) }); shake = Math.max(shake, .3); sfx('thud'); rumble(180, .8); me.carV = -v * .22; } else me.carV = Math.abs(v) > 2.5 ? -v * .15 : 0; } // отскок
+// ---------- удары и твёрдые машины ----------
+const poseOf = o => { const q = o.g.position; return o.pose = Object.assign(o.pose || {}, { x: q.x, y: q.y, z: q.z, ry: o.g.rotation.y, id: o.id }); };
+function crashFx(o, v, now) { // v — скорость сближения: скользнул по стене — почти ничего, врезался лбом — искры и поломка
+  if (v < 2.5 || now - (o.hitT || 0) < 220) return; o.hitT = now; if (v > 4) { sparks(o, Math.min(26, v * 1.6 | 0)); o.sparkT = now; }
+  if (v > 7) { xnet('crash', { v }); shake = Math.max(shake, clamp(v * .02, .14, .3)); } sfx('thud', o.g.position); rumble(clamp(v * 12, 60, 200), clamp(v * .06, .2, .9));
+}
+// импульс в точке: толкает машину и закручивает её, если пришёлся не в середину
+function carKickBy(nx, nz, dv, ax, az) {
+  const D = me.dyn; if (!D) return; const h = me.g.rotation.y, s = Math.sin(h), c = Math.cos(h); D.u += (nx * s + nz * c) * dv; D.w += (nx * c - nz * s) * dv; me.carV = D.pu = D.u;
+  D.r = clamp(D.r + clamp(az * nx - ax * nz, -1.6, 1.6) * dv * .3, -3, 3); D.dr = 0;
+}
+function carWall(car, body, obs, dt, now) {
+  const p = me.g.position, y = me.rideY ?? W.ground(p.x, p.z), V = VEH[car.kind]; let nx = 0, nz = 0;
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), z = Math.cos(a); if (W.mobTrace({ x: p.x, y, z: p.z }, p.x + x * .42, p.z + z * .42, body, obs, undefined, null, V.step || 1.3, V, 0).hit) { nx -= x; nz -= z; } }
+  const vx = me.carDx / dt, vz = me.carDz / dt; let l = Math.hypot(nx, nz); if (l < .01) { nx = -vx; nz = -vz; l = Math.hypot(nx, nz) || 1; } nx /= l; nz /= l;
+  const vn = vx * nx + vz * nz; if (vn >= 0) return; const D = me.dyn;
+  if (!D) { me.carV *= -.15; crashFx(car, -vn, now); return; }
+  const k = Math.sign(D.u || 1) * 1.1, s = Math.sin(me.g.rotation.y), c = Math.cos(me.g.rotation.y); carKickBy(nx, nz, -vn * (vn < -4 ? 1.26 : 1.02), s * k, c * k); const f = 1 - Math.min(.3, -vn * .02); D.u *= f; D.w *= f; me.carV = D.pu = D.u; crashFx(car, -vn, now);
+}
+const FALL = PHYS.Falls({ THREE, ground: (x, z, y) => me && me.cave ? groundAt(x, z, y) : Math.max(groundAt(x, z, y), carTop(x, z, y)), end: limbEnd, arm: rigArm, leg: rigLeg,
+  wall: (x, z, y) => W.collide(x, z, .34, y + .3, me.cave ? me.cave.solid || me.cave.pillars : W.obsNear(x, z), .38),
+  thud: (p, v) => { sfx('thud', p); burst(p.x, p.y + .15, p.z, { kind: 'g', ch: '☁', colors: ['#cdbfa6', '#e6dcc8'], n: 5, sp: 1.4, up: .7, g: 0, life: .7, size: .5 }); } });
+function knocked(m) { // кого-то сбила машина
+  const car = mobs.get(m.by), a = m.p && avatarById(m.p), o = m.m && mobs.get(m.m), q = a ? a.g.position : o ? o.g.position : null;
+  if (car && me.riding === car.id && me.dyn) { const f = m.s; me.dyn.u *= f; me.dyn.w *= f; me.carV = me.dyn.pu = me.dyn.u; shake = Math.max(shake, .12); rumble(120, .5); if (f < .3) crashFx(car, m.v, performance.now()); }
+  if (q) { sfx('thud', q); if (a) sfx('hurt', q); burst(q.x, q.y + .8, q.z, { kind: 'g', ch: '✶', colors: ['#ffffff', '#ffd166'], n: 5, sp: 2.4, up: 1.6, g: 3, life: .5, size: .4 }); }
+  if (a && !a.riding && !a.seat && !a.sleep) { if (a === me) { me.vy = me.kx = me.kz = 0; closeMenu(); rumble(300, 1); } a.flash = .35; FALL.man(a, m); }
+  if (o && !o.veh && o.g.visible && !o.fly && o.kind !== 33 && o.kind !== 34) { const G = o.gr; if (G && G.on) { G.on = 0; o.body.position.y -= G.y; for (let i = 0; i < G.L.length; i++) o.legs[i].position.y -= G.L[i].d; } if (o.fall) return; if (o.paw) Paws.loose(o); FALL.beast(o, m, IslandWorld.mobBody(o.kind, o.baby)); }
+}
+const ramQ = new Map(); let ramT = 0;
+function carCars(car, dt, now) { // машины толкают друг друга по массе; удар в угол разворачивает обе
+  const A = poseOf(car); A.y = me.rideY ?? A.y; A.x = me.g.position.x; A.z = me.g.position.z; A.ry = me.g.rotation.y; const mA = PHYS.HULL[car.kind].m;
+  for (const o of mobs.values()) {
+    if (!o.veh || o === car || Math.abs(o.g.position.x - A.x) > 9 || Math.abs(o.g.position.z - A.z) > 9) continue; const q = PHYS.clash(car.kind, A, o.kind, poseOf(o)); if (!q) continue;
+    const [nx, nz, pen, cx, cz] = q, mB = PHYS.HULL[o.kind].m, vx = me.carDx / dt - (o.vel?.x || 0), vz = me.carDz / dt - (o.vel?.z || 0), vn = vx * nx + vz * nz, V = VEH[car.kind], step = Math.min(pen, .5);
+    const t = W.mobTrace({ x: A.x, y: A.y, z: A.z }, A.x + nx * step, A.z + nz * step, IslandWorld.mobBody(car.kind), W.obsNear(A.x, A.z).filter(b => !IslandWorld.mobHits(A.x, A.y, A.z, IslandWorld.mobBody(car.kind), b)), undefined, null, V.step || 1.3, V, 0); me.g.position.x = A.x = t.x; me.g.position.z = A.z = t.z; me.rideY = A.y = t.y;
+    if (vn >= -.05) continue; const j = -vn * (vn < -3 ? 1.3 : 1) / (1 / mA + 1 / mB); carKickBy(nx, nz, j / mA, cx - A.x, cz - A.z);
+    const r = ramQ.get(o.id) || [0, 0, cx, cz]; r[0] -= nx * j / mB; r[1] -= nz * j / mB; r[2] = cx; r[3] = cz; ramQ.set(o.id, r); crashFx(car, -vn * mB / (mA + mB) * 1.4, now); if (vn < -4) sparks(o, 6);
+  }
+  if (ramQ.size && now > ramT) { ramT = now + 110; for (const [id, r] of ramQ) if (Math.hypot(r[0], r[1]) > .25) xnet('ram', { id, vx: +r[0].toFixed(2), vz: +r[1].toFixed(2), x: +r[2].toFixed(2), z: +r[3].toFixed(2) }); ramQ.clear(); }
+}
+// Кузов твёрдый: сквозь него не пройти, а на капот и крышу можно запрыгнуть. Едущая машина отодвигает того, кто стоит на пути.
+function carBlock(p, y, r, dt, h = 1.7) {
+  let hit = false; for (const o of mobs.values()) { if (!o.veh || o.id === me.riding || o.id === me.seat) continue; const q = o.g.position; if (Math.abs(q.x - p.x) > 7 || Math.abs(q.z - p.z) > 7) continue; const c = poseOf(o), f = PHYS.push(o.kind, c, p.x, p.z, y, r, h); if (!f) continue;
+    const v = o.vel ? Math.max(0, o.vel.x * f[0] + o.vel.z * f[1]) : 0, d = Math.min(f[2], (8 + v * 1.3) * dt + .01); p.x += f[0] * d; p.z += f[1] * d; hit = true; }
+  return hit;
+}
+let vehA = [], vehT = 0; const vehL = () => { const n = performance.now(); if (n - vehT > 100) { vehT = n; vehA = []; for (const o of mobs.values()) if (o.veh) vehA.push(o); } return vehA; };
+function floorAt(x, z, y) { return Math.max(groundAt(x, z, y), carTop(x, z, y)); } // земля, блок или крыша машины
+function carExit(o) { // выходим туда, где свободно: сначала у своей двери, потом с другой стороны, сзади и спереди
+  const H = o && o.veh && PHYS.HULL[o.kind]; if (!H || !me || VEH[o.kind].air) return false; const c = poseOf(o), w = H.w + .55;
+  for (const [x, z] of [[w, 0], [-w, 0], [w, -1], [-w, -1], [0, H.z0 - .6], [0, H.z1 + .6]]) {
+    const [dx, dz] = PHYS.world(c, x, z), X = c.x + dx, Z = c.z + dz, g = groundAt(X, Z, c.y + .6); if (Math.abs(g - c.y) > 1.6 || !me.cave && g < -.3 && W.ground(c.x, c.z) > -.3) continue;
+    const q = W.collide(X, Z, .32, g, me.cave ? me.cave.solid || me.cave.pillars : W.obsNear(X, Z), .38); if (Math.hypot(q.x - X, q.z - Z) > .12 || vehL().some(b => b !== o && PHYS.push(b.kind, poseOf(b), X, Z, g, .32, 1.7))) continue;
+    me.g.position.set(X, Math.max(g, Math.min(me.g.position.y, g + .35)), Z); me.vy = 2; return true;
+  }
+  return false;
+}
+function carTop(x, z, y) { let t = -1e9; if (y > -20) for (const o of vehL()) if (Math.abs(o.g.position.x - x) < 6 && Math.abs(o.g.position.z - z) < 6) t = Math.max(t, PHYS.top(o.kind, poseOf(o), x, z, y)); return t; }
+function carCarry(p) { // стоящего на крыше машина везёт с собой
+  const o = me.onCar && mobs.get(me.onCar.id); if (o && me.vy <= 0 && Math.abs(p.y - me.groundY) < .12) { const c = poseOf(o), [x, z] = PHYS.world(c, me.onCar.x, me.onCar.z); p.x = c.x + x; p.z = c.z + z; me.g.rotation.y = wrap(me.g.rotation.y + wrap(c.ry - me.onCar.ry)); if (fp) camYaw = wrap(camYaw + wrap(c.ry - me.onCar.ry)); }
+}
+function carStand(p) { // запомнить место на крыше к следующему кадру
+  me.onCar = null; if (p.y > me.groundY + .12) return; for (const o of mobs.values()) if (o.veh && Math.abs(o.g.position.x - p.x) < 6 && Math.abs(o.g.position.z - p.z) < 6) { const c = poseOf(o); if (Math.abs(PHYS.top(o.kind, c, p.x, p.z, p.y) - p.y) < .1) { const [x, z] = PHYS.local(c, p.x, p.z); me.onCar = { id: o.id, x, z, ry: c.ry }; return; } }
+}
+// ---------- блики в объективе: фара, фонарик или уличный фонарь светит прямо в камеру ----------
+const GLARE = (() => {
+  const MAX = 4, PER = 6, N = MAX * PER, LX = { 26: .54, 27: .62, 28: .27, 29: .62, 30: .43, 31: .5 }, live = new Map(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), col = new THREE.Color(); let mesh = null, lamps = [], lampT = 0;
+  function init() {
+    const g = new THREE.BufferGeometry(), ix = [], P = new Float32Array(N * 12); for (let i = 0; i < N; i++) { ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('q', new THREE.BufferAttribute(new Float32Array(N * 12), 3)); g.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(N * 12), 3)); g.setIndex(ix);
+    mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
+      vertexShader: 'attribute vec3 q; attribute vec3 tint; varying vec3 vQ; varying vec3 vC; void main() { vQ = q; vC = tint; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: `varying vec3 vQ; varying vec3 vC; void main() { vec2 p = vQ.xy; float r = length(p), k = 0., e = max(0., 1. - r);
+        if (vQ.z < .5) k = .55 * exp(-r * r * 6.) + .9 * exp(-r * 13.);
+        else if (vQ.z < 1.5) { float t = atan(p.y, p.x); k = (pow(abs(cos(t * 3. + .35)), 60.) + .5 * pow(abs(cos(t * 5. + 1.1)), 90.)) * e * e * .8; }
+        else if (vQ.z < 2.5) { k = exp(-p.y * p.y * 260.) * exp(-abs(p.x) * 3.6) * .8; e = max(0., 1. - abs(p.x)); }
+        else { vec2 h = abs(p); float d = max(h.x * .866 + h.y * .5, h.y); k = smoothstep(.98, .9, d) * (.12 + .5 * d * d * d); e = 1.; }
+        gl_FragColor = vec4(vC * k * min(1., e * 4.), 1.); }` }));
+    mesh.frustumCulled = false; mesh.renderOrder = 9999; mesh.castShadow = mesh.receiveShadow = false; scene.add(mesh);
+  }
+  const quad = (i, x, y, w, h, type, r, gg, bb) => { const A = mesh.geometry.attributes, P = A.position, Q = A.q, C = A.tint; for (let j = 0; j < 4; j++) { const u = j === 1 || j === 2 ? 1 : -1, v = j > 1 ? 1 : -1; P.setXYZ(i * 4 + j, x + u * w, y + v * h, 0); Q.setXYZ(i * 4 + j, u, v, type); C.setXYZ(i * 4 + j, r, gg, bb); } };
+  function clear(x, y, z, q, own) { // видно ли лампу из камеры: холмы, стены, деревья, блоки, машины
+    const dx = q.x - x, dy = q.y - y, dz = q.z - z, L = Math.hypot(dx, dy, dz), n = Math.ceil(L / 1.6), hz = Math.hypot(dx, dz);
+    for (let i = 1; i < n; i++) { const t = i / n; if (W.ground(x + dx * t, z + dz * t) > y + dy * t) return false; }
+    const seen = new Set(), t0 = Math.min(.45, .5 / L); for (let s = 0; s <= Math.ceil(hz / 24); s++) { const f = Math.min(1, s * 24 / (hz || 1)); for (const o of W.obsNear(x + dx * f, z + dz * f)) { if (seen.has(o)) continue; seen.add(o);
+      let i0 = t0, i1 = 1 - .3 / L; if (o.b || o.blk) { for (const [p, d, m, M] of [[x, dx, o.x0, o.x1], [z, dz, o.z0, o.z1]]) if (Math.abs(d) < 1e-6) { if (p < m || p > M) i1 = -1; } else { const u = (m - p) / d, v = (M - p) / d; i0 = Math.max(i0, Math.min(u, v)); i1 = Math.min(i1, Math.max(u, v)); } }
+      else { const h2 = hz * hz || 1, t = ((o.x - x) * dx + (o.z - z) * dz) / h2, px = x + dx * t - o.x, pz = z + dz * t - o.z, R = o.r * .8, w = R * R - px * px - pz * pz; if (w <= 0) continue; const e = Math.sqrt(w / h2); i0 = Math.max(i0, t - e); i1 = Math.min(i1, t + e); }
+      if (i0 >= i1) continue; const ya = y + dy * i0, yb = y + dy * i1, top = o.top ?? 1e9, bot = o.bot ?? -1e9; if (Math.min(ya, yb) < top && Math.max(ya, yb) > bot) return false; } }
+    for (const o of vehL()) { if (o === own || o.id === me.riding || o.id === me.seat || !PHYS.HULL[o.kind]) continue; const k = o.g.position; if (Math.abs((k.x - x) * dz - (k.z - z) * dx) > PHYS.HULL[o.kind].r * hz) continue; const C = poseOf(o); for (let i = 1; i < n; i++) { const t = i / n, X = x + dx * t, Z = z + dz * t, Y = y + dy * t; if (Y > k.y && Y < k.y + PHYS.HULL[o.kind].top && PHYS.push(o.kind, C, X, Z, Y, .02, .1)) return false; } }
+    return true;
+  }
+  const hits = [];
+  function add(key, x, y, z, k, color, own) { // k — сила до проверки на преграды
+    if (k < .02) return; a.set(x, y, z).project(camera); if (a.z > 1 || a.z < -1) return; const e = Math.max(Math.abs(a.x), Math.abs(a.y)); k *= clamp((1.12 - e) / .2, 0, 1); if (k < .02) return;
+    let s = live.get(key); if (!s) live.set(key, s = { v: 0, f: 0, see: null, n: 0 }); s.on = true; s.x = x; s.y = y; s.z = z; s.nx = a.x; s.ny = a.y; s.k = k; s.color = color; s.own = own; s.d = camera.position.distanceTo(b.set(x, y, z)); hits.push(s);
+  }
+  const face = (dx, dy, dz, x, y, z) => { c.set(camera.position.x - x, camera.position.y - y, camera.position.z - z).normalize(); const f = clamp((c.x * dx + c.y * dy + c.z * dz - .62) / .36, 0, 1); return f * f * (3 - 2 * f); };
+  return {
+    lamps(src) { lamps = src.filter(s => !s[7] && s[0] < 45 && s[5] > .3); },
+    step(dt, nt, now) {
+      if (!SET.glare || !me || me.cave || me.sleep) { if (mesh) mesh.visible = false; live.clear(); return; } if (!mesh) init(); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); hits.length = 0; for (const s of live.values()) s.on = false; const day = .2 + .8 * nt, q = camera.position;
+      for (const o of vehL()) { if (!o.beam || !(o.st & 1) || !o.g.visible || o.id === me.riding || o.id === me.seat) continue; const d = q.distanceTo(o.g.position); if (d > 80) continue; const [, by, bz] = o.beam, lx = LX[o.kind] || 0, two = lx && d < 26, at = v => v.applyQuaternion(o.body.quaternion).applyQuaternion(o.rig.quaternion);
+        at(c.set(0, -.07, 1)).applyQuaternion(o.g.quaternion).normalize(); const fx = c.x, fy = c.y, fz = c.z; for (const s of two ? [-1, 1] : [0]) { at(b.set(lx * s, by, bz + .05)).add(o.rig.position).applyQuaternion(o.g.quaternion).add(o.g.position); const X = b.x, Y = b.y, Z = b.z; add(o.id * 4 + s, X, Y, Z, face(fx, fy, fz, X, Y, Z) * day * (two ? .8 : 1) / (1 + d * d / 900), o.lc || 0xfff0c8, o); } }
+      for (const p of others.values()) if ((p.hand === 'lamp' || p.hand === 'dlamp') && !p.riding && !p.seat && p.g.visible) { const g = p.g.position, r = p.g.rotation.y, d = q.distanceTo(g); if (d > 45) continue; const X = g.x + Math.sin(r) * .4, Z = g.z + Math.cos(r) * .4, Y = g.y + 1.34; add('p' + p.id, X, Y, Z, face(Math.sin(r) * .96, -.28, Math.cos(r) * .96, X, Y, Z) * day * .8 / (1 + d * d / 500), 0xffebce); }
+      if (nt > .1) for (const s of lamps) { const d = Math.hypot(s[1] - q.x, s[2] - q.y, s[3] - q.z); if (d < 2) continue; add('l' + (s[1] * 5 | 0) + ',' + (s[3] * 5 | 0), s[1], s[2], s[3], Math.min(1, s[5]) * .34 * nt / (1 + d * d / 350), s[4]); }
+      for (const s of hits) if (--s.n <= 0) { s.see = clear(s.x, s.y, s.z, q, s.own); s.n = 5 + (Math.random() * 3 | 0); if (!s.v && !s.f) s.v = 0; } for (const s of hits) s.v += ((s.see ? 1 : 0) - s.v) * Math.min(1, dt * 14);
+      hits.sort((m, n) => n.k * n.v * (n.f > .1 ? 1.25 : 1) - m.k * m.v * (m.f > .1 ? 1.25 : 1)); hits.forEach((s, i) => { s.want = i < MAX; });
+      let n = 0, sum = 0; const asp = camera.aspect; for (const [key, s] of live) { const up = s.on && s.want; s.f += ((up ? 1 : 0) - s.f) * Math.min(1, dt * (up ? 9 : 16)); if (!s.on) { if (s.f < .03 || s.gone++ > 12) live.delete(key); continue; } s.gone = 0; const k = s.k * s.v * s.f; if (k < .015 || n >= MAX) continue;
+        const e = Math.min(1, 1.5 / (1 + sum)) * k; sum += k; col.setHex(s.color); const R = col.r * e, G = col.g * e, B = col.b * e, z = clamp(3.4 / s.d, .1, .55) * (.55 + .45 * k), i = n++ * PER, x = s.nx, y = s.ny;
+        quad(i, x, y, z / asp, z, 0, R, G, B); quad(i + 1, x, y, z * 1.25 / asp, z * 1.25, 1, R, G, B); quad(i + 2, x, y, Math.min(1.1, z * 3) / asp, z * .5, 2, R * .75, G * .85, B); const gh = s.k > .12 ? .3 : 0; quad(i + 3, -x * .45, -y * .45, .07 / asp, .07, 3, R * gh, G * gh * .8, B * gh * .5); quad(i + 4, -x * .8, -y * .8, .13 / asp, .13, 3, R * gh * .4, G * gh * .7, B * gh); quad(i + 5, x * .4, y * .4, .035 / asp, .035, 3, R * gh, G * gh, B * gh); }
+      mesh.visible = n > 0; if (n) { mesh.geometry.setDrawRange(0, n * PER * 6); for (const k of ['position', 'q', 'tint']) mesh.geometry.attributes[k].needsUpdate = true; } this.n = n;
+    }, live, clear,
+  };
+})();
 function carKey(e) {
   const so = me && !me.riding && me.seat && mobs.get(me.seat);
   if (e.code === 'KeyF' && !typing() && (so || (me?.riding && mobs.get(me.riding)))?.kind === 36) { if (!e.repeat) fireCannon(); return true; }
@@ -8757,6 +8879,8 @@ function xTreeMesh() {
   g.position.set(x, W.height(x, z), z); g.traverse(q => { if (q.isMesh) { q.castShadow = q.receiveShadow = true; } }); scene.add(glue(g)); NYS.g = g; NYS.obs = { x, z, r: .9, top: g.position.y + 8 };
 }
 function xMsg(m) {
+  if (m.k === 'kn') return knocked(m);
+  if (m.k === 'ram') { const o = mobs.get(m.id); if (me && me.riding === m.id && o) { const v = Math.hypot(m.vx, m.vz) || 1; carKickBy(m.vx / v, m.vz / v, v, m.x, m.z); crashFx(o, v * 1.4, performance.now()); } return; }
   if (m.k === 'init') { NYS.on = !!m.ny; NYS.tree = m.tree; NYS.gift = !!m.gift; NYS.end = Date.now() + m.left; xTreeMesh(); if (NYS.on && NYS.gift) setTimeout(() => toast('🎄 Под ёлкой на площади тебя ждёт подарок дня!'), 4000); }
   if (m.k === 'vlook') { LOOKS.set(m.m, m.l); for (const o of mobs.values()) if (o.vi?.u?.[6] === m.m) o.tuKey = '?'; return; }
   if (m.k === 'nyg') { NYS.gift = false; sfx('pop'); }
@@ -10283,11 +10407,13 @@ function frame(now) {
     const ridingMob = me.riding ? mobs.get(me.riding) : null;
     if (me.sleep) {
       me.vy = me.kx = me.kz = me.mv = 0; me.groundY = p.y;
+    } else if (me.ko && !me.seat && !me.riding && FALL.sim(me, dt, true)) {
+      me.vy = me.kx = me.kz = me.mv = 0; me.groundY = p.y; me.onCar = null;
     } else if (me.seat && mobs.get(me.seat)) {
       if (mobs.get(me.seat).veh) stepVehInterp(mobs.get(me.seat), now, dt);
       seatPlace(me, mobs.get(me.seat)); me.vy = me.mv = 0; me.groundY = p.y;
     } else {
-      let ix = 0, iy = 0;
+      if (!ridingMob) carCarry(p); let ix = 0, iy = 0;
       if (!typing() && !modalOpen() && !(hs.ph === 'hide' && hs.seek.has(myId))) { ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); iy = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0); }
       if (stick.id !== null) { ix = stick.x; iy = -stick.y; }
       if (PAD.on && !typing() && !modalOpen() && !(hs.ph === 'hide' && hs.seek.has(myId))) { if (ridingMob?.veh) { if (PAD.x || PAD.gas) { ix = PAD.x; iy = PAD.gas; } } else if (PAD.x || PAD.y) { ix = PAD.x; iy = PAD.y; } }
@@ -10319,24 +10445,15 @@ function frame(now) {
       const mountObs = ridingMob && (car ? W.obsNear(p.x, p.z).filter(o => (o.rock && VEH[car.kind].climb) || !IslandWorld.mobHits(p.x, me.rideY ?? W.ground(p.x, p.z), p.z, mountBody, o)) : W.obsNear(p.x, p.z));
       const paths = [[sx,sz],[sx,0],[0,sz]];
       if (car && Math.abs(sz)>Math.abs(sx)) [paths[1],paths[2]]=[paths[2],paths[1]];
-      let impact=null, c = null; const walkN = ridingMob ? 1 : Math.max(1, Math.ceil(Math.hypot(sx, sz) / .2)); // пешком — шажками, чтобы не проскочить тонкую стену
+      let impact=null, wall=false, c = null; const walkN = ridingMob ? 1 : Math.max(1, Math.ceil(Math.hypot(sx, sz) / .2)); // пешком — шажками, чтобы не проскочить тонкую стену
       for (let wi = 0; wi < walkN; wi++) {
       for (const [px, pz] of paths) { const ax = px / walkN, az = pz / walkN;
         if (!ax && !az) continue;
         const nx = p.x + ax, nz = p.z + az, ng = ridingMob ? W.ground(nx, nz) : groundAt(nx, nz, p.y);
         if (ridingMob) {
           const q = W.mobTrace({ x: p.x, y: me.rideY ?? W.ground(p.x, p.z), z: p.z }, nx, nz, mountBody, mountObs, undefined, car ? null : (x, z) => W.height(x, z) < .1, car ? VEH[car.kind].step || 1.3 : 1.3, car && VEH[car.kind], car ? 0 : 1);
-          if (car && !q.hit) for (const o of mobs.values()) { // машины не проезжают друг сквозь друга
-            if (!o.veh || o === car || Math.abs(o.g.position.y - q.y) > 2) continue;
-            const R = (mountBody.r + IslandWorld.mobBody(o.kind).r) * .88, was = Math.hypot(p.x - o.g.position.x, p.z - o.g.position.z), d = Math.hypot(nx - o.g.position.x, nz - o.g.position.z);
-            if (d < R && d < was) { q.hit = true; q.x = p.x; q.z = p.z; q.y = me.rideY ?? q.y; break; }
-          }
           if (q.hit) { if (car && !impact) impact=q; continue; }
-          if (impact) {
-            const ratio=Math.hypot(ax,az)/Math.max(.00001,Math.hypot(sx,sz));
-            if (ratio<.23) continue;
-            me.carV*=1-(1-ratio)*Math.min(1,dt*11); impact=null;
-          }
+          if (impact) { if (Math.hypot(ax,az)/Math.max(.00001,Math.hypot(sx,sz))<.23) continue; impact=null; wall=true; }
           p.x = nx; p.z = nz; me.rideY = q.y;
           if (car && VEH[car.kind].water) { const wl = W.waterLevel(p.x, p.z); if (wl !== null && wl - .25 > me.rideY) me.rideY = wl - .25; }
           break;
@@ -10346,7 +10463,8 @@ function frame(now) {
           Math.hypot(front.door[0] - nx, front.door[1] - nz) < 1.32;
         if (doorstep || !onGround || ng - p.y < Math.max(.35, Math.hypot(ax, az) * 1.8) || (ng - p.y < .7 && ng > W.ground(nx, nz) + .01)) { p.x = nx; p.z = nz; break; }
       }
-      if (impact) { p.x=impact.x; p.z=impact.z; me.rideY=impact.y; carBump(); }
+      if (impact) { p.x=impact.x; p.z=impact.z; me.rideY=impact.y; wall=true; }
+      if (car && !VEH[car.kind].air) { if (wall) carWall(car, mountBody, mountObs, dt, now); carCars(car, dt, now); }
       if (!ridingMob) { const L = me.cave ? me.cave.solid || me.cave.pillars : W.obsNear(p.x, p.z), q = W.collide(p.x, p.z, .42, p.y + .3, L, .38); p.x = q.x; p.z = q.z; if (!c || q.climb) c = q;
         const low = me.cave ? [] : L.filter(o => o.blk && o.top > p.y + .05 && o.top <= p.y + .7 && !headFree(Math.max(o.x0, Math.min(o.x1, p.x)), Math.max(o.z0, Math.min(o.z1, p.z)), o.top, L)); // ступенька под низким потолком — стена
         if (low.length) { const w = W.collide(p.x, p.z, .42, p.y + .01, low, 0); p.x = w.x; p.z = w.z; } }
@@ -10354,7 +10472,10 @@ function frame(now) {
       if (me.cave && me.cave.pl) PLACE.hold(p); else if (me.cave) { const cv = me.cave, dx = p.x - cv.x, dz = p.z - cv.z, d = Math.hypot(dx, dz), R = cv.R - 1; if (d > R) { p.x = cv.x + dx / d * R; p.z = cv.z + dz / d * R; } }
       if (c && c.climb && keys.Space && me.mv && !W.houseAt(p.x, p.z)) me.vy = Math.max(me.vy, 4.2); // лазаем только по деревьям и скалам, не по стенам
       if (!ridingMob) for (const a of others.values()) { const dx = p.x - a.g.position.x, dz = p.z - a.g.position.z, d = Math.hypot(dx, dz); if (d < .84 && d > 1e-4 && Math.abs(a.g.position.y - p.y) < 1.6) { const push = (.84 - d) * .5; p.x += dx / d * push; p.z += dz / d * push; } }
-      if (!ridingMob) for (const o of mobs.values()) { if (o.rider || o.car) continue; if (o.kind === 8 || o.owner && !o.veh || o.kind === 40 && (o.v === 40 || o.v === 43 || o.v === 45 || o.v > 39 && Math.abs(o.g.position.y - p.y) > 3)) continue; const R = { 40: 1.5, 3: .8, 2: .8, 5: .5, 9: .8, 10: 1.9, 11: .8, 6: .9 }[o.kind] || (o.veh ? IslandWorld.mobBody(o.kind).r + .45 : 1.15), dx = p.x - o.g.position.x, dz = p.z - o.g.position.z, d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x += dx / d * (R - d) * .6; p.z += dz / d * (R - d) * .6; } }
+      if (!ridingMob) for (const o of mobs.values()) { if (o.rider || o.car || o.veh) continue; if (o.kind === 8 || o.owner || o.kind === 40 && (o.v === 40 || o.v === 43 || o.v === 45 || o.v > 39 && Math.abs(o.g.position.y - p.y) > 3)) continue; const R = { 40: 1.5, 3: .8, 2: .8, 5: .5, 9: .8, 10: 1.9, 11: .8, 6: .9 }[o.kind] || 1.15, dx = p.x - o.g.position.x, dz = p.z - o.g.position.z, d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x += dx / d * (R - d) * .6; p.z += dz / d * (R - d) * .6; } }
+      if (!car && !me.cave) { // машины твёрдые и для пешего, и для всадника
+        const foot = ridingMob ? me.rideY ?? W.ground(p.x, p.z) : p.y; if (carBlock(p, foot, ridingMob ? mountBody.r * .8 : .36, dt, ridingMob ? mountBody.h : 1.7) && !ridingMob) { const q = W.collide(p.x, p.z, .42, p.y + .3, W.obsNear(p.x, p.z), .38); p.x = q.x; p.z = q.z; }
+      }
       if (ridingMob) {
         const floor = me.rideY ?? W.ground(p.x, p.z);
         // водитель и камера держатся за кузов: ни рывка вверх на ступеньке, ни провала с края пола
@@ -10364,7 +10485,7 @@ function frame(now) {
         ridingMob.g.position.set(p.x, foot, p.z); ridingMob.g.rotation.y = me.g.rotation.y; if (!car) ridingMob.st = me.mv ? 2 : 0;
         if (buckUntil > now) { p.y += Math.abs(Math.sin(now / 60)) * .3; }
       } else {
-        me.groundY = groundAt(p.x, p.z, p.y);
+        me.groundY = groundAt(p.x, p.z, p.y); if (!me.cave) me.groundY = Math.max(me.groundY, carTop(p.x, p.z, p.y));
         if (swim && !me.cave && W.height(p.x, p.z) < -1 && (keys.ShiftLeft || keys.ShiftRight) && me.hand !== 'boat') { me.groundY = W.height(p.x, p.z) + .2; me.vy = Math.max(me.vy, -2.5); me.diveT = (me.diveT || 0) + dt; if (me.diveT > 3 && p.y < -.8) { me.diveT = 0; net({ t: 'shell' }); } } else me.diveT = 0;
         const balloon = me.hand === 'balloon', hot = me.hand === 'hotair';
         if (hot && keys.Space && !typing()) me.vy = Math.min(5, me.vy + 26 * dt);
@@ -10387,6 +10508,7 @@ function frame(now) {
           else if (me.hand === 'pogo' && !swim) { me.vy = 8; sfx('boing'); }
           else me.vy = 0;
         }
+        carStand(p);
       }
     }
     if (me.cave && p.y > -20) me.cave.pl ? leavePlace() : (me.cave = null, me.mine = null, caveG && scene.remove(caveG), caveG = null);
@@ -10405,7 +10527,8 @@ function frame(now) {
     EPIC.pre(); if (fp && !me.sleep) {
       const bob = me.mv && !me.riding ? Math.sin(me.phase) * .05 : 0;
       look.set(-Math.sin(camYaw) * Math.cos(fpPitch), Math.sin(fpPitch), -Math.cos(camYaw) * Math.cos(fpPitch));
-      camera.position.set(p.x + look.x * .2, p.y + 1.55 + bob + me.body.position.y, p.z + look.z * .2);
+      const lie = me.ko ? FALL.head(me) : null, ky = lie ? Math.max(.35, lie.y - p.y) : me.ko ? .5 + 1.05 * clamp((me.ko.t - me.ko.up) / (me.ko.T - me.ko.up), 0, 1) : 1.55 + me.body.position.y; me.camKo = me.ko || Math.abs((me.camKo ?? ky) - ky) > .02 && me.camKo ? (me.camKo || 1.55) + (ky - (me.camKo || 1.55)) * Math.min(1, dt * 9) : 0;
+      camera.position.set(p.x + look.x * .2, p.y + (me.camKo || ky) + bob, p.z + look.z * .2);
       camera.lookAt(camera.position.x + look.x, camera.position.y + look.y, camera.position.z + look.z);
     } else {
       camPos.set(p.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist, p.y + 1.3 + Math.sin(camPitch) * camDist, p.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist);
@@ -10524,7 +10647,7 @@ function frame(now) {
       for (const a of others.values()) if (a.hand === 'torch') { const q = a.g.position, d = Math.hypot(q.x - p.x, q.z - p.z); farLight(d, q.x, q.y + 1.6, q.z, 0xffaa55, 1.1, .5); if (d < 45) src.push([d, q.x, q.y + 1.6, q.z, 0xffaa55, 1.18, 0, a.g, 1.6]); }
       if (buffs.glow > now) src.push([0, p.x, p.y + 1.4, p.z, 0xffe0a0, 1.2, 0, me.g, 1.4]);
       for (const a of others.values()) if (a.hand === 'lamp' || a.hand === 'dlamp') { const q = a.g.position, d = Math.hypot(q.x - p.x, q.z - p.z); farLight(d, q.x, q.y + 1.3, q.z, 0xffebce, .8, .5); if (d < 45) src.push([d, q.x, q.y + 1.3, q.z, 0xffebce, .9, 0, a.g, 1.3]); }
-      assignLights(src, nt); farFlush(me.cave ? 0 : nt);
+      GLARE.lamps(src); assignLights(src, nt); farFlush(me.cave ? 0 : nt);
       const wn = $('wname'); wn.children[1].textContent = W.BIOMES[bi].name + ' · мир №' + W.seed; const ev = Object.keys(gS).filter(gOn), sw = STORM_WORD[bi][Math.round(clamp(wCur, 0, 3))]; wn.children[2].textContent = ev.length ? ev.map(k => S_INFO[k][0] + ' ' + tr(S_INFO[k][1]) + ' · ' + gLeft(k)).join(', ') : sw;
     }
     for (const c of clouds) { c.position.x += dt * (1.2 + wCur * 2); if (c.position.x - p.x > 150) c.position.x -= 300; if (c.position.x - p.x < -150) c.position.x += 300; if (c.position.z - p.z > 150) c.position.z -= 300; if (c.position.z - p.z < -150) c.position.z += 300; }
@@ -10569,7 +10692,7 @@ function frame(now) {
     const far = camera.position.distanceToSquared(t) > SET.cdist * SET.cdist; a.g.visible = !far;
     if (a.sleep) { if (!far) animAvatar(a, dt, now); continue; }
     p.x += (t.x - p.x) * k; p.y += (t.y - p.y) * k; p.z += (t.z - p.z) * k;
-    a.g.rotation.y = wrap(a.g.rotation.y + wrap(t.ry - a.g.rotation.y) * k);
+    if (!a.ko || a.ko.up) a.g.rotation.y = wrap(a.g.rotation.y + wrap(t.ry - a.g.rotation.y) * k);
     if (a.seat && mobs.get(a.seat)) seatPlace(a, mobs.get(a.seat));
     const on = a.riding && W && mobs.get(a.riding); if (!far && !(on && !on.veh && !on.car)) animAvatar(a, dt, now); // верхом: сначала сдвинется зверь, потом всадник сядет на него
     playerHp(a);
@@ -10664,7 +10787,7 @@ function frame(now) {
   }
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').style.opacity = 0; }
   fStep(dt, now); EPIC.step(rdt, now); stepStory(dt, now); stepGames(dt, now); stepFoes(dt, now); stepTown(dt, now);
-  if (me) updateBeams(me.g.position, nt, dt); // после движения машин: луч не отстаёт на скорости
+  if (me) GLARE.step(dt, nt, now); if (me) updateBeams(me.g.position, nt, dt); // после движения машин: луч не отстаёт на скорости
   warmUp();
   if (Studio.on) Studio.frame(dt, now); else if (GAR.on) GAR.frame(dt, now); else if ($('mapModal').hidden) drawFrame(); // карта закрывает весь экран — мир под ней не рисуем
 }
