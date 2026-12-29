@@ -51,6 +51,7 @@ window.Pace = env => {
       ['Без контуров и свечения', () => Object.assign(SET, { line: 0, glow: false, paint: false }), () => Object.assign(SET, keep)],
       ['Без перерисовки теней', () => { maps.render = () => {}; }, () => { maps.render = shade; }],
       ['Без травы', () => env.grass(false), () => env.grass(true)],
+      ['Без склейки фигур', () => env.figs(false), () => env.figs(true)],
       ['Только расчёты, без картинки', () => { P.noDraw = true; }, () => { P.noDraw = false; }],
     ];
     P.busy = true; P.k = 1; env.apply(); const b = panel('Замер скорости'), st = E('p', '', ''); b.append(st, E('small', '', tr('Около 20 секунд. Не трогай экран: картинка будет меняться, потом всё вернётся как было')));

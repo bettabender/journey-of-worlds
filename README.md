@@ -69,6 +69,7 @@ No build step and no game engine: plain JavaScript, [three.js](https://threejs.o
 | `world/public/shared.js` | Terrain and rules shared by the client and the server |
 | `world/public/i18n.js`, `i18n-en.js` | Translation code and the English dictionary (loaded only in English) |
 | `world/public/pace.js` | FPS limit, floating sharpness, speed test |
+| `world/public/figs.js` | Draws each nearby animal, player and vehicle in one call |
 | `world/wire.js`, `world/assets.js` | What the server sends about movement; compressed and cached game files |
 | `world/site.js` | Pages and metadata for search engines |
 

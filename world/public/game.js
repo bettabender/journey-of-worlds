@@ -2307,7 +2307,7 @@ let sharedMats=null;
 function ownWear(a){ // общие материалы одежды у каждого героя свои: поправка у всех разная
   const lit=a.lit;sharedMats||=new Set([gearMat,shineMat,...Object.values(GM),...Object.values(MC),...blkMat]);
   a.g.traverse(o=>{const m=o.material;
-    if(!o.isMesh||!m||Array.isArray(m)||m===a.mB||!o.receiveShadow||!(m.isMeshLambertMaterial||m.isMeshPhongMaterial)||lit.mats.has(m))return;
+    if(!o.isMesh||!m||Array.isArray(m)||m===a.mB||o.userData.fig||!o.receiveShadow||!(m.isMeshLambertMaterial||m.isMeshPhongMaterial)||lit.mats.has(m))return;
     if(!sharedMats.has(m)&&!m.keep){litWear(m,lit);m.needsUpdate=true;return;}
     let c=lit.own.get(m);if(!c)lit.own.set(m,c=wearCopy(m,lit));o.material=c;
   });
@@ -2315,7 +2315,7 @@ function ownWear(a){ // общие материалы одежды у каждо
 function litBox(o){ // коробка зверя в его собственных осях: [пол-ширины, пол-длины, верх, сдвиг вдоль]
   const now=performance.now();if(o.litB&&now<o.litT)return o.litB;o.litT=now+4000;
   const inv=new THREE.Matrix4().copy(o.g.matrixWorld).invert(),box=new THREE.Box3(),b=new THREE.Box3(),m=new THREE.Matrix4();
-  o.g.traverse(q=>{if(!q.isMesh||!q.castShadow||!q.geometry)return;if(!q.geometry.boundingBox)q.geometry.computeBoundingBox();box.union(b.copy(q.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv,q.matrixWorld)));});
+  o.g.traverse(q=>{if(!q.isMesh||!q.castShadow||!q.geometry||q.userData.fig)return;if(!q.geometry.boundingBox)q.geometry.computeBoundingBox();box.union(b.copy(q.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv,q.matrixWorld)));});
   if(box.isEmpty())return o.litB=[.5,.5,1,0];const k=o.g.scale.x||1;
   return o.litB=[Math.max(-box.min.x,box.max.x)*k+.12,(box.max.z-box.min.z)/2*k+.15,box.max.y*k+.15,(box.max.z+box.min.z)/2*k];
 }
@@ -4086,12 +4086,12 @@ function farKey(o, now) { // какая поза нужна сейчас; '' —
   return o.fSig + ':' + (o.kind === 23 || b || st === 4 ? st : 0) + ':' + b;
 }
 function farSig(o) { // из чего зверь собран; null — есть прозрачное или с картинкой, такое не склеиваем
-  let s = o.kind + '.' + o.v + (o.baby ? 'b' : ''); const ok = !o.shB ? 0 : (function walk(q) { if (q.isSprite || q === o.fm || q === o.fg || q === o.stars) return 1; if (!q.visible) { s += '-'; return 1; } if (q.isMesh) { const m = q.material; if (q.isInstancedMesh || !m || m.transparent || m.map || !(m.isMeshLambertMaterial || m.isMeshBasicMaterial)) return 0; s += m === sqBody || m === o.flashM ? '+' : m.color.getHexString(); } return q.children.every(walk); })(o.g); return ok ? s : null;
+  let s = o.kind + '.' + o.v + (o.baby ? 'b' : ''); const ok = !o.shB ? 0 : (function walk(q) { if (q.isSprite || q.userData.fig || q === o.fm || q === o.fg || q === o.stars) return 1; if (!q.visible) { s += '-'; return 1; } if (q.isMesh) { const m = q.material; if (q.isInstancedMesh || !m || m.transparent || m.map || !(m.isMeshLambertMaterial || m.isMeshBasicMaterial)) return 0; s += m === sqBody || m === o.flashM ? '+' : m.color.getHexString(); } return q.children.every(walk); })(o.g); return ok ? s : null;
 }
 function farBake(o, key) {
   const A = [[], [], []], B = [[], [], []], { v, m, n } = FAR; o.g.updateMatrixWorld(true); const inv = o.g.matrixWorld.clone().invert(); let cast = 0;
   (function walk(q) {
-    if (!q.visible || q === o.stars) return; if (q.isMesh) {
+    if (!q.visible || q.userData.fig || q === o.stars) return; if (q.isMesh) {
       const w = q.material.isMeshBasicMaterial ? B : A, g = q.geometry.index ? q.geometry.toNonIndexed() : q.geometry, a = g.attributes.position, b = g.attributes.normal, c = q.material.vertexColors && g.attributes.color, k = q.material.color; m.multiplyMatrices(inv, q.matrixWorld); n.getNormalMatrix(m); const flip = m.determinant() < 0;
       for (const back of q.material.side === THREE.DoubleSide ? [0, 1] : [0]) for (let i = 0; i < a.count; i++) { const j = flip !== !!back ? i - i % 3 + 2 - i % 3 : i; v.fromBufferAttribute(a, j).applyMatrix4(m); w[0].push(v.x, v.y, v.z); v.fromBufferAttribute(b, j).applyMatrix3(n).normalize(); w[1].push(v.x, v.y, v.z); w[2].push(k.r * (c ? c.getX(j) : 1), k.g * (c ? c.getY(j) : 1), k.b * (c ? c.getZ(j) : 1)); }
     } for (const c of q.children) walk(c);
@@ -10470,7 +10470,12 @@ let curTown = null, tagIt = 0;
 let indoorT = 0, last = performance.now(), sendT = 0, lastSent = '', nearPortal = false, envT = 0, ctxT = 0, miniT = 0, miniRy = 0;
 const camPos = new THREE.Vector3(), tmp = new THREE.Vector3(), camDir = new THREE.Vector3(), look = new THREE.Vector3();
 const skyCols = PALS[0].skyC.map(c => c.clone()), fogCol = C(PALS[0].fog), BLOOD_SKY = C(0x5a0a10);
-const PACE = Pace({ SET, renderer, E, tr, toast, q: () => QUAL, v2: () => new THREE.Vector2(), apply: () => { paceK = PACE.k; sharpen(); resize(); }, grass: on => { for (const m of [tuftMat, wildMat, lawnMat]) m.visible = on; }, where: () => me ? 'x ' + Math.round(me.g.position.x) + ' z ' + Math.round(me.g.position.z) : '' });
+const FIGS = Figs({ THREE, renderer }), figL = []; scene.onBeforeRender = () => FIGS.sync();
+function stepFigs(now) { // кто сейчас вблизи и рисуется одним куском; от первого лица у героя голова и руки живут отдельно
+  figL.length = 0; if (FIGS.off) return FIGS.step(figL, now); if (me && !fp && me.g.visible) figL.push(me.g); for (const a of others.values()) if (a.g.visible) figL.push(a.g);
+  for (const o of mobs.values()) if (o.g.visible && !o.fOn && camera.position.distanceToSquared(o.g.position) < 3600) figL.push(o.g); FIGS.step(figL, now);
+}
+const PACE = Pace({ SET, renderer, E, tr, toast, q: () => QUAL, v2: () => new THREE.Vector2(), apply: () => { paceK = PACE.k; sharpen(); resize(); }, figs: on => { FIGS.off = !on; }, grass: on => { for (const m of [tuftMat, wildMat, lawnMat]) m.visible = on; }, where: () => me ? 'x ' + Math.round(me.g.position.x) + ' z ' + Math.round(me.g.position.z) : '' });
 function frame(now) {
   if (connectionLost.open) return;
   requestAnimationFrame(frame); if (PACE.skip(now)) return; PACE.begin(now);
@@ -10865,7 +10870,7 @@ function frame(now) {
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').style.opacity = 0; }
   fStep(dt, now); EPIC.step(rdt, now); stepStory(dt, now); stepGames(dt, now); stepFoes(dt, now); stepTown(dt, now);
   if (me) GLARE.step(dt, nt, now); if (me) updateBeams(me.g.position, nt, dt); // после движения машин: луч не отстаёт на скорости
-  warmUp();
+  warmUp(); if (W) stepFigs(now);
   if (Studio.on) Studio.frame(dt, now); else if (GAR.on) GAR.frame(dt, now); else if ($('mapModal').hidden) PACE.draw(drawFrame); // карта закрывает весь экран — мир под ней не рисуем
   PACE.end(now);
 }
@@ -10888,7 +10893,7 @@ function warmUp() {
     add(L({ vertexColors: true, flatShading: true, side: two })); add(L({ flatShading: true, side: two })); add(L({})); add(L({}), 1, 1); add(L({ transparent: true, opacity: .5 })); add(L({ transparent: true, opacity: .5, side: two }));
     add(L({}, THREE.MeshPhongMaterial)); add(L({ transparent: true }, THREE.MeshPhongMaterial)); add(L({}, THREE.MeshBasicMaterial), 1, 1, false); add(L({ side: two }, THREE.MeshBasicMaterial), 1, 1, false); add(L({ map: tex, transparent: true }, THREE.MeshBasicMaterial), 0, 0, false); add(L({ map: tex, transparent: true, side: two }, THREE.MeshBasicMaterial), 0, 0, false);
     add(L({ map: tex, transparent: true }, THREE.SpriteMaterial)); add(L({ map: tex, ...LABEL }, THREE.SpriteMaterial)); add(L({ transparent: true }, THREE.PointsMaterial)); add(L({}, THREE.LineBasicMaterial)); add(L({ transparent: true }, THREE.LineBasicMaterial));
-    { const m = L({ flatShading: true, vertexColors: true }); addLampFill(m, 'avatar'); for (const q of [gearMat, shineMat, GM.white]) add(wearCopy(q, newLit())); add(Heroes.skinMat(m, new THREE.Color(), new THREE.Color())); add(Heroes.eyeMat(new THREE.MeshBasicMaterial({ vertexColors: true }))); }
+    { const m = L({ flatShading: true, vertexColors: true }); addLampFill(m, 'avatar'); for (const q of [gearMat, shineMat, GM.white]) add(wearCopy(q, newLit())); for (const o of FIGS.warm([sqBody, sqGlow, m, wearCopy(gearMat, newLit())])) { o.scale.setScalar(1e-4); warmQ.push(o); } add(Heroes.skinMat(m, new THREE.Color(), new THREE.Color())); add(Heroes.eyeMat(new THREE.MeshBasicMaterial({ vertexColors: true }))); }
   }
   if (me) { warmQ = []; return; }
   for (let i = 0; i < 2 && warmQ.length; i++) { const o = warmQ.shift(); o.position.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3())); scene.add(o); warmOn.push(o); warmKeep.push(o.material); }

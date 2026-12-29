@@ -142,7 +142,7 @@ const FILES = {
   '/game.js': 'public/game.js', '/ui.js': 'public/ui.js', '/ui.css': 'public/ui.css', '/sounds.js': 'public/sounds.js', '/sounds.bin': 'public/sounds.bin',
   '/shared.js': 'public/shared.js',
   '/map.js': 'public/map.js',
-  '/trees.js': 'public/trees.js', '/ground.js': 'public/ground.js', '/pace.js': 'public/pace.js',
+  '/trees.js': 'public/trees.js', '/ground.js': 'public/ground.js', '/pace.js': 'public/pace.js', '/figs.js': 'public/figs.js',
   '/moves.js': 'public/moves.js',
   '/heroes.js': 'public/heroes.js',
   '/looks.js': 'public/looks.js',
