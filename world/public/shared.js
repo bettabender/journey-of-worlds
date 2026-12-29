@@ -682,7 +682,7 @@
           const level = waterLevel(nx, nz);
           if (level !== null && vehicle.water) ny = Math.max(ny, level - .25);
           if (vehicle.boat && waterDepth(nx, nz) < vehicle.boat) { if (waterDepth(x, z) >= vehicle.boat) return { x, y, z, hit: true }; } // лодка не выезжает на берег
-          if ((level !== null && !vehicle.water && ny < level - .32) || ny - y > step + .01)
+          if ((level !== null && !vehicle.water && ny < level - .32 && ny < y - .004) || ny - y > step + .01)
             return { x, y, z, hit: true };
         }
         if (forbidden && forbidden(nx, nz)) return { x, y, z, hit: true };

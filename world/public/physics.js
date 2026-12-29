@@ -81,7 +81,7 @@
       const yf = -mu * nf * tyre(af), yr = -mu * nr * tyre(ar) * (s.dr ? .86 : o.hand ? .5 : spin);
       const t = clamp((max(v, abs(s.w)) - 1.2) / 2.6, 0, 1), sg = s.u < 0 ? -1 : 1;
       s.w += (yf * cos(d) + yr - s.u * s.r - (o.side || 0)) * h; s.r += (a * yf * cos(d) - b * yr) / (a * b * C.k) * h;
-      s.u += (s.w * s.r - yf * sin(d) * sg) * h;
+      s.u += (s.w * s.r - yf * sin(d) * sg) * h * t; // шагом колёса катятся без сноса и ход не тормозят
       const now = hypot(s.u, s.w); if (sp > 3 && now < sp && now > .1) { const q = (sp - (sp - now) * (o.gas ? .28 : .42)) / now; s.u *= q; s.w *= q; } // боком машина теряет ход, но не встаёт колом
       // шагом машина просто катится за колёсами
       const kr = s.u * tan(d * sg) / C.L, kw = b * kr; s.r = kr + (s.r - kr) * (1 - (1 - t) * min(1, h * 26)); s.w = kw + (s.w - kw) * (1 - (1 - t) * min(1, h * 26));

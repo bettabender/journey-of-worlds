@@ -7966,6 +7966,7 @@ function makeVehicle(kind, v, l, u) {
   pack(body); if (coat) o.coat = coat;
   if (o.cargoG) packChassis(o.cargoG, new Set());
   if (kind === 28) steerW(0, .86, .24, .13); if (kind === 29) steerW(.39, 2.02, .24, .15); if (kind === 30) steerW(0, .98, .28, .15);
+  if (kind===25) { o.lean=new THREE.Group(); rig.add(o.lean); for (const w of wheels) o.lean.add(w); } // велосипед кренится целиком: рама вместе с колёсами
   o.rig=rig; o.contacts=wheels.slice();
   if (kind===24) o.contacts.push({position:{x:0,z:.9}});
   o.lp = new THREE.Object3D();
@@ -8095,6 +8096,7 @@ function animVeh(o, dt, now) {
     o.body.rotation.z=clamp(spring('rollV',o.body.rotation.z,o.kind===25?clamp(-o.latA*.026,-.5,.5):clamp(o.latA*.0062*soft,-.2,.2),150,16),o.kind===25?-.5:-.3,o.kind===25?.5:.3);
     o.body.position.y=clamp(spring('bobV',o.body.position.y,o.lift||0,170,14),-.16*soft+(o.lift||0),.12+(o.lift||0));
   }
+  if (o.lean) o.lean.rotation.z=o.body.rotation.z;
   if (o.prop) o.prop.rotation.z+=Math.min(sp,15)*dt*3;
   const braking=driving ? me.carBrake : v*accel < -40;
   o.lampMat.color.setHex(lit?o.lc||0xfff6c0:0xc2b994);
@@ -8262,7 +8264,7 @@ function driveCar(car, ix, iy, dt, now) {
   let limit=V.spd*worn*(1+.1*(tu?tu[1]:0))*(empty? .25:terrain*(nitro?1.7:1)*clamp(1-grade*(car.kind===29? .3:.64),.46,1.12));
   if (kick) limit=Math.max(limit,Math.min(limit*1.3,V.spd*(1+.1*(tu?tu[1]:0))*1.44));
   const engine=(({24:5,25:7,27:6.5,28:15,29:11,35:5,36:3.6,41:3.8})[car.kind]||9.5)*(1+.14*(tu?tu[1]:0));
-  const approach=(v,t,step)=>v+clamp(t-v,-step,step);
+  const approach=(v,t,step)=>v+clamp(t-v,-step,step); let push=0;
   const reversing=throttle*v<0;
   me.carBrake=!!(brake||reversing);
   // пробел — ручник: по прямой тормозит, в повороте срывает зад в занос
@@ -8274,10 +8276,10 @@ function driveCar(car, ix, iy, dt, now) {
   else if (throttle) {
     const target=limit*throttle*(throttle<0? .42:1);
     const acc=engine*(throttle<0? .68:1)*(nitro?1.9:kick?2.2:1)*(wet? .74:1)*clamp(1-grade*.65,.52,1.2)*(boat?1:clamp(1.5-.95*Math.abs(v/(target||1)),.5,1.5)); // с места тянет сильнее, у предела — слабее
-    v=approach(v,target,(Math.abs(v)>Math.abs(target)?15:acc)*dt);
+    push=acc; v=approach(v,target,(Math.abs(v)>Math.abs(target)?15:acc)*dt);
   } else v=approach(v,0,(road?2.4:wet?6:3.8)*dt);
   // вес тянет с горки: вниз разгоняет, вверх гасит ход
-  if (!boat && !wet && !me.carFly && !me.carBrake && Math.abs(v)>.6 && Math.abs(slope)>.05) { const pull=-slope*(car.kind===29?4.5:7)*dt; if (pull*v<0 || Math.abs(v)<limit) v+=pull; }
+  if (!boat && !wet && !me.carFly && !me.carBrake && Math.abs(v)>.6 && Math.abs(slope)>.05) { let pull=-slope*(car.kind===29?4.5:7)*dt; if (push && pull*v<0) { const m=push*dt*clamp(Math.abs(v)/Math.max(limit*.6,.1),.3,1)*.9; pull=clamp(pull,-m,m); } if (pull*v<0 || Math.abs(v)<limit) v+=pull; }
   if (empty) v=clamp(v,-limit*.42,limit);
   let speed=Math.abs(v);
   if (boat) me.carSteer=((me.carSteer||0)+(clamp(Math.abs(ix)<.08?0:ix,-1,1)-(me.carSteer||0))*(1-Math.exp(-dt*(ix?8:13))));
@@ -8291,6 +8293,8 @@ function driveCar(car, ix, iy, dt, now) {
     PHYS.drive(D,car.kind,{steer:clamp(Math.abs(ix)<.08?0:ix,-1,1),grip:land*cold*(wet? .62:road?1.16:car.kind===28? .82:1)*(tyre===2?1.12:tyre===1&&!road?1.14:1)*(1+.05*(tu?GARAGE_D.GRIP[tu[3]]||0:0)),hand:brake&&speed>1,gas:onGas?Math.abs(throttle)*(kick||nitro?1.2:1):0,ax:D.ax,side,air:me.carFly,wet},dt);
     v=D.pu=D.u; turn=D.r*dt; me.carSlip=D.slip; me.carSteer=D.st; speed=Math.abs(v);
   }
+  // велосипед у препятствия: ездок переставляет его ногами в сторону руля, а без руля — туда, где свободнее
+  if (car.kind===25 && throttle && speed<1.6 && !me.carFly) { const s=Math.abs(ix)>.08?-Math.sign(ix)*Math.sign(throttle):me.bikeWall>now?me.bikeSide*Math.sign(throttle):0; if (s) turn+=(s*2.1*dt-turn)*clamp(1.6-speed,0,1); }
   const h=wrap(me.g.rotation.y+turn);
   if (!me.carFly && !wet && !boat && speed>5 && (Math.abs(me.carSlip)>.22 || me.carBrake) && Math.random()<dt*22) { const sd=Math.random()<.5?-1:1; burst(p.x-Math.sin(me.g.rotation.y)*1.2+Math.cos(me.g.rotation.y)*sd*.8, foot+.15, p.z-Math.cos(me.g.rotation.y)*1.2-Math.sin(me.g.rotation.y)*sd*.8, { kind:'g', ch:'☁', colors: car.look?.sm?GAR.smoke(car.look.sm):road?['#d8d8dc','#b8b8c0']:['#cdbfa6','#a89a80'], n:1, sp:.7, up:.6, g:-.2, life:.8, size:.55 }); }
   driftStep(p,foot,speed,wet||boat||me.carFly,dt,now);
@@ -8346,6 +8350,7 @@ function carWall(car, body, obs, dt, now) {
   for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), z = Math.cos(a); if (W.mobTrace({ x: p.x, y, z: p.z }, p.x + x * .42, p.z + z * .42, body, obs, undefined, null, V.step || 1.3, V, 0).hit) { nx -= x; nz -= z; } }
   const vx = me.carDx / dt, vz = me.carDz / dt; let l = Math.hypot(nx, nz); if (l < .01) { nx = -vx; nz = -vz; l = Math.hypot(nx, nz) || 1; } nx /= l; nz /= l;
   const vn = vx * nx + vz * nz; if (vn >= 0) return; const D = me.dyn;
+  if (car.kind === 25) { const h = me.g.rotation.y, t = Math.sin(h) * nz - Math.cos(h) * nx; if (!(me.bikeWall > now)) me.bikeSide = t < 0 ? 1 : -1; me.bikeWall = now + 350; }
   if (!D) { me.carV *= -.15; crashFx(car, -vn, now); return; }
   const k = Math.sign(D.u || 1) * 1.1, s = Math.sin(me.g.rotation.y), c = Math.cos(me.g.rotation.y); carKickBy(nx, nz, -vn * (vn < -4 ? 1.26 : 1.02), s * k, c * k); const f = 1 - Math.min(.3, -vn * .02); D.u *= f; D.w *= f; me.carV = D.pu = D.u; crashFx(car, -vn, now);
 }
