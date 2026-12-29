@@ -1875,6 +1875,12 @@ const farPts = new THREE.Points(farGeo, new THREE.ShaderMaterial({ uniforms: far
 farPts.frustumCulled = false; farPts.renderOrder = 4; farPts.visible = false; farPts.raycast = () => {}; scene.add(farPts);
 let farL = []; const farPool = [];
 function farLight(d, x, y, z, c, pw, bias) { if (d > 10 && d < FOG_F * 1.3) farL.push([d, x, y, z, c, pw, bias]); } // bias — на сколько метров огонёк вынесен к глазу из своего блока
+// огонёк машины горит у фар и виден только спереди, у лампы в руке — перед человеком: иначе он просвечивал бы сквозь кузов и спину
+function farCar(o, p) {
+  const q = o.lp.position, r = o.g.rotation.y, dx = camera.position.x - q.x, dz = camera.position.z - q.z;
+  const k = o.beam ? sm(.05, .5, (dx * Math.sin(r) + dz * Math.cos(r)) / (Math.hypot(dx, dz) || 1)) : 1; if (k > .02) farLight(Math.hypot(q.x - p.x, q.z - p.z), q.x, q.y, q.z, 0xfff0c8, 1.9 * k - .9, .3);
+}
+function farHand(a, d, y, c, pw) { const q = a.g.position, r = a.g.rotation.y; farLight(d, q.x + Math.sin(r) * .4, q.y + y, q.z + Math.cos(r) * .4, c, pw, .25); }
 function farFlush(night) {
   if (farL.length > FAR_N) farL.sort((a, b) => a[0] - b[0]).length = FAR_N;
   farL.forEach(([, x, y, z, c, pw, bias], i) => { farPos.set([x, y, z], i * 3); _gc.set(c).multiplyScalar(Math.min(1.25, .45 + pw * .5)).toArray(farCol, i * 3); farSz[i * 2] = 1.5 + pw * .5; farSz[i * 2 + 1] = bias; });
@@ -2168,7 +2174,8 @@ function groupLamps(p){
     const mid=k=>(cells.reduce((sum,c)=>sum+c[k],0)/cells.length+.5)*BS;
     const free=dir===FREE_LAMP,offset=BS*.5+.43;
     const x=mid('x')+dx*offset,y=mid('y')+dy*offset+(free&&cells.every(c=>!solidLampCell(c.x,c.y+1,c.z))?.38:0),z=mid('z')+dz*offset;
-    list.push({x,y,z,cells,dir,free,power:1.04+.24*Math.sqrt(cells.length)});
+    const box=free&&['x','y','z'].map((k,i)=>(Math.max(...cells.map(c=>c[k]))-Math.min(...cells.map(c=>c[k]))+1)*BS/2+(i===1?y-mid('y'):0)); // свободная лампа горит внутри блока: по этим размерам блик находит его грань
+    list.push({x,y,z,cells,dir,free,box,power:1.04+.24*Math.sqrt(cells.length)});
   }
   fixtures=list;fixtureVersion=blkVer;
 }
@@ -2374,10 +2381,10 @@ function addFixtures(src,p,night){
   if(fixtureVersion!==blkVer||Math.abs(fixtureX-p.x)>12||Math.abs(fixtureZ-p.z)>12)groupLamps(p);
   updateLampFill(p,night);
   if(me.cave)return;
-  for(const {x,y,z,power,free} of fixtures){
+  for(const {x,y,z,power,free,box} of fixtures){
     const d=Math.hypot(x-p.x,y-p.y-1.3,z-p.z);farLight(d,x,y,z,0xffd69a,power,.35);if(d>45)continue;
     const s=[d,x,y,z,0xffd69a,power*(.54+.46*night),11.5];
-    s.enc=true;s.fixture=true;s.free=free;src.push(s);
+    s.enc=true;s.fixture=true;s.free=free;s.pull=box||.35;src.push(s);
   }
 }
 
@@ -3074,7 +3081,7 @@ function restyle(a) {
   if (a === me) { if(joined)requestAnimationFrame(drawDoll); $('roleBadge').textContent = ROLES[a.role].s; $('roleBadge').style.background = ROLES[a.role].c; }
 }
 function equipModel(a) {
-  if (a.lit) a.lit.t = 0;
+  if (a.lit) a.lit.t = 0; gearNew.add(a);
   a.pogo = a.pogoTip = null;
   for (const grp of [a.toolG, a.toolBody, a.feetG]) while (grp.children.length) grp.remove(grp.children[0]);
   a.balloon = a.hotFlame = a.torchF = a.para = null;
@@ -8399,37 +8406,46 @@ const GLARE = (() => {
     mesh.frustumCulled = false; mesh.renderOrder = 9999; mesh.castShadow = mesh.receiveShadow = false; scene.add(mesh);
   }
   const quad = (i, x, y, w, h, type, r, gg, bb) => { const A = mesh.geometry.attributes, P = A.position, Q = A.q, C = A.tint; for (let j = 0; j < 4; j++) { const u = j === 1 || j === 2 ? 1 : -1, v = j > 1 ? 1 : -1; P.setXYZ(i * 4 + j, x + u * w, y + v * h, 0); Q.setXYZ(i * 4 + j, u, v, type); C.setXYZ(i * 4 + j, r, gg, bb); } };
-  function clear(x, y, z, q, own) { // видно ли лампу из камеры: холмы, стены, деревья, блоки, машины
-    const dx = q.x - x, dy = q.y - y, dz = q.z - z, L = Math.hypot(dx, dy, dz), n = Math.ceil(L / 1.6), hz = Math.hypot(dx, dz);
-    for (let i = 1; i < n; i++) { const t = i / n; if (W.ground(x + dx * t, z + dz * t) > y + dy * t) return false; }
-    const seen = new Set(), t0 = Math.min(.45, .5 / L); for (let s = 0; s <= Math.ceil(hz / 24); s++) { const f = Math.min(1, s * 24 / (hz || 1)); for (const o of W.obsNear(x + dx * f, z + dz * f)) { if (seen.has(o)) continue; seen.add(o);
-      let i0 = t0, i1 = 1 - .3 / L; if (o.b || o.blk) { for (const [p, d, m, M] of [[x, dx, o.x0, o.x1], [z, dz, o.z0, o.z1]]) if (Math.abs(d) < 1e-6) { if (p < m || p > M) i1 = -1; } else { const u = (m - p) / d, v = (M - p) / d; i0 = Math.max(i0, Math.min(u, v)); i1 = Math.min(i1, Math.max(u, v)); } }
-      else { const h2 = hz * hz || 1, t = ((o.x - x) * dx + (o.z - z) * dz) / h2, px = x + dx * t - o.x, pz = z + dz * t - o.z, R = o.r * .8, w = R * R - px * px - pz * pz; if (w <= 0) continue; const e = Math.sqrt(w / h2); i0 = Math.max(i0, t - e); i1 = Math.min(i1, t + e); }
-      if (i0 >= i1) continue; const ya = y + dy * i0, yb = y + dy * i1, top = o.top ?? 1e9, bot = o.bot ?? -1e9; if (Math.min(ya, yb) < top && Math.max(ya, yb) > bot) return false; } }
-    for (const o of vehL()) { if (o === own || o.id === me.riding || o.id === me.seat || !PHYS.HULL[o.kind]) continue; const k = o.g.position; if (Math.abs((k.x - x) * dz - (k.z - z) * dx) > PHYS.HULL[o.kind].r * hz) continue; const C = poseOf(o); for (let i = 1; i < n; i++) { const t = i / n, X = x + dx * t, Z = z + dz * t, Y = y + dy * t; if (Y > k.y && Y < k.y + PHYS.HULL[o.kind].top && PHYS.push(o.kind, C, X, Z, Y, .02, .1)) return false; } }
-    return true;
+  // Видно ли лампу, отвечает сама видеокарта: у лампы рисуется невидимая точка, и если её закрыло хоть что-то на экране — зверь, машина, стена, ветка, — блика нет.
+  const gl = renderer.getContext(), PN = 6, probes = [], dot = new THREE.PlaneGeometry(1, 1), dotM = new THREE.ShaderMaterial({ colorWrite: false, depthWrite: false, fog: false,
+    vertexShader: 'void main() { vec4 m = modelViewMatrix * vec4(0., 0., 0., 1.); m.xy += position.xy * length(modelMatrix[0].xyz); gl_Position = projectionMatrix * m; }', fragmentShader: 'void main() { gl_FragColor = vec4(1.); }' });
+  function probe() {
+    const m = new THREE.Mesh(dot, dotM), P = { m, q: gl.createQuery(), s: null, wait: 0, sent: false }; m.frustumCulled = m.visible = m.castShadow = m.receiveShadow = false; m.renderOrder = 9998; m.raycast = () => {}; let on = false; // последней среди непрозрачного: стёкла и таблички блик не закрывают
+    m.onBeforeRender = (r, sc, cam) => { if (cam === camera && P.s && !P.sent) { gl.beginQuery(gl.ANY_SAMPLES_PASSED, P.q); on = true; } };
+    m.onAfterRender = () => { if (on) { gl.endQuery(gl.ANY_SAMPLES_PASSED); on = false; P.sent = true; m.visible = false; } };
+    scene.add(m); probes.push(P);
+  }
+  function look(q) { // забрать ответы и спросить про лампы, которые дольше всех ждут
+    if (!probes.length) for (let i = 0; i < PN; i++) probe();
+    for (const P of probes) if (P.s) {
+      if (P.sent && gl.getQueryParameter(P.q, gl.QUERY_RESULT_AVAILABLE)) { P.s.see = !!gl.getQueryParameter(P.q, gl.QUERY_RESULT); P.s.ask = false; P.s = null; P.m.visible = false; }
+      else if (++P.wait > 40) { P.s.ask = false; P.s = null; P.sent = false; P.m.visible = false; gl.deleteQuery(P.q); P.q = gl.createQuery(); }
+    }
+    for (const s of hits) s.n++;
+    for (const P of probes) { if (P.s) continue; let best = null, bv = 0; for (const s of hits) { const v = s.ask ? 0 : s.n * (s.want || s.see === null ? 4 : 1); if (v > bv) { bv = v; best = s; } } if (!best) break;
+      const s = best, B = s.pull, X = Math.abs(q.x - s.x) / s.d, Y = Math.abs(q.y - s.y) / s.d, Z = Math.abs(q.z - s.z) / s.d, t = Math.min(B.length ? Math.min(B[0] / X, B[1] / Y, B[2] / Z) + .08 : B, s.d * .6) / s.d; s.n = 0; s.ask = true; P.s = s; P.wait = 0; P.sent = false; P.m.visible = true; P.m.position.set(s.x + (q.x - s.x) * t, s.y + (q.y - s.y) * t, s.z + (q.z - s.z) * t); P.m.scale.setScalar(Math.max(.1, s.d * .004)); }
   }
   const hits = [];
-  function add(key, x, y, z, k, color, own) { // k — сила до проверки на преграды
+  function add(key, x, y, z, k, color, pull) { // k — сила до проверки на преграды, pull — на сколько метров точка вынесена к глазу из самой лампы (или половины размеров блока, в котором она горит)
     if (k < .02) return; a.set(x, y, z).project(camera); if (a.z > 1 || a.z < -1) return; const e = Math.max(Math.abs(a.x), Math.abs(a.y)); k *= clamp((1.12 - e) / .2, 0, 1); if (k < .02) return;
-    let s = live.get(key); if (!s) live.set(key, s = { v: 0, f: 0, see: null, n: 0 }); s.on = true; s.x = x; s.y = y; s.z = z; s.nx = a.x; s.ny = a.y; s.k = k; s.color = color; s.own = own; s.d = camera.position.distanceTo(b.set(x, y, z)); hits.push(s);
+    let s = live.get(key); if (!s) live.set(key, s = { v: 0, f: 0, see: null, n: 0, ask: false }); s.on = true; s.x = x; s.y = y; s.z = z; s.nx = a.x; s.ny = a.y; s.k = k; s.color = color; s.pull = pull; s.d = camera.position.distanceTo(b.set(x, y, z)); hits.push(s);
   }
   const face = (dx, dy, dz, x, y, z) => { c.set(camera.position.x - x, camera.position.y - y, camera.position.z - z).normalize(); const f = clamp((c.x * dx + c.y * dy + c.z * dz - .62) / .36, 0, 1); return f * f * (3 - 2 * f); };
   return {
     lamps(src) { lamps = src.filter(s => !s[7] && s[0] < 45 && s[5] > .3); },
     step(dt, nt, now) {
-      if (!SET.glare || !me || me.cave || me.sleep) { if (mesh) mesh.visible = false; live.clear(); return; } if (!mesh) init(); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); hits.length = 0; for (const s of live.values()) s.on = false; const day = .2 + .8 * nt, q = camera.position;
+      if (!SET.glare || !me || me.cave || me.sleep) { if (mesh) mesh.visible = false; live.clear(); for (const P of probes) P.m.visible = false; return; } if (!mesh) init(); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); hits.length = 0; for (const s of live.values()) s.on = false; const day = .2 + .8 * nt, q = camera.position;
       for (const o of vehL()) { if (!o.beam || !(o.st & 1) || !o.g.visible || o.id === me.riding || o.id === me.seat) continue; const d = q.distanceTo(o.g.position); if (d > 80) continue; const [, by, bz] = o.beam, lx = LX[o.kind] || 0, two = lx && d < 26, at = v => v.applyQuaternion(o.body.quaternion).applyQuaternion(o.rig.quaternion);
-        at(c.set(0, -.07, 1)).applyQuaternion(o.g.quaternion).normalize(); const fx = c.x, fy = c.y, fz = c.z; for (const s of two ? [-1, 1] : [0]) { at(b.set(lx * s, by, bz + .05)).add(o.rig.position).applyQuaternion(o.g.quaternion).add(o.g.position); const X = b.x, Y = b.y, Z = b.z; add(o.id * 4 + s, X, Y, Z, face(fx, fy, fz, X, Y, Z) * day * (two ? .8 : 1) / (1 + d * d / 900), o.lc || 0xfff0c8, o); } }
-      for (const p of others.values()) if ((p.hand === 'lamp' || p.hand === 'dlamp') && !p.riding && !p.seat && p.g.visible) { const g = p.g.position, r = p.g.rotation.y, d = q.distanceTo(g); if (d > 45) continue; const X = g.x + Math.sin(r) * .4, Z = g.z + Math.cos(r) * .4, Y = g.y + 1.34; add('p' + p.id, X, Y, Z, face(Math.sin(r) * .96, -.28, Math.cos(r) * .96, X, Y, Z) * day * .8 / (1 + d * d / 500), 0xffebce); }
-      if (nt > .1) for (const s of lamps) { const d = Math.hypot(s[1] - q.x, s[2] - q.y, s[3] - q.z); if (d < 2) continue; add('l' + (s[1] * 5 | 0) + ',' + (s[3] * 5 | 0), s[1], s[2], s[3], Math.min(1, s[5]) * .34 * nt / (1 + d * d / 350), s[4]); }
-      for (const s of hits) if (--s.n <= 0) { s.see = clear(s.x, s.y, s.z, q, s.own); s.n = 5 + (Math.random() * 3 | 0); if (!s.v && !s.f) s.v = 0; } for (const s of hits) s.v += ((s.see ? 1 : 0) - s.v) * Math.min(1, dt * 14);
+        at(c.set(0, -.07, 1)).applyQuaternion(o.g.quaternion).normalize(); const fx = c.x, fy = c.y, fz = c.z; for (const s of two ? [-1, 1] : [0]) { at(b.set(lx * s, by, bz + .05)).add(o.rig.position).applyQuaternion(o.g.quaternion).add(o.g.position); const X = b.x, Y = b.y, Z = b.z; add(o.id * 4 + s, X, Y, Z, face(fx, fy, fz, X, Y, Z) * day * (two ? .8 : 1) / (1 + d * d / 900), o.lc || 0xfff0c8, .2); } }
+      for (const p of others.values()) if ((p.hand === 'lamp' || p.hand === 'dlamp') && !p.riding && !p.seat && p.g.visible) { const g = p.g.position, r = p.g.rotation.y, d = q.distanceTo(g); if (d > 45) continue; const X = g.x + Math.sin(r) * .4, Z = g.z + Math.cos(r) * .4, Y = g.y + 1.34; add('p' + p.id, X, Y, Z, face(Math.sin(r) * .96, -.28, Math.cos(r) * .96, X, Y, Z) * day * .8 / (1 + d * d / 500), 0xffebce, .3); }
+      if (nt > .1) for (const s of lamps) { const d = Math.hypot(s[1] - q.x, s[2] - q.y, s[3] - q.z); if (d < 2) continue; add('l' + (s[1] * 5 | 0) + ',' + (s[3] * 5 | 0), s[1], s[2], s[3], Math.min(1, s[5]) * .34 * nt / (1 + d * d / 350), s[4], s.pull || .5); }
+      look(q); for (const s of hits) s.v += ((s.see ? 1 : 0) - s.v) * Math.min(1, dt * 20);
       hits.sort((m, n) => n.k * n.v * (n.f > .1 ? 1.25 : 1) - m.k * m.v * (m.f > .1 ? 1.25 : 1)); hits.forEach((s, i) => { s.want = i < MAX; });
       let n = 0, sum = 0; const asp = camera.aspect; for (const [key, s] of live) { const up = s.on && s.want; s.f += ((up ? 1 : 0) - s.f) * Math.min(1, dt * (up ? 9 : 16)); if (!s.on) { if (s.f < .03 || s.gone++ > 12) live.delete(key); continue; } s.gone = 0; const k = s.k * s.v * s.f; if (k < .015 || n >= MAX) continue;
         const e = Math.min(1, 1.5 / (1 + sum)) * k; sum += k; col.setHex(s.color); const R = col.r * e, G = col.g * e, B = col.b * e, z = clamp(3.4 / s.d, .1, .55) * (.55 + .45 * k), i = n++ * PER, x = s.nx, y = s.ny;
         quad(i, x, y, z / asp, z, 0, R, G, B); quad(i + 1, x, y, z * 1.25 / asp, z * 1.25, 1, R, G, B); quad(i + 2, x, y, Math.min(1.1, z * 3) / asp, z * .5, 2, R * .75, G * .85, B); const gh = s.k > .12 ? .3 : 0; quad(i + 3, -x * .45, -y * .45, .07 / asp, .07, 3, R * gh, G * gh * .8, B * gh * .5); quad(i + 4, -x * .8, -y * .8, .13 / asp, .13, 3, R * gh * .4, G * gh * .7, B * gh); quad(i + 5, x * .4, y * .4, .035 / asp, .035, 3, R * gh, G * gh, B * gh); }
       mesh.visible = n > 0; if (n) { mesh.geometry.setDrawRange(0, n * PER * 6); for (const k of ['position', 'q', 'tint']) mesh.geometry.attributes[k].needsUpdate = true; } this.n = n;
-    }, live, clear,
+    }, live, probes,
   };
 })();
 function carKey(e) {
@@ -9311,7 +9327,7 @@ function xBlockMenuB(b, A, X) {
 }
 function xLightsB(src, p) {
   for (const b of elSet) { if (!b.open || (b.k !== 65 && b.k !== 83 && b.k !== 85)) continue; const [ax, ay, az] = elWall(b) ? IslandWorld.EL.dir(b.k, b.c) : [0, 0, 0], k = b.k === 65 ? 0 : .3, x = (b.x + .5 + ax * k) * BS, z = (b.z + .5 + az * k) * BS, y = b.y * BS + .7 + ay * .3, d = Math.hypot(x - p.x, z - p.z); if (b.k !== 85) farLight(d, x, y, z, WOOLC2(b.k === 65 ? b.c : +b.txt || 0), .9, .5); if (d > 26) continue;
-    if (b.k === 85) { const on = Math.sin(performance.now() / 110) > 0; src.push([d, x, y, z, 0xff2a20, on ? 1.5 : .15, 9]); } else src.push([d, x, y, z, new THREE.Color(WOOLC2(b.k === 65 ? b.c : +b.txt || 0)).getHex(), .35 + (b.k === 83 ? 1.05 : .85) * nt, b.k === 83 ? 9.5 : 8]); }
+    if (b.k === 85) { const on = Math.sin(performance.now() / 110) > 0; src.push([d, x, y, z, 0xff2a20, on ? 1.5 : .15, 9]); } else src.push([d, x, y, z, new THREE.Color(WOOLC2(b.k === 65 ? b.c : +b.txt || 0)).getHex(), .35 + (b.k === 83 ? 1.05 : .85) * nt, b.k === 83 ? 9.5 : 8]); if (b.k === 65) src[src.length - 1].pull = [BS / 2, BS / 2, BS / 2]; }
   if (nt > .1) for (const o of mobs.values()) if (o.vi?.u?.[4]) { const q = o.g.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < 28) src.push([d, q.x, q.y + .35, q.z, NEON[o.vi.u[4]], .8 * nt, 5]); }
   if (typeof xLightsC === 'function') xLightsC(src, p);
 }
@@ -10470,7 +10486,29 @@ let curTown = null, tagIt = 0;
 let indoorT = 0, last = performance.now(), sendT = 0, lastSent = '', nearPortal = false, envT = 0, ctxT = 0, miniT = 0, miniRy = 0;
 const camPos = new THREE.Vector3(), tmp = new THREE.Vector3(), camDir = new THREE.Vector3(), look = new THREE.Vector3();
 const skyCols = PALS[0].skyC.map(c => c.clone()), fogCol = C(PALS[0].fog), BLOOD_SKY = C(0x5a0a10);
-const FIGS = Figs({ THREE, renderer }), figL = []; scene.onBeforeRender = () => FIGS.sync();
+// Собрать программу видеокарты в фоне, не останавливая кадр. Цель отрисовки должна быть той же, что в игре: от неё зависит сама программа.
+const progOk = m => renderer.properties.get(m).currentProgram?.isReady() !== false; // краску уже выбросили — ждать нечего
+function quietCompile(o) {
+  const t = renderer.getRenderTarget(); let L = []; renderer.setRenderTarget(POST.rt); try { L = [...renderer.compile(o, camera, scene)]; } catch (e) { console.warn(e); } finally { renderer.setRenderTarget(t); }
+  return new Promise(res => { const look = () => { if (renderer.getContext().isContextLost() || L.every(progOk)) res(); else setTimeout(look, 40); }; look(); });
+}
+// Краски предметов в руках: без этого первый взятый меч или шар замирал на время сборки
+let toolQ = null, toolBusy = 0;
+function warmTools(now) {
+  if (!toolQ) { toolQ = []; toolQ.at = now + 1500; for (const side of [THREE.FrontSide, THREE.DoubleSide]) for (const flatShading of [true, false]) for (const transparent of [false, true]) { const m = new THREE.MeshLambertMaterial({ side, flatShading, transparent }); toolQ.push(m, wearCopy(m, newLit())); } }
+  if (toolBusy > 2 || now < toolQ.at || !toolQ.length) return; const m = toolQ.shift(), o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); o.receiveShadow = true; toolBusy++; warmKeep.push(m); quietCompile(o).catch(() => {}).then(() => { toolBusy--; });
+}
+// Предмет только что взяли: если его краска ещё не собрана, он появится чуть позже, зато игра не замрёт
+const gearNew = new Set();
+function quietGear() {
+  if (!gearNew.size) return; const seen = new Set(), wait = new Set();
+  for (const a of gearNew) { if (a.lit?.mats) ownWear(a); for (const g of [a.toolG, a.toolBody, a.feetG]) g?.traverse(o => {
+    const m = o.material; if (!m || Array.isArray(m) || !m.visible || seen.has(m)) return; seen.add(m); const p = renderer.properties.get(m); if (p.currentProgram && p.__version === m.version) return;
+    const q = o.clone(false); q.layers.mask = 1; const done = quietCompile(q); if (progOk(m)) return;
+    m.visible = false; done.then(() => { m.visible = true; }); }); }
+  gearNew.clear();
+}
+const FIGS = Figs({ THREE, renderer, compile: quietCompile }), figL = []; scene.onBeforeRender = () => FIGS.sync();
 function stepFigs(now) { // кто сейчас вблизи и рисуется одним куском; от первого лица у героя голова и руки живут отдельно
   figL.length = 0; if (FIGS.off) return FIGS.step(figL, now); if (me && !fp && me.g.visible) figL.push(me.g); for (const a of others.values()) if (a.g.visible) figL.push(a.g);
   for (const o of mobs.values()) if (o.g.visible && !o.fOn && camera.position.distanceToSquared(o.g.position) < 3600) figL.push(o.g); FIGS.step(figL, now);
@@ -10718,16 +10756,16 @@ function frame(now) {
         const y=b.k===6?W.fitFire(b,blockData.get(bkey(b.x,b.y-1,b.z))).y+.9:b.y*BS+.7;
         farLight(d,x,y,z,b.k===6?0xff9a40:0x7af0ff,b.k===6?1.3:.6,b.k===6?.4:.9);
         if(d>=100)continue;
-        const s=[d,x,y,z,b.k===6?0xff9a40:0x7af0ff,b.k===5 ? .76 : 1.28];
+        const s=[d,x,y,z,b.k===6?0xff9a40:0x7af0ff,b.k===5 ? .76 : 1.28];if(b.k===5)s.pull=.9;
         if(b.encV!==blkVer){b.encV=blkVer;b.enc=indoors(x,z,y-.7);}
         s.enc=b.enc;(d<45?src:farPool).push(s);
       }
       for (const o of mobs.values()) if (o.veh && (o.st & 1) && o.lp && (!o.beamed || o.disco)) { const q = o.lp.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < 50) src.push([d, q.x, q.y, q.z, o.disco ? 0xff60ff : 0xfff0c8, o.disco ? 1.3 : o.beam ? .8 : 1.5, o.disco ? 11 : o.beam ? 6 : 12, o.lp, .001]); }
-      for (const o of mobs.values()) if (o.veh && (o.st & 1) && o.lp && o.g.visible) { const q = o.g.position; farLight(Math.hypot(q.x - p.x, q.z - p.z), q.x, q.y + .9, q.z, 0xfff0c8, 1, 1.6); }
+      for (const o of mobs.values()) if (o.veh && (o.st & 1) && o.lp && o.g.visible) { farCar(o, p); }
       if (me.hand === 'torch') src.push([0, p.x, p.y + 1.7, p.z, 0xffaa55, 1.3, 0, me.g, 1.7]);
-      for (const a of others.values()) if (a.hand === 'torch') { const q = a.g.position, d = Math.hypot(q.x - p.x, q.z - p.z); farLight(d, q.x, q.y + 1.6, q.z, 0xffaa55, 1.1, .5); if (d < 45) src.push([d, q.x, q.y + 1.6, q.z, 0xffaa55, 1.18, 0, a.g, 1.6]); }
+      for (const a of others.values()) if (a.hand === 'torch') { const q = a.g.position, d = Math.hypot(q.x - p.x, q.z - p.z); farHand(a, d, 1.6, 0xffaa55, 1.1); if (d < 45) src.push([d, q.x, q.y + 1.6, q.z, 0xffaa55, 1.18, 0, a.g, 1.6]); }
       if (buffs.glow > now) src.push([0, p.x, p.y + 1.4, p.z, 0xffe0a0, 1.2, 0, me.g, 1.4]);
-      for (const a of others.values()) if (a.hand === 'lamp' || a.hand === 'dlamp') { const q = a.g.position, d = Math.hypot(q.x - p.x, q.z - p.z); farLight(d, q.x, q.y + 1.3, q.z, 0xffebce, .8, .5); if (d < 45) src.push([d, q.x, q.y + 1.3, q.z, 0xffebce, .9, 0, a.g, 1.3]); }
+      for (const a of others.values()) if (a.hand === 'lamp' || a.hand === 'dlamp') { const q = a.g.position, d = Math.hypot(q.x - p.x, q.z - p.z); farHand(a, d, 1.3, 0xffebce, .8); if (d < 45) src.push([d, q.x, q.y + 1.3, q.z, 0xffebce, .9, 0, a.g, 1.3]); }
       GLARE.lamps(src); assignLights(src, nt); farFlush(me.cave ? 0 : nt);
       const wn = $('wname'); wn.children[1].textContent = W.BIOMES[bi].name + ' · мир №' + W.seed; const ev = Object.keys(gS).filter(gOn), sw = STORM_WORD[bi][Math.round(clamp(wCur, 0, 3))]; wn.children[2].textContent = ev.length ? ev.map(k => S_INFO[k][0] + ' ' + tr(S_INFO[k][1]) + ' · ' + gLeft(k)).join(', ') : sw;
     }
@@ -10870,7 +10908,7 @@ function frame(now) {
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').style.opacity = 0; }
   fStep(dt, now); EPIC.step(rdt, now); stepStory(dt, now); stepGames(dt, now); stepFoes(dt, now); stepTown(dt, now);
   if (me) GLARE.step(dt, nt, now); if (me) updateBeams(me.g.position, nt, dt); // после движения машин: луч не отстаёт на скорости
-  warmUp(); if (W) stepFigs(now);
+  warmUp(); if (W) { quietGear(); stepFigs(now); warmTools(now); }
   if (Studio.on) Studio.frame(dt, now); else if (GAR.on) GAR.frame(dt, now); else if ($('mapModal').hidden) PACE.draw(drawFrame); // карта закрывает весь экран — мир под ней не рисуем
   PACE.end(now);
 }

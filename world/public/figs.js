@@ -33,10 +33,20 @@ window.Figs = env => {
   const bends = q => { const v = q.geometry.attributes.position.version, w = moved.get(q); if (!w) { moved.set(q, [v, 0]); return false; } w[1] = v === w[0] ? 0 : w[1] + 1; w[0] = v; if (w[1] > 2) bans.add(q); return w[1] > 0; };
   const fits = m => m && !Array.isArray(m) && !m.transparent && !m.map && !m.alphaTest && m.visible && !m.wireframe && (m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshBasicMaterial) && !m.userData.fig;
   const attrs = q => { const g = q.geometry; let s = g.userData.figA; if (s === undefined) s = g.userData.figA = Object.keys(g.attributes).filter(k => !k.startsWith('uv')).sort().map(k => k + g.attributes[k].itemSize + (g.attributes[k].isInterleavedBufferAttribute || g.attributes[k].array.constructor !== Float32Array ? '!' : '')).join(); return s; };
+  // Новая краска — новая программа видеокарты, а её сборка прямо в кадре останавливает игру на секунду. Поэтому собираем заранее в фоне и склеиваем, только когда готово.
+  const ready = new Set(), todo = new Map(), kinds = new WeakMap(); let busy = false;
+  const kind = (q, a) => { const m = q.material; let k = kinds.get(m); if (!k || k[0] !== m.version) kinds.set(m, k = [m.version, [m.type, m.flatShading, m.vertexColors, m.side, m.fog, m.customProgramCacheKey()].join('|')]); return k[1] + a + q.receiveShadow; };
+  const known = (q, a) => { const k = kind(q, a); if (ready.has(k)) return true; if (!todo.has(k)) todo.set(k, { m: q.material, a: Object.entries(q.geometry.attributes).filter(([n]) => !n.startsWith('uv')).map(([n, b]) => [n, b.itemSize]), r: q.receiveShadow }); return false; };
+  const blank = (list, m, r) => { const g = new T.BufferGeometry(); for (const [k, z] of [...list, ['slot', 1]]) g.setAttribute(k, new T.BufferAttribute(new Float32Array(3 * z), z)); const o = new T.Mesh(g, F.mat(m)); o.receiveShadow = r; return o; };
+  function prepare() { // по одной за раз
+    if (busy || !todo.size) return; const [k, t] = todo.entries().next().value; busy = true;
+    const o = blank(t.a, t.m, t.r); env.compile(o).catch(() => {}).then(() => { keep.push(o.material); ready.add(k); todo.delete(k); busy = false; });
+  }
+  const keep = []; // пока материал жив, его программа не выбрасывается
   function collect(g, own) {
     const by = new Map(); (function walk(q) {
       if (q.userData.fig) return; if (q.isMesh && !q.isInstancedMesh && !q.isSkinnedMesh && !q.renderOrder && (q.layers.mask === 1 || own.has(q)) && fits(q.material) && !q.geometry.groups.length && !q.geometry.morphAttributes.position && q.geometry.attributes.position && q.geometry.drawRange.count === Infinity && !bans.has(q) && !bends(q)) {
-        const a = attrs(q); if (!a.includes('!')) { const k = id(q.material) + '.' + q.material.version + (q.receiveShadow ? 'r' : '') + a, L = by.get(k); L ? L.push(q) : by.set(k, [q]); }
+        const a = attrs(q); if (!a.includes('!') && known(q, a)) { const k = id(q.material) + '.' + q.material.version + (q.receiveShadow ? 'r' : '') + a, L = by.get(k); L ? L.push(q) : by.set(k, [q]); }
       } for (const c of q.children) walk(c);
     })(g); for (const [k, L] of by) if (L.length < 2) by.delete(k); return by;
   }
@@ -88,7 +98,7 @@ window.Figs = env => {
   // list — фигуры, которые сейчас вблизи; собираем не больше одной за кадр, чтобы не было рывка
   let tick = 0, live = [];
   F.step = (list, now) => {
-    tick++; live = list; for (const g of list) { let f = F.all.get(g); if (!f) F.all.set(g, f = { g, sets: [], own: new Set(), sig: '', want: '', next: now + 300 + (g.id % 7) * 40, at: 0 }); f.at = tick; f.now = now; }
+    prepare(); tick++; live = list; for (const g of list) { let f = F.all.get(g); if (!f) F.all.set(g, f = { g, sets: [], own: new Set(), sig: '', want: '', next: now + 300 + (g.id % 7) * 40, at: 0 }); f.at = tick; f.now = now; }
     for (const [g, f] of F.all) if (f.at !== tick) F.drop(g);
   };
   F.drop = g => { const f = F.all.get(g); if (!f) return; clear(f); F.all.delete(g); };
