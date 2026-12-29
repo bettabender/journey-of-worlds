@@ -75,10 +75,10 @@ window.Figs = env => {
     for (const s of f.sets) {
       const M = s.m.matrixWorld.elements; M[12] = X; M[13] = Y; M[14] = Z; let any = false, cast = false;
       for (const p of s.P) {
-        const q = p.q, geo = q.geometry, k = q.layers.mask; let ok = q.material === p.m && geo === p.g && geo.attributes.position.version === p.v && geo.attributes.color?.version === p.cv && k < 2, w = p.i * 16;
+        const q = p.q, geo = q.geometry, k = q.layers.mask; let o = q, seen = true; while (o && o !== g) { if (!o.visible) seen = false; o = o.parent; } // o пусто — деталь сняли с фигуры: сменили предмет или одежду
+        let ok = !!o && q.material === p.m && geo === p.g && geo.attributes.position.version === p.v && geo.attributes.color?.version === p.cv && k < 2, w = p.i * 16;
         if (ok) { if (k) q.layers.mask = 0; p.sep = false; } else if (!p.sep) { p.sep = true; if (k === 0) q.layers.mask = 1; }
-        for (let o = q; ok && o !== g; o = o.parent) if (!o || !o.visible) ok = false;
-        if (!ok) { data[w] = data[w + 1] = data[w + 2] = data[w + 3] = data[w + 4] = data[w + 5] = data[w + 6] = data[w + 7] = data[w + 8] = data[w + 9] = data[w + 10] = data[w + 11] = data[w + 12] = 0; continue; }
+        if (!ok || !seen) { data[w] = data[w + 1] = data[w + 2] = data[w + 3] = data[w + 4] = data[w + 5] = data[w + 6] = data[w + 7] = data[w + 8] = data[w + 9] = data[w + 10] = data[w + 11] = data[w + 12] = 0; continue; }
         const a = q.matrixWorld.elements; any = true; data[w] = a[0]; data[w + 1] = a[4]; data[w + 2] = a[8]; data[w + 3] = a[12] - X; data[w + 4] = a[1]; data[w + 5] = a[5]; data[w + 6] = a[9]; data[w + 7] = a[13] - Y; data[w + 8] = a[2]; data[w + 9] = a[6]; data[w + 10] = a[10]; data[w + 11] = a[14] - Z;
         data[w + 12] = q.castShadow ? 1 : 0; if (q.castShadow) cast = true;
       }
@@ -94,9 +94,10 @@ window.Figs = env => {
   F.drop = g => { const f = F.all.get(g); if (!f) return; clear(f); F.all.delete(g); };
   F.sync = () => { // после того как сцена посчитала места всех деталей
     let made = false; F.n = F.all.size; F.drawn = 0;
-    for (const f of F.all.values()) {
+    for (const f of F.all.values()) { try {
       if (f.now >= f.next && !made) { f.next = f.now + 700; const by = collect(f.g, f.own), s = sign(by); if (s !== f.sig) { if (s === f.want) { build(f, by, s); made = true; } else f.next = f.now + (f.sig ? 600 : 120); } f.want = s; }
       if (f.sets.length) { place(f); F.drawn += f.sets.length; }
+      } catch (e) { console.error('figs', e); f.next = Infinity; try { clear(f); } catch { f.sets = []; } } // ошибка в одной фигуре не должна останавливать игру: рисуем её по деталям
     }
     if (F.drawn) U.skT.value.needsUpdate = true;
   };

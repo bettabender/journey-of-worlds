@@ -2525,7 +2525,7 @@ function bendLimbs(a) { // режем руки, ноги и одежду на н
     const each = (o, dst, y) => { for (const m of [...o.children]) { if (m === j || m.userData.half) continue; const q = (y - m.position.y) / (m.scale.y || 1);
         if (Math.abs(m.quaternion.x) > .01 || Math.abs(m.quaternion.z) > .01) { if (m.position.y < y) { dst.add(m); j.cut.push(m); } continue; } // наклонённая деталь целиком уходит вниз
         if (m.isMesh) { if (m.userData.full) m.geometry = m.userData.full; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); if (m.geometry.boundingBox.min.y >= q) continue;
-          const [up, low] = halfGeo(m.geometry, q), c = m.clone(false); c.userData = { half: 1 }; c.geometry = low; m.userData.full = m.geometry; m.geometry = up; dst.add(c); j.cut.push(c); }
+          const [up, low] = halfGeo(m.geometry, q), c = m.clone(false); c.layers.mask = m.layers.mask || 1; c.userData = { half: 1 }; c.geometry = low; m.userData.full = m.geometry; m.geometry = up; dst.add(c); j.cut.push(c); }
         else if (m.children.length) { const g = m.clone(false); g.userData = { half: 1 }; m.low = g; dst.add(g); j.cut.push(g); each(m, g, q); } } };
     each(pv, j.hold, j.position.y); });
 }
@@ -3025,7 +3025,7 @@ function resourceModel(k) {
 }
 function ugd(l) { if (Array.isArray(l)) Craft.learn(l, SKINS, ACC); }
 function restyle(a) {
-  rigBack(a); Rig.reset(a);
+  FIGS.drop(a.g); rigBack(a); Rig.reset(a); // сначала разобрать склейку: иначе снятые и скопированные детали останутся невидимыми
   if (a.fit) {
     for (const g of [a.skinG, a.hairG]) g.traverse(o => { if (o.material === a.mB) o.material = gearMat; }); // краска героя ещё нужна
     disposeModel(a.accG, a.skinG, a.hairG, a.roleG, a.handG, a.toolG, a.toolBody, a.feetG, ...a.hd.children.slice(5), ...a.limbs);
