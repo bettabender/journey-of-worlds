@@ -71,7 +71,7 @@
       s.st += (o.steer - s.st) * (1 - exp(-h * (o.steer ? 8.5 : 13)));
       if (o.air) { s.r *= exp(-h * .5); continue; }
       // занос начинает ручник в повороте, держит газ и руль; отпустил или вывернул навстречу — машина выравнивается
-      const D = s.dr || 0, on = !C.bike && s.u > 6 && !o.wet; s.dr = on && o.hand && abs(s.st) > .3 ? D || sign(s.st) : D && on && o.gas > .1 && o.steer * D > -.2 && abs(beta) > .14 && s.dt < .7 ? D : 0; s.dt = o.steer * D > .2 ? 0 : (s.dt || 0) + h;
+      const D = s.dr || 0, on = s.u > (D ? 2.4 : 4.4) && !o.wet; s.dr = on && o.hand && abs(s.st) > .3 ? D || sign(s.st) : D && on && o.gas > .1 && o.steer * D > -.2 && abs(beta) > .14 && s.dt < .7 ? D : 0; s.dt = o.steer * D > .2 ? 0 : (s.dt || 0) + h;
       const mu = C.mu * o.grip * G;
       // на скорости руль не вывернуть сильнее, чем способны удержать шины; в заносе открыт весь угол, чтобы ловить машину
       const lim = min(C.st, atan(C.L * mu * 1.02 / max(1, s.u * s.u)) + .085), full = lim + (C.st - lim) * slide * (o.steer * beta < 0 ? 1 : .35), d = -s.st * full * (s.u < -.2 ? -1 : 1);

@@ -7434,11 +7434,17 @@ $('setBtn').onclick = () => openSettings();
 { let q = touch ? 1 : 2; try { const v = localStorage.getItem('isle-q'); if (v !== null) q = +v; } catch (e) {} applyQuality(q); applySet(); }
 new MutationObserver(()=>$('actionToggle').setAttribute('aria-expanded',$('acts').classList.contains('open'))).observe($('acts'),{attributes:true,attributeFilter:['class']});
 $('acts').onclick = e => { const a = e.target.closest('button')?.dataset.a; if (!a) return; if (a !== 'moreToggle') $('acts').classList.remove('open'); if (ACT[a]) ACT[a](); else doEmote(+a.slice(1)); };
+// за рулём большая кнопка прыжка — ручник: держишь её с газом и рулём, и машина идёт в занос
+let padSpace = false, jumpT = '';
+const inRide = () => { const o = me && me.riding && mobs.get(me.riding); return o && o.veh && !VEH[o.kind].air ? o : null; };
+function jumpLabel() {
+  const o = inRide(), n = !o || o.kind === 29 ? 'Прыжок' : VEH[o.kind].boat ? 'Тормоз' : 'Дрифт'; if (n === jumpT) return; const s = $('jumpBtn').querySelector('span'); if (s) s.textContent = tr(n); jumpT = n; if (padSpace) keys.Space = padSpace = false;
+}
 let holdT = null;
 const stopHold = () => { if (holdT) { clearInterval(holdT); holdT = null; } };
-for (const [id, fn, bfn] of [['actBtn', () => me && openMenu(), () => buildAim(false)], ['hitBtn', strike, () => buildAim(true)], ['throwBtn', throwForward, openPalette], ['jumpBtn', jump]]) {
+for (const [id, fn, bfn] of [['actBtn', () => me && openMenu(), () => buildAim(false)], ['hitBtn', strike, () => buildAim(true)], ['throwBtn', throwForward, openPalette], ['jumpBtn', () => { const o = inRide(); if (!o) return jump(); if (o.kind === 29) { if (!me.carFly) { me.carHop = 1; sfx('jump'); } } else keys.Space = padSpace = true; }]]) {
   $(id).addEventListener('pointerdown', e => { e.preventDefault(); if (build.on && bfn) { bfn(); if (id !== 'throwBtn') { stopHold(); holdT = setInterval(() => { if (!build.on) return stopHold(); const [ax, ay] = aimNdc(); buildClick(ax, ay, id === 'hitBtn', true); }, 260); } } else { if (id === 'hitBtn') FT.btn = true; fn(); } });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, () => { stopHold(); if (id === 'hitBtn') { FT.btn = false; if (FT.down) fUp(); } });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, () => { stopHold(); if (id === 'jumpBtn' && padSpace) keys.Space = padSpace = false; if (id === 'hitBtn') { FT.btn = false; if (FT.down) fUp(); } });
 }
 
 // ================= ввод =================
@@ -8272,7 +8278,8 @@ function driveCar(car, ix, iy, dt, now) {
   const D=me.dyn||(me.dyn={u:0,w:0,r:0,st:0,ax:0}), drift=!!D.dr;
   me.carDrift=drift;
   if (me.carFly) { /* в воздухе колёса ничего не меняют */ }
-  else if (me.carBrake) v=approach(v,0,(drift?(onGas?4:8):brake?22:26)*dt);
+  else if (brake && !boat && throttle>0 && v>=0 && (drift || Math.abs(ix)>.3)) { const to=limit*.74*throttle; v=approach(v,to,(v>to?5:engine*1.25+3)*dt); } // ручник с газом и рулём держит занос, сколько хочешь, и после удара тот начинается снова; без газа — тормозит
+  else if (me.carBrake) v=approach(v,0,(drift?8:brake?22:26)*dt);
   else if (throttle) {
     const target=limit*throttle*(throttle<0? .42:1);
     const acc=engine*(throttle<0? .68:1)*(nitro?1.9:kick?2.2:1)*(wet? .74:1)*clamp(1-grade*.65,.52,1.2)*(boat?1:clamp(1.5-.95*Math.abs(v/(target||1)),.5,1.5)); // с места тянет сильнее, у предела — слабее
@@ -8311,7 +8318,7 @@ function driveCar(car, ix, iy, dt, now) {
   const txt = (compact?'':tr(V.n)+' · ') + Math.round(Math.abs(v)*3.6)+' '+tr('км/ч')
     +(V.fuel?' · ⛽ '+carFuel+'%':'')+(tu&&tu[0]<100?' · 🔧 '+Math.round(tu[0])+'%':'')+(road?' · '+tr('дорога'):'')
     +(compact&&!PAD.on?'':' · '+pk('L')+' '+tr('свет')+' · '+pk('H')+' '+tr('сигнал')+(car.kind===28?' · '+pk('Shift')+' '+tr('нитро'):'')
-      +' · '+pk('␣')+' '+tr(car.kind===29?'прыжок':boat?'тормоз':'ручник')+(car.kind===36?' · '+pk('F')+' '+tr('пушка'):''))
+      +' · '+pk('␣')+' '+tr(car.kind===29?'прыжок':boat?'тормоз':'ручник / дрифт')+(car.kind===36?' · '+pk('F')+' '+tr('пушка'):''))
     +(touch&&!PAD.on?'':' · '+pk('E')+' '+tr('выйти'));
   if (carHud.textContent !== txt) carHud.textContent = txt;
   carHud.style.display = menu ? 'none' : '';
@@ -8343,7 +8350,7 @@ function crashFx(o, v, now) { // v — скорость сближения: ск
 // импульс в точке: толкает машину и закручивает её, если пришёлся не в середину
 function carKickBy(nx, nz, dv, ax, az) {
   const D = me.dyn; if (!D) return; const h = me.g.rotation.y, s = Math.sin(h), c = Math.cos(h); D.u += (nx * s + nz * c) * dv; D.w += (nx * c - nz * s) * dv; me.carV = D.pu = D.u;
-  D.r = clamp(D.r + clamp(az * nx - ax * nz, -1.6, 1.6) * dv * .3, -3, 3); D.dr = 0;
+  D.r = clamp(D.r + clamp(az * nx - ax * nz, -1.6, 1.6) * dv * .3, -3, 3); if (dv > 2) D.dr = 0; // лёгкое касание занос не обрывает
 }
 function carWall(car, body, obs, dt, now) {
   const p = me.g.position, y = me.rideY ?? W.ground(p.x, p.z), V = VEH[car.kind]; let nx = 0, nz = 0;
@@ -10556,6 +10563,7 @@ function frame(now) {
       const swim = !ridingMob && (me.cave ? PLACE.sea() : inWater(p.x, p.z, p.y));
       let sx = 0, sz = 0;
       const car = ridingMob && ridingMob.veh ? ridingMob : null;
+      if (touch) jumpLabel();
       if (car && VEH[car.kind].air) flyCraft(car, ix, iy, dt, now);
       else if (car) { driveCar(car, ix, iy, dt, now); sx = me.carDx; sz = me.carDz; me.mv = Math.abs(me.carV) > .3 ? 1 : 0; }
       if ((me.mv || ridingMob && me.rideV > .05) && !car) {
