@@ -328,6 +328,7 @@ body:not(.tch) #hotbar{bottom:12px}
 body.building:not(.tch) #acts{display:none}
 body.building:not(.tch) #chat{bottom:92px}
 body.building:not(.tch) #prompt{bottom:96px}
+@media(min-aspect-ratio:1/1){body.tch.playing.building.bcam #prompt{bottom:calc(var(--above) + 7px)!important}}
 #palette .card.wide{max-width:640px}
 #palGrid h3{margin:12px 0 6px;font-size:14px;text-align:left;opacity:.85}
 .palrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
@@ -1302,6 +1303,7 @@ body.tch #emoList kbd{display:none}
    <div class="setgrid">
     <label for="sSens">Чувствительность камеры</label><input id="sSens" type="range" min="0.3" max="2.5" step="0.05">
     <label for="sFov">Угол обзора</label><input id="sFov" type="range" min="50" max="95" step="1">
+    <label for="sBcam">Камера стройки</label><select id="sBcam" class="field" style="width:178px;padding:6px 8px;font-size:13px"><option value="1">Прицел по центру</option><option value="0">Как раньше</option></select>
     <label for="sHand">Рука с предметом</label><select id="sHand" class="field" style="width:178px;padding:6px 8px;font-size:13px"><option value="0">Правая</option><option value="1">Левая</option></select>
     <label for="sInv">Инвертировать камеру по вертикали</label><input id="sInv" type="checkbox">
     <label for="sShake">Тряска камеры</label><input id="sShake" type="checkbox">

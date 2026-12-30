@@ -6730,13 +6730,55 @@ function toggleBuild() {
   build.on = !build.on; for (const r of plotRing.values()) r.visible = build.on; build.paint = null; $('hotbar').hidden = !build.on; $('palette').hidden = true; build.ghost.visible = false; closeMenu();
   syncBelt(build.on?'blocks':'items');
   document.body.classList.toggle('building', build.on); setBuildButtons();
-  if (build.on && touch && !fp) camPitch = Math.max(camPitch, .6);
-  if (build.on) { renderHotbar(); toast(PAD.on ? tr('Стройка') + ': ' + pg(7) + ' — ' + tr('Поставить') + ', ' + pg(6) + ' — ' + tr('Убрать') + ', ' + pg(4) + ' / ' + pg(5) + ' — ' + tr('блок') : touch ? 'Стройка: наведи рамку камерой и жми 🧱. Держи кнопку — строит подряд' : 'Стройка: ЛКМ — поставить (держи и веди — целый ряд), ПКМ — убрать, колесо — блок'); }
+  if (build.on && !fp) camPitch = SET.bcam ? clamp(camPitch, .2, .6) : touch ? Math.max(camPitch, .6) : camPitch;
+  if (build.on) { BC.free = false; bcGrab(); } else if (!fp && document.pointerLockElement === cv) document.exitPointerLock();
+  if (build.on) { renderHotbar(); toast(PAD.on ? tr('Стройка') + ': ' + pg(7) + ' — ' + tr('Поставить') + ', ' + pg(6) + ' — ' + tr('Убрать') + ', ' + pg(4) + ' / ' + pg(5) + ' — ' + tr('блок') : touch ? 'Стройка: наведи рамку камерой и жми 🧱. Держи кнопку — строит подряд' : bcOn() && !BC.free ? 'Стройка: мышь — обзор, ЛКМ — поставить, ПКМ — убрать, колесо — блок. Esc — курсор' : 'Стройка: ЛКМ — поставить (держи и веди — целый ряд), ПКМ — убрать, колесо — блок'); }
+}
+// ---------- камера стройки ----------
+// Камера стоит за плечом и смотрит туда же, куда прицел в центре экрана: герой не заслоняет место, а вверх и вниз видно далеко.
+// На компьютере мышь захвачена и сразу крутит обзор; Esc отдаёт курсор, клик по миру возвращает прицел.
+const BC = { d: 5.6, now: 5, bad: 0, k: 0, y: 0, side: 1, on: false, ok: false, free: false, f: new THREE.Vector3(), r: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4() };
+const bcOn = () => build.on && !!SET.bcam && !!me && !me.sleep && !me.cave && !me.riding && !me.seat;
+const bcCenter = () => bcOn() && (touch || PAD.on || document.pointerLockElement === cv);
+const pitchIn = v => bcOn() && !fp ? clamp(v, -1.25, 1.4) : clamp(v, .05, 1.3);
+function bcGrab() { // браузер отдаёт мышь только после нажатия, а сразу после Esc отказывает примерно на секунду
+  if (touch || PAD.on || BC.free || !bcOn() || document.pointerLockElement || modalOpen() || !$('palette').hidden) return;
+  try { cv.requestPointerLock()?.catch?.(() => {}); } catch (e) {}
+}
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === cv && build.on) BC.ok = true; else if (build.paint) build.paint = null; promptKey = ''; });
+document.addEventListener('pointerlockerror', () => { if (!BC.ok && ++BC.bad > 2) BC.free = true; }); // мышь захватить нельзя совсем — строим курсором
+new MutationObserver(() => bcGrab()).observe($('palette'), { attributes: true, attributeFilter: ['hidden'] }); // выбрал блок в списке — прицел вернулся сам
+function bcMove(p, dt) {
+  if (!BC.on) { BC.on = true; BC.k = 0; BC.y = p.y; BC.now = Math.min(camera.position.distanceTo(p), BC.d); }
+  const cp = Math.cos(camPitch), f = BC.f.set(-Math.sin(camYaw) * cp, -Math.sin(camPitch), -Math.cos(camYaw) * cp), r = BC.r.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
+  BC.y += (p.y - BC.y) * Math.min(1, dt * 14); if (Math.abs(BC.y - p.y) > 2) BC.y = p.y; // ступеньки не подбрасывают прицел
+  const see = blkMeshes.filter(m => m && m.count && !SEE_THROUGH(m.userData.k)), objs = [...chunksNear(p.x, p.z, 'props'), ...staticBlockers, ...see], ceil = ceilingAt(p.x, p.z, p.y);
+  const want = (camera.aspect < .8 ? .5 : .8) * clamp(.55 + BC.d * .09, .7, 1.5); tmp.set(p.x, BC.y + 1.55, p.z);
+  ray.set(tmp, r); ray.far = want + .3; const w = ray.intersectObjects(objs, false)[0], side = w ? Math.max(0, w.distance - .3) : want; BC.side += (side - BC.side) * Math.min(1, dt * (side < BC.side ? 25 : 6));
+  tmp.addScaledVector(r, BC.side); camDir.copy(f).negate(); ray.set(tmp, camDir); ray.far = BC.d + .35; const h = ray.intersectObjects(objs, false)[0];
+  let d = h ? Math.max(.25, h.distance - .35) : BC.d; if (ceil < Infinity) d = Math.min(d, 3.4);
+  for (; d > .3; d -= .2) { const y = tmp.y + camDir.y * d; if (y > W.ground(tmp.x + camDir.x * d, tmp.z + camDir.z * d) + .35 && y < ceil - .25) break; } // смотришь вверх — камера опускается к плечу, а не под землю
+  BC.now += (d - BC.now) * Math.min(1, dt * (d < BC.now ? 25 : 6)); camPos.copy(tmp).addScaledVector(camDir, BC.now);
+  BC.q.setFromRotationMatrix(BC.m.lookAt(camPos, BC.v.copy(camPos).add(f), camera.up));
+  BC.k = Math.min(1, BC.k + dt * 4.5); const k = BC.k * BC.k; camera.position.lerp(camPos, k); camera.quaternion.slerp(BC.q, k);
+  me.g.visible = BC.now > .85 || BC.k < 1;
+}
+function bcOff() { if (!BC.on) return; BC.on = false; me.g.visible = true; camPitch = clamp(camPitch, .05, 1.3); }
+// мимо всех блоков и земли: пробуем продолжить постройку вбок от её края — мост, пол или стену
+function bcEdge(p, R, F, S = 24) { // F — только на этом этаже, S — не дальше этого
+  let best = null; const o = ray.ray.origin, v = ray.ray.direction;
+  for (let s = ray.near; s < S; s += .14) {
+    const X = o.x + v.x * s, Y = o.y + v.y * s, Z = o.z + v.z * s; if (Math.hypot(X - p.x, Z - p.z) > R - .5 || Math.abs(Y - p.y) > 8) continue;
+    const x = Math.floor(X / BS), y = Math.floor(Y / BS), z = Math.floor(Z / BS); if (F !== undefined && y !== F) continue; if (best && best.place[0] === x && best.place[1] === y && best.place[2] === z || blockData.has(bkey(x, y, z)) || blockData.has(bkey(x, y - 1, z))) continue;
+    for (const [i, j] of FDIR) if (blockData.get(bkey(x + i, y, z + j))?.obs) { best = { remove: [x + i, y, z + j], n: [-i, 0, -j], place: [x, y, z] }; break; }
+  }
+  return best;
 }
 function noBuild(c) { const cx = (c[0] + .5) * BS, cz = (c[2] + .5) * BS; return Math.hypot(cx, cz) < 7.5 || (W.inField && W.inField(cx, cz, 2.5)) || (W.portal && Math.hypot(cx - W.portal.x, cz - W.portal.z) < 3.5); }
 const aimV = new THREE.Vector3(), blkTypeAt = c => { const b = blockData.get(bkey(c[0], c[1], c[2])); return b ? b.k : null; };
 function aimNdc() {
   if (fp) return [0, 0];
+  if (bcCenter()) return PAD.aim = [0, 0];
   if (!touch && !PAD.on) return [mouseNdc.x, mouseNdc.y];
   if (PAD.on) { // джойстик: прицел чуть выше героя; если там далеко — клетка прямо перед ним
     const t = buildTarget(0, .16), q = t && (t.ground || { x: (t.remove[0] + .5) * BS, z: (t.remove[2] + .5) * BS }); if (q && Math.hypot(q.x - me.g.position.x, q.z - me.g.position.z) < (build.on ? 8.5 : 6)) return PAD.aim = [0, .16];
@@ -6748,11 +6790,12 @@ function buildAim(erase) { if (!me || !build.on) return; const [ax, ay] = aimNdc
 function paintStep() {
   const P = build.paint; if (!P || !me) return;
   const now = performance.now(); if (now - P.t < 125) return;
-  const [ax, ay] = fp ? [0, 0] : [mouseNdc.x, mouseNdc.y], t = buildTarget(ax, ay); if (!t) return;
-  const cell = P.erase ? t.remove : t.place; if (!cell) return;
+  const [ax, ay] = fp || bcCenter() ? [0, 0] : [mouseNdc.x, mouseNdc.y]; build.wipe = P.erase; const t = buildTarget(ax, ay); build.wipe = false; if (!t) { if (!P.done.size && !P.miss) { P.miss = 1; buildClick(ax, ay, P.erase); } return; }
+  let cell = P.erase ? t.remove : t.place; if (!cell) return;
+  if (!P.erase && t.ground && P.axis === 1 && build.k !== 6 && Math.abs(cell[1] - P.val) === 1) t.place = cell = [cell[0], P.val, cell[2]]; // ряд по неровной земле держит один уровень
   const key = cell.join(','); if (P.done.has(key)) return;
-  if (!P.erase) { if (P.axis === undefined) { P.axis = t.n ? t.n.findIndex(v => v !== 0) : 1; P.val = cell[P.axis]; } else if (cell[P.axis] !== P.val) return; }
-  P.done.add(key); P.t = now; buildClick(ax, ay, P.erase, P.done.size > 1);
+  { if (P.axis === undefined) { P.axis = t.n ? t.n.findIndex(v => v !== 0) : 1; P.val = cell[P.axis]; } else if (cell[P.axis] !== P.val) return; }
+  P.done.add(key); P.t = now + (P.erase && P.done.size < 2 ? 220 : 0); buildClick(ax, ay, P.erase, P.done.size > 1, t);
 }
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), mouseNdc = new THREE.Vector2();
 // Квадрат выбора ограничен серединами соседних узлов. Его грани идут по сетке земли.
@@ -6813,19 +6856,19 @@ function hangSide(t) {
 const hangC = (k, t) => k === 55 ? 16 | 1 << hangSide(t) : !IslandWorld.EL.ATT.has(k) || t.n[1] > 0 ? 0 : t.n[1] < 0 ? 5 : 1 + hangSide(t);
 const nrmM = new THREE.Matrix4(), nrmV = new THREE.Vector3();
 function buildTarget(nx, ny) {
-  ray.setFromCamera(ndc.set(nx, ny), camera); ray.far = 40;
+  ray.setFromCamera(ndc.set(nx, ny), camera); ray.far = 40; const cam = BC.on && !fp && build.on; ray.near = cam ? BC.now * .6 : 0; // то, что между камерой и героем, прицелу не мешает
   const objs = [...blkMeshes.filter(m => m && m.count), ...chunksNear(me.g.position.x, me.g.position.z, 'terr')];
   if (!build.on && (me.hand === 'bucket' || me.hand === 'ibucket') && (me.bk ?? -1) < 0) {
     for (const piece of fluidPieces.values()) for (const m of piece.children)
       if (m.material === pondMat) objs.push(m);
   }
   // вешаем на стену сквозь то, что на ней уже висит: иначе в угол не попасть
-  const thin = build.on && !build.erase && !build.wipe && (build.k === 55 || IslandWorld.EL.ATT.has(build.k)), hits = ray.intersectObjects(objs, false);
+  const thin = build.on && !build.erase && !build.wipe && (build.k === 55 || IslandWorld.EL.ATT.has(build.k)), hits = ray.intersectObjects(objs, false), edge = (F, S) => bcOn() && !build.erase && !build.wipe && !thin && build.k !== 6 ? bcEdge(me.g.position, SKILL.has(21) ? 12.6 : 9, F, S) : null, near0 = ray.near; ray.near = 0;
   const hung = h => { if (!h.object.isInstancedMesh) return false; const b = blockData.get(blkIndex[h.object.userData.k][h.instanceId]); return !!b && !b.obs && b.k !== 12 && b.k !== 66; };
   const hit = thin ? hits.find(h => !hung(h)) : hits[0];
-  if (!hit) return null;
+  if (!hit) { ray.near = near0; const e = edge(); ray.near = 0; return e; }
   const p = me.g.position;
-  if (Math.hypot(hit.point.x - p.x, hit.point.z - p.z) > (build.on && SKILL.has(21) ? 12.6 : 9)) return null;
+  if (Math.hypot(hit.point.x - p.x, hit.point.z - p.z) > (build.on && SKILL.has(21) ? 12.6 : 9)) { ray.near = near0; const e = edge(); ray.near = 0; return e; }
   if (hit.object.isInstancedMesh) {
     const key = blkIndex[hit.object.userData.k][hit.instanceId]; if (!key) return null;
     const [x, y, z] = key.split(',').map(Number); hit.object.getMatrixAt(hit.instanceId, nrmM); const n = nrmV.copy(hit.face.normal).transformDirection(nrmM), big = Math.max(Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)); // блок мог быть повёрнут
@@ -6833,7 +6876,8 @@ function buildTarget(nx, ny) {
     const nn = [Math.round(n.x), Math.round(n.y), Math.round(n.z)];
     return { remove: [x, y, z], n: nn, place: [x + nn[0], y + nn[1], z + nn[2]] };
   }
-  const q = hit.point;
+  const q = hit.point, F = Math.floor((p.y - .1) / BS);
+  if (cam && F * BS > q.y + .3) { ray.near = near0; const e = edge(F, hit.distance); ray.near = 0; if (e) return e; } // стоишь на постройке и целишься за её край — продолжаем пол
   if (build.on && build.k === 6 && !build.erase) {
     const x = Math.floor(q.x / BS), z = Math.floor(q.z / BS);
     return { remove: null, n: [0, 1, 0], ground: q, place: [x, Math.floor((W.meshHeight((x + .5) * BS, (z + .5) * BS) + .2) / BS), z] };
@@ -6907,8 +6951,8 @@ function turnC(k, x, y, z) {
   }
   return best;
 }
-function buildClick(nx, ny, erase, quiet) {
-  build.wipe = erase; const t = buildTarget(nx, ny); build.wipe = false; if (!t) return quiet ? 0 : toast('Слишком далеко — подойди ближе');
+function buildClick(nx, ny, erase, quiet, ready) {
+  build.wipe = erase; const t = ready || buildTarget(nx, ny); build.wipe = false; if (!t) return quiet ? 0 : toast('Слишком далеко — подойди ближе');
   if (erase || build.erase) { if (t.remove) { net({ t: 'unplace', x: t.remove[0], y: t.remove[1], z: t.remove[2] }); if (!quiet) emote(me, 70); } else if (!quiet) toast('Тут нечего убирать — наведи на блок'); return; }
   if (!canAfford(build.k)) { if (!quiet || !build.poorT || performance.now() - build.poorT > 3000) { build.poorT = performance.now(); toast('Не хватает: ' + needTxt(build.k) + '. Руби деревья и копай камни (E)'); } return; }
   const [x, y, z] = t.place, p = me.g.position;
@@ -6919,6 +6963,7 @@ function buildClick(nx, ny, erase, quiet) {
   else if (ROT_B.has(build.k)) { bc = turnC(build.k, x, y, z);
     if (build.k === 12) for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = blockData.get(bkey(x + nx, y, z + nz)); if (!n || n.k !== 12) continue; const na = (n.c | 0) * Math.PI / 2; if (Math.abs(Math.round(Math.cos(na))) === Math.abs(nx)) { bc = n.c | 0; break; } } // рядом дверь — ставим в пару
   }
+  if (bcOn() && !fp && !me.mv) me.g.rotation.y = Math.atan2((x + .5) * BS - p.x, (z + .5) * BS - p.z);
   net({ t: 'place', x, y, z, k: build.k, c: bc }); if (!quiet) emote(me, 69);
 }
 
@@ -7357,7 +7402,7 @@ function openMenu(sub) { // sub — вложенное меню (игрок вн
 let menuLock = false, menuOff = 0; // от первого лица на время меню отпускаем мышь, потом возвращаем
 function closeMenu() {
   if (menu) menuOff = performance.now(); menu = null; $('menu').hidden = true; if (!menuLock) return; menuLock = false;
-  setTimeout(() => { if (fp && !menu && !build.on && !modalOpen() && !typing() && !document.getElementById('askBox') && !document.pointerLockElement) try { cv.requestPointerLock()?.catch?.(() => {}); } catch (e) {} }, 60);
+  setTimeout(() => { if (bcOn() && !menu && !typing()) bcGrab(); else if (fp && !menu && !build.on && !modalOpen() && !typing() && !document.getElementById('askBox') && !document.pointerLockElement) try { cv.requestPointerLock()?.catch?.(() => {}); } catch (e) {} }, 60);
 }
 function menuAlive() { // меню открыто, пока его цель рядом, даже если ближе подошёл кто-то ещё
   const k = menu.key; if ([ctx.target, ...ctx.cands || []].some(c => c && targetKey(c) === k)) return true;
@@ -7369,7 +7414,7 @@ function roleKey() { // R
   if (me.role === 5 && ctx.mob && ctx.mob.kind === 3) return net({ t: 'act', a: 'cure', k: 'm', id: ctx.mob.id });
 }
 const ACT = { help: () => { $('helpModal').hidden=false; }, emo: () => openEmotes(), pockets: () => openPockets(), hs: () => hsKey(), kick: strike, plant: () => carBusy(true) || net({ t: 'plant' }), fw: () => net({ t: 'firework' }), journal: () => openJournal(), book: () => openBook(), eat: eatBest, view: () => toggleView(), build: () => toggleBuild(), map: openMap, role: openRoles, shop: openShop, worlds: openWorlds, settings: () => openSettings(), moreToggle: () => $('acts').classList.toggle('open'), chat: () => { const o = document.body.classList.toggle('chatOpen'); if (o) setTimeout(() => $('msg').focus(), 50); else $('msg').blur(); } };
-const SET = { sens: 1, fov: 60, amb: 1, inv: false, names: true, shake: true, mini: true, fps: false, snd: true, bub: true, vib: true, vibk: 1, trg: 1, gyro: 1, gsens: 1, led: true, tpad: true, shd: 1.4, res: 1, cdist: 90, line: touch ? 0 : 1, lefty: false, glow: true, paint: true, water: true, glare: true, grass: touch ? 1 : 2, cap: 0, dyn: false };
+const SET = { sens: 1, fov: 60, amb: 1, inv: false, names: true, shake: true, mini: true, fps: false, snd: true, bub: true, vib: true, vibk: 1, trg: 1, gyro: 1, gsens: 1, led: true, tpad: true, shd: 1.4, res: 1, cdist: 90, line: touch ? 0 : 1, lefty: false, glow: true, paint: true, water: true, glare: true, grass: touch ? 1 : 2, cap: 0, dyn: false, bcam: 1 };
 try { Object.assign(SET, JSON.parse(localStorage.getItem('isle-set') || '{}')); } catch (e) {}
 function saveSet() { try { localStorage.setItem('isle-set', JSON.stringify(SET)); } catch (e) {} applySet(); }
 let fpsN = 0, fpsT = 0;
@@ -7403,10 +7448,11 @@ function openSettings() {
   for (const b of $('setQ').children) b.setAttribute('aria-pressed', +b.dataset.q === QUAL);
   for (const b of $('setLang').children) b.setAttribute('aria-pressed', b.dataset.l === window.LANG);
   $('setQInfo').textContent = Q_INFO[QUAL];
-  $('sSens').value = SET.sens; $('sFov').value = SET.fov; $('sAmb').value = SET.amb; $('sShd').value = SET.shd; $('sRes').value = SET.res; $('sCdist').value = SET.cdist; $('sLine').value = SET.line; $('sGrass').value = SET.grass; $('sCap').value = +SET.cap || 0; $('sDyn').checked = !!SET.dyn; $('sHand').value = SET.lefty ? 1 : 0; for (const k of ['glow', 'paint', 'water', 'glare']) $('s' + k[0].toUpperCase() + k.slice(1)).checked = !!SET[k]; for (const k of ['vibk', 'trg', 'gsens', 'gyro']) $('s' + k[0].toUpperCase() + k.slice(1)).value = SET[k];
+  $('sSens').value = SET.sens; $('sFov').value = SET.fov; $('sAmb').value = SET.amb; $('sShd').value = SET.shd; $('sRes').value = SET.res; $('sCdist').value = SET.cdist; $('sLine').value = SET.line; $('sBcam').value = +SET.bcam; $('sGrass').value = SET.grass; $('sCap').value = +SET.cap || 0; $('sDyn').checked = !!SET.dyn; $('sHand').value = SET.lefty ? 1 : 0; for (const k of ['glow', 'paint', 'water', 'glare']) $('s' + k[0].toUpperCase() + k.slice(1)).checked = !!SET[k]; for (const k of ['vibk', 'trg', 'gsens', 'gyro']) $('s' + k[0].toUpperCase() + k.slice(1)).value = SET[k];
   for (const k of ['inv', 'names', 'shake', 'mini', 'fps', 'snd', 'bub', 'vib', 'led', 'tpad']) $('s' + k[0].toUpperCase() + k.slice(1)).checked = !!SET[k];
 }
 for (const k of ['glow', 'paint', 'water', 'glare']) $('s' + k[0].toUpperCase() + k.slice(1)).onchange = e => { SET[k] = e.target.checked; saveSet(); };
+$('sBcam').onchange = e => { SET.bcam = +e.target.value; saveSet(); };
 $('sLine').onchange = e => { SET.line = +e.target.value; saveSet(); };
 $('sCap').onchange = e => { SET.cap = +e.target.value; saveSet(); }; $('sDyn').onchange = e => { SET.dyn = e.target.checked; saveSet(); }; $('sPace').onclick = () => { $('setModal').hidden = true; PACE.test(); };
 $('sHand').onchange = e => { SET.lefty = e.target.value === '1'; saveSet(); net({ t: 'lh', v: SET.lefty ? 1 : 0 }); if (me) { me.lh = SET.lefty; sideArms(me); } };
@@ -7455,8 +7501,8 @@ const typing = () => ['actionFind', 'msg', 'nick', 'seedIn', 'pocketFind', 'mapF
 const MODALS = document.getElementsByClassName('modal'), modalOpen = () => { for (let i = 0; i < MODALS.length; i++) if (!MODALS[i].hidden && MODALS[i].id !== 'join') return true; return false; }; // список сам пополняется новыми окнами
 function toggleView() {
   fp = !fp; $('cross').hidden = !fp;
-  if (!fp && document.pointerLockElement) document.exitPointerLock();
-  if (fp) fpPitch = 0;
+  if (!fp && document.pointerLockElement && !bcOn()) document.exitPointerLock();
+  if (fp) fpPitch = build.on ? clamp(-camPitch, -1.2, 1.2) : 0;
   toast(fp ? (touch || PAD.on ? 'Вид от первого лица' : 'Вид от первого лица. Клик — захватить мышь, Esc — отпустить') : 'Вид от третьего лица');
 }
 addEventListener('keydown', e => {
@@ -7561,6 +7607,12 @@ cv.addEventListener('pointerdown', e => {
   const ox = fixed ? box.left + box.width / 2 : e.clientX, oy = fixed ? box.top + box.height / 2 : e.clientY;
   const walking = touch && !me?.sleep && (fixed ? Math.hypot(e.clientX-ox,e.clientY-oy) <= box.width/2+8 : e.clientX < innerWidth/2);
   if (!walking) { if (menu) { closeMenu(); return; } if (performance.now() - menuOff < 220) return; } // клик мимо меню только закрывает его
+  if (build.on && !touch && !PAD.on && bcOn() && !BC.free && document.pointerLockElement !== cv && $('palette').hidden) { bcGrab(); return; } // курсор на свободе: клик по миру возвращает прицел
+  if (build.on && document.pointerLockElement === cv) {
+    if (e.button === 1) { e.preventDefault(); const t = buildTarget(0, 0), k = t && t.remove ? blkTypeAt(t.remove) : null; if (k !== null) { pickBlock(k); toast('Взят блок: ' + BLOCKS[k].name); } return; }
+    if (e.button === 0 || e.button === 2) { build.paint = { erase: e.button === 2 || build.erase, done: new Set(), t: 0, id: e.pointerId }; paintStep(); }
+    return;
+  }
   if (document.pointerLockElement === cv) { // мышь захвачена: клик — действие в центр экрана
     if (e.button === 2 && canBlock()) fBlk(true); else { FT.btn = e.button === 0; useClick(0, 0, e.button === 2); }
     return;
@@ -7574,30 +7626,35 @@ cv.addEventListener('pointerdown', e => {
     if (fixed) moveStick(e);
     return;
   }
-  if (touch && drag) return;
+  if (touch && drag) { if (!pinch && !fp) pinch = { id: e.pointerId, x: e.clientX, y: e.clientY, l: Math.hypot(e.clientX - drag.x, e.clientY - drag.y) }; return; } // второй палец — приблизить или отдалить
   if (build.on && !touch) {
     mouseNdc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     if (e.button === 1) { e.preventDefault(); const t = buildTarget(fp ? 0 : mouseNdc.x, fp ? 0 : mouseNdc.y); if (t && t.remove) { const k = blkTypeAt(t.remove); if (k !== null) { pickBlock(k); toast('Взят блок: ' + BLOCKS[k].name); } } return; }
-    if (e.button === 0) { build.paint = { erase: false, done: new Set(), t: 0 }; paintStep(); cv.setPointerCapture(e.pointerId); build.paint.id = e.pointerId; return; }
+    if (e.button === 0) { build.paint = { erase: build.erase, done: new Set(), t: 0 }; paintStep(); cv.setPointerCapture(e.pointerId); build.paint.id = e.pointerId; return; }
     if (e.button === 2) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), rmb: true }; cv.setPointerCapture(e.pointerId); return; }
   }
   if (e.button === 2 && canBlock()) { fBlk(true); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: -99, sy: -99, t: 0 }; cv.setPointerCapture(e.pointerId); return; } // ПКМ с оружием — блок
   if (e.button === 2) { useClick(fp ? 0 : mouseNdc.x, fp ? 0 : mouseNdc.y, true); return; }
-  if (fp && !touch && cv.requestPointerLock && !build.on) { cv.requestPointerLock(); return; }
+  if (fp && !touch && cv.requestPointerLock && (!build.on || SET.bcam && !BC.free)) { cv.requestPointerLock(); return; }
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() }; cv.setPointerCapture(e.pointerId);
 });
 addEventListener('pointermove', e => {
   mouseNdc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   if (build.paint && build.paint.id === e.pointerId) { paintStep(); return; }
   if (stick.id === e.pointerId) return moveStick(e);
+  if (pinch && drag && (pinch.id === e.pointerId || drag.id === e.pointerId)) {
+    const q = pinch.id === e.pointerId ? pinch : drag; q.x = e.clientX; q.y = e.clientY; drag.sx = -99; const l = Math.hypot(pinch.x - drag.x, pinch.y - drag.y); zoomCam((pinch.l - l) * .03); pinch.l = l; return;
+  }
   if (drag && drag.id === e.pointerId) {
     const sv = SET.sens, iv = SET.inv ? -1 : 1; camYaw -= (e.clientX - drag.x) * .006 * sv;
-    if (fp) fpPitch = clamp(fpPitch - (e.clientY - drag.y) * .004 * sv * iv, -1.4, 1.4); else camPitch = clamp(camPitch + (e.clientY - drag.y) * .004 * sv * iv, .05, 1.3);
+    if (fp) fpPitch = clamp(fpPitch - (e.clientY - drag.y) * .004 * sv * iv, -1.4, 1.4); else camPitch = pitchIn(camPitch + (e.clientY - drag.y) * .004 * sv * iv);
     drag.x = e.clientX; drag.y = e.clientY;
   }
 });
-document.addEventListener('mousemove', e => { if (document.pointerLockElement === cv) { camYaw -= e.movementX * .0025 * SET.sens; fpPitch = clamp(fpPitch - e.movementY * .0025 * SET.sens * (SET.inv ? -1 : 1), -1.4, 1.4); } });
+document.addEventListener('mousemove', e => { if (document.pointerLockElement === cv) { camYaw -= e.movementX * .0025 * SET.sens; if (!fp) camPitch = pitchIn(camPitch + clamp(e.movementY, -150, 150) * .0025 * SET.sens * (SET.inv ? -1 : 1)); else fpPitch = clamp(fpPitch - e.movementY * .0025 * SET.sens * (SET.inv ? -1 : 1), -1.4, 1.4); } });
+let pinch = null;
 const endPtr = e => {
+  if (pinch && (pinch.id === e.pointerId || !drag || drag.id === e.pointerId)) pinch = null;
   if (e.pointerType !== 'touch') { if (e.button === 2 && FT.blk) fBlk(false); if (e.button === 0) { FT.btn = false; if (FT.down) fUp(); } }
   if (build.paint && build.paint.id === e.pointerId) build.paint = null;
   if (stick.id === e.pointerId) releaseStick();
@@ -7614,7 +7671,8 @@ cv.addEventListener('lostpointercapture', e => {
   if (stick.id === e.pointerId) releaseStick();
   if (drag?.id === e.pointerId) drag = null;
 });
-cv.addEventListener('wheel', e => { if (build.on && !e.shiftKey) { const i = build.slots.indexOf(build.k), n = build.slots.length; build.k = build.slots[((i < 0 ? 0 : i) + (e.deltaY > 0 ? 1 : -1) + n) % n]; build.erase = false; renderHotbar(); return; } camDist = clamp(camDist + e.deltaY * .01, 4, 24); }, { passive: true });
+cv.addEventListener('wheel', e => { if (build.on && !e.shiftKey) { const i = build.slots.indexOf(build.k), n = build.slots.length; build.k = build.slots[((i < 0 ? 0 : i) + (e.deltaY > 0 ? 1 : -1) + n) % n]; build.erase = false; renderHotbar(); return; } zoomCam((e.deltaY || e.deltaX) * .01); }, { passive: true });
+function zoomCam(d) { if (bcOn()) BC.d = clamp(BC.d + d, 2, 12); else camDist = clamp(camDist + d, 4, 24); }
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = SET.fov + (camera.aspect < .8 ? 12 : 0); camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
@@ -7632,7 +7690,7 @@ function showPrompt(now) {
   } else if (inCar()) {
     L.push(K('E') + 'меню машины и выход');
     if (food < 20) L.push('Голод! ' + K('Y') + 'съешь что-нибудь');
-  } else if (build.on) L.push((build.erase ? '⛏ Убираешь блоки' : '🧱 ' + BLOCKS[build.k].name + ' · ' + costTxt(build.k)) + (PAD.on ? ' · ' + pg(7) + ' — ' + tr('Поставить') + ' · ' + pg(6) + ' — ' + tr('Убрать') + ' · ' + pg(2) + ' — ' + tr('Все блоки') : touch ? '' : ' · B — '+tr('Все блоки')+' · Q — '+tr('Убрать')+' · ЛКМ — поставить, держи — ряд · ПКМ — убрать · колесо — блок · СКМ — взять блок'));
+  } else if (build.on) L.push((build.erase ? '⛏ Убираешь блоки' : '🧱 ' + BLOCKS[build.k].name + ' · ' + costTxt(build.k)) + (PAD.on ? ' · ' + pg(7) + ' — ' + tr('Поставить') + ' · ' + pg(6) + ' — ' + tr('Убрать') + ' · ' + pg(2) + ' — ' + tr('Все блоки') : touch ? '' : bcOn() && !BC.free && document.pointerLockElement !== cv ? ' · ' + tr('Клик — вернуть прицел') : bcCenter() ? ' · ' + tr('ЛКМ — поставить, держи — ряд · ПКМ — убрать · колесо — блок · Shift + колесо — ближе / дальше · СКМ — взять блок · Esc — курсор') + ' · B — ' + tr('Все блоки') : ' · B — '+tr('Все блоки')+' · Q — '+tr('Убрать')+' · ЛКМ — поставить, держи — ряд · ПКМ — убрать · колесо — блок · СКМ — взять блок'));
   else {
     const t = ctx.target;
     if (t) {
@@ -10257,7 +10315,7 @@ function padGame(dt, now, edge, R) {
   PAD.x = lx; PAD.y = -ly;
   const [rx, ry] = padDead(R.ax[2], R.ax[3], .14), bowed = !car && !build.on && !me.riding && !me.seat && RANGED_C.has(me.hand), sv = SET.sens * (1 - .5 * PAD.zoom), iv = SET.inv ? -1 : 1;
   PAD.zoom = bowed ? clamp((R.b[6] - .1) / .85, 0, 1) : 0; // чем глубже левый курок, тем ближе прицел
-  if (rx || ry) { PAD.cam = now + 1300; camYaw -= rx * Math.abs(rx) ** .5 * 3.1 * sv * dt; const v = ry * Math.abs(ry) ** .5 * sv * iv * dt; if (fp) fpPitch = clamp(fpPitch - v * 2, -1.4, 1.4); else camPitch = clamp(camPitch + v * 1.7, .05, 1.3); }
+  if (rx || ry) { PAD.cam = now + 1300; camYaw -= rx * Math.abs(rx) ** .5 * 3.1 * sv * dt; const v = ry * Math.abs(ry) ** .5 * sv * iv * dt; if (fp) fpPitch = clamp(fpPitch - v * 2, -1.4, 1.4); else camPitch = pitchIn(camPitch + v * 1.7); }
   p(0, () => padKey('Space', ' ')); if (edge(1)) { PAD.own[1] = true; PAD.b1 = now; } else if (PAD.b1 && R.b[1] < .4) { if (now - PAD.b1 < 220 && !car && !SKILL.dash(0, 0) && (canBlock() || FT.near)) fDodge(0, 0); PAD.b1 = 0; }
   if (FT.down && !(R.b[2] > .4 || R.b[7] > .3) && PAD.hit) { PAD.hit = 0; fUp(); }
   p(2, () => { if (build.on) openPalette(); else if (car && car.kind !== 36) net({ t: 'act', a: 'horn' }); else { padKey('KeyF'); PAD.hit = 1; } });
@@ -10273,7 +10331,7 @@ function padGame(dt, now, edge, R) {
   if (Math.hypot(lx, ly) < .3) PAD.sprint = false;
   padHold('Space', own(0)); padHold('ShiftLeft', own(1) || (car && own(5)) || (PAD.sprint && !car));
 }
-const padVoid = () => { const c = $('cross'), show = fp || (PAD.on && padAims() && !modalOpen()); if (c.hidden === show) c.hidden = !show; const a = !fp && PAD.on ? PAD.aim : [0, 0]; c.style.left = (a[0] + 1) * 50 + '%'; c.style.top = (1 - a[1]) * 50 + '%'; };
+const padVoid = () => { const c = $('cross'), show = fp || bcCenter() && !modalOpen() || (PAD.on && padAims() && !modalOpen()); if (c.hidden === show) c.hidden = !show; const a = !fp && PAD.on ? PAD.aim : [0, 0]; c.style.left = (a[0] + 1) * 50 + '%'; c.style.top = (1 - a[1]) * 50 + '%'; };
 function padStep(now) {
   requestAnimationFrame(padStep); const dt = Math.min(.05, (now - PAD.t) / 1000); PAD.t = now;
   if (!navigator.getGamepads) return;
@@ -10456,7 +10514,7 @@ function dsMove(now, root) {
     if (SET.tpad && click && ['mapModal', 'pocketModal'].includes(root.id)) padBack(root); return;
   }
   if (me.sleep) return;
-  const zoom = 1 - PAD.zoom * .45, iv = SET.inv ? -1 : 1, turn = (yaw, pitch) => { camYaw += yaw * zoom; if (fp) fpPitch = clamp(fpPitch + pitch * zoom, -1.4, 1.4); else camPitch = clamp(camPitch - pitch * zoom * .85, .05, 1.3); if (Math.abs(yaw) + Math.abs(pitch) > .0004) PAD.cam = now + 1300; };
+  const zoom = 1 - PAD.zoom * .45, iv = SET.inv ? -1 : 1, turn = (yaw, pitch) => { camYaw += yaw * zoom; if (fp) fpPitch = clamp(fpPitch + pitch * zoom, -1.4, 1.4); else camPitch = pitchIn(camPitch - pitch * zoom * .85); if (Math.abs(yaw) + Math.abs(pitch) > .0004) PAD.cam = now + 1300; };
   if (SET.tpad) { if (dx || dy) turn(-dx * .0019 * SET.sens, -dy * .0016 * SET.sens * iv); if (click) { if ((T[0]?.x ?? 0) < 960) openMap(); else openPockets(); } }
   if (!DS.gyOff && (SET.gyro === 2 || (SET.gyro === 1 && !padCar() && (fp || PAD.zoom > .1)))) turn(gy * 1.6 * SET.gsens, gx * 1.6 * SET.gsens);
   if (jerk > 2 && now > DS.jerkT) { if (me.fish?.bite) { DS.jerkT = now + 1500; net({ t: 'fish' }); } } // рывок вверх — подсечь рыбу, тряска — вырваться
@@ -10664,13 +10722,15 @@ function frame(now) {
     }
     // камера
     EPIC.pre(); if (fp && !me.sleep) {
+      bcOff();
       const bob = me.mv && !me.riding ? Math.sin(me.phase) * .05 : 0;
       look.set(-Math.sin(camYaw) * Math.cos(fpPitch), Math.sin(fpPitch), -Math.cos(camYaw) * Math.cos(fpPitch));
       const lie = me.ko ? FALL.head(me) : null, ky = lie ? Math.max(.35, lie.y - p.y) : me.ko ? .5 + 1.05 * clamp((me.ko.t - me.ko.up) / (me.ko.T - me.ko.up), 0, 1) : 1.55 + me.body.position.y; me.camKo = me.ko || Math.abs((me.camKo ?? ky) - ky) > .02 && me.camKo ? (me.camKo || 1.55) + (ky - (me.camKo || 1.55)) * Math.min(1, dt * 9) : 0;
       camera.position.set(p.x + look.x * .2, p.y + (me.camKo || ky) + bob, p.z + look.z * .2);
       camera.lookAt(camera.position.x + look.x, camera.position.y + look.y, camera.position.z + look.z);
-    } else {
-      camPos.set(p.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist, p.y + 1.3 + Math.sin(camPitch) * camDist, p.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist);
+    } else if (bcOn() && !EPIC.on()) bcMove(p, dt);
+    else {
+      bcOff(); camPos.set(p.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist, p.y + 1.3 + Math.sin(camPitch) * camDist, p.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist);
       tmp.set(p.x, p.y + 1.3, p.z); camDir.subVectors(camPos, tmp); const cl = camDir.length(); camDir.normalize();
       ray.set(tmp, camDir); ray.far = cl;
       const blk = blkMeshes.filter(m => m && m.count && !SEE_THROUGH(m.userData.k));
@@ -10689,7 +10749,7 @@ function frame(now) {
       camera.lookAt(p.x, p.y + 1.3 - vehicleView, p.z);
     }
     for (const a of others.values()) nearTag(a.tag, a); for (const o of mobs.values()) { if (o.tag) nearTag(o.tag, o); if (o.hpBar) nearTag(o.hpBar, o); } nearTag(me.tag, me);
-    if (me.tag) me.tag.visible = !fp && !ridingMob?.veh && camera.position.distanceToSquared(p) > 16;
+    if (me.tag) me.tag.visible = !fp && !BC.on && !ridingMob?.veh && camera.position.distanceToSquared(p) > 16;
     // тряска: торнадо рядом, землетрясение
     shake = 0;
     if (SET.fps) { const s = now - fpsT; if (s > 5000) { fpsN = 0; fpsT = now; } else { fpsN++; if (s > 500) { const fb = $('fpsBox'); if (fb) fb.textContent = Math.round(fpsN * 1000 / s) + ' FPS'; fpsN = 0; fpsT = now; } } } // по часам, а не по dt: тот обрезан на 50 мс, и счётчик не показывал меньше 20
@@ -10792,7 +10852,7 @@ function frame(now) {
     for (const c of clouds) { c.position.x += dt * (1.2 + wCur * 2); if (c.position.x - p.x > 150) c.position.x -= 300; if (c.position.x - p.x < -150) c.position.x += 300; if (c.position.z - p.z > 150) c.position.z -= 300; if (c.position.z - p.z < -150) c.position.z += 300; }
     miniT -= dt; if (miniT <= 0) { const ry = me.g.rotation.y; miniT = me.mv || me.riding || me.seat || Math.abs(ry - miniRy) > .01 || Math.abs(MM.r - (me.riding ? 105 : 62)) > 1 ? .033 : .1; miniRy = ry; if (SET.mini) drawMini(); updateHsUI(now); }
     if (!$('mapModal').hidden) drawBig(); else if (MT.want.big.length) MT.want.big = [];
-    updateNav();
+    updateNav(); if (!PAD.on) padVoid(); { const c = BC.on && !fp; if (c !== BC.css) { BC.css = c; document.body.classList.toggle('bcam', c); } }
     // стройка и инструменты: призрак блока / место раскопки
     const gh = build.ghost;
     digPatch.visible = false;
